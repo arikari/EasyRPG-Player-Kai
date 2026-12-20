@@ -106,9 +106,9 @@ To pass additional CMake arguments use ``-PcmakeOptions``:
 
     -PcmakeOptions="-DSOME_OPTION1=ON -DSOME_OPTION2=OFF"
 
-The unsigned APK is stored in:
-
-    app/build/outputs/apk/release/app-release-unsigned.apk
+With the default ABI splits enabled, the release outputs are stored in
+`app/build/outputs/apk/release/` as per-ABI APKs such as
+`app-arm64-v8a-release-unsigned.apk` and `app-universal-release-unsigned.apk`.
 
 
 ## Nintendo and Sony Homebrew ports (Wii (U), 3DS, Switch, PSVita/PSTV)

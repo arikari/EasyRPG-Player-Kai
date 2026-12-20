@@ -50,6 +50,7 @@ def main():
     parser.add_argument("--branch")
     parser.add_argument("--project")
     parser.add_argument("--tag-prefix", default="")
+    parser.add_argument("--nightly-only", action="store_true", help="Only publish or update the nightly prerelease")
     parser.add_argument("--assets", nargs="+", type=Path)
     args = parser.parse_args()
     version, changelog = read_release()
@@ -116,7 +117,9 @@ def main():
         default=(),
     )
     channels = [("nightly", "nightly")]
-    if version_key(numbered_tag) > latest_published_version:
+    if args.nightly_only:
+        summary("Nightly-only mode: skipping numbered release channels.")
+    elif version_key(numbered_tag) > latest_published_version:
         channels.append(("release", numbered_tag))
     else:
         summary(f"Version {version} has not advanced beyond the latest published release; updating Nightly only.")

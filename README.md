@@ -124,18 +124,13 @@ Web 版优先使用浏览器原生视频播放，失败时按需加载精简的 
 
 在仓库根目录编辑 [RELEASE.md](RELEASE.md)：第一行填写 `# 年.月.当月序号`（例如 `# 2026.9.1`），下面填写当前版本的 Markdown 更新日志。月份为 1–12，序号从 1 开始，均不补零；CI 会校验格式和非空日志。
 
-每次提交到 `main`，**Build and Release** 会构建并上传 Windows 与 Web 产物。在 `main` 手动运行该工作流时，会继续构建 Android 并发布 GitHub Release：
+每次提交到 `main`，或手动运行 **Build and Release**，都会自动构建 Windows、Web 与 Android，并更新 GitHub Releases 中标记为预发布的 `nightly` 版本。Release 标题为 `EasyRPG Player Kai Nightly`，移动标签 `nightly` 指向当次成功构建的提交。
 
-- `nightly`：始终跟随 `main` 的最新成功构建，标记为预发布。
-- `RELEASE.md` 指定的版本：只有版本号高于已发布的最高正式版本时才新建正式 Release，并标记为 GitHub **Latest**。版本号不变或降低时只更新 Nightly；已有正式版的标签、日志和下载文件保持不变。
+Nightly 的发布日志、`release-manifest.json`、提交来源和文件校验表均按上游格式生成。Android 同时上传 `arm64-v8a`、`armeabi-v7a`、`x86_64` 三个 ABI 专用 APK 与包含三者的 Universal APK（`EasyRPG-Player-Kai-nightly-android.apk`）。所有平台固定使用同一个提交，全部成功后才发布；过时构建会跳过发布，等待新提交的构建。
 
-Windows、Web 与 Android 在手动发布时固定使用同一个提交，全部成功后才发布；过时构建会跳过发布，等待新提交的构建。升级版本时，正式版和 Nightly 使用同一批二进制；其余构建只更新 Nightly。Web ZIP 与 Android APK 的正式版文件名包含版本号，Windows 保持 `Player.exe`。
+Windows、Web 与 Android 任一失败都不会覆盖现有 `nightly`。Nightly 会被后续成功构建覆盖，复现问题时请同时记录版本号与提交 SHA；历史构建受 GitHub Actions 产物保留期限制。
 
-每个 Release 附带 `release-manifest.json`，记录提交 SHA、工作流运行、版本、文件大小和 SHA-256，发布日志也包含这些校验值。Nightly 覆盖不会保留旧包，复现问题时请同时记录版本号与提交 SHA；历史构建另受 GitHub Actions 产物保留期限制。单个附件上传限时 5 分钟、最多尝试 3 次，发布任务总限时 30 分钟；仍失败时工作流会失败，可在分支仍指向该提交时重跑失败任务；正式版草稿只允许在标签仍指向同一提交时继续上传，已发布正式版不覆盖。GitHub 对 Nightly 的多个附件替换不提供原子操作。
-
-这里的年月版本表示 Kai 分发版本；EasyRPG 上游基础版本以及 Android 的递增 versionCode 仍由各自构建配置管理。Android 发版使用 Release 构建和独立的正式签名，需要先在仓库的 Actions Secrets 中配置四个 `ANDROID_RELEASE_*` 变量，配置方法见 [Android 发布签名](builds/android/release-signing.md)；未配置时只能构建 Windows 与 Web，Android 与发布任务会失败。
-
-Android 如果改用与旧版不同的正式签名，首次安装不能覆盖旧版。请先备份存档及需要保留的数据，再卸载旧版并安装新版；此后的正式签名版本可继续覆盖更新。
+这里的年月版本表示 Kai 分发版本；EasyRPG 上游基础版本以及 Android 的递增 versionCode 仍由各自构建配置管理。Android Nightly 默认使用仓库内的公开 `nightly-debug.keystore` 对非调试 Release APK 签名，不需要额外 Secrets；如需使用正式签名，可配置四个 `ANDROID_RELEASE_*` Secrets，方法见 [Android 发布签名](builds/android/release-signing.md)。不要在未确认签名兼容性的情况下混用不同签名。
 
 ## 本地打包
 
@@ -157,15 +152,18 @@ Android 如果改用与旧版不同的正式签名，首次安装不能覆盖旧
 默认输出到 `build/artifacts/`：
 
 - `EasyRPG-Player-Kai-nightly-web.zip`
-- `EasyRPG-Player-Kai-nightly-android.apk`
+- `EasyRPG-Player-Kai-nightly-android.apk`（Universal）
+- `EasyRPG-Player-Kai-nightly-android-arm64-v8a.apk`
+- `EasyRPG-Player-Kai-nightly-android-armeabi-v7a.apk`
+- `EasyRPG-Player-Kai-nightly-android-x86_64.apk`
 
 Web ZIP 由 VIPRPG-ZH-Archive 的运行时导入脚本接入网站。网站负责将游戏安装到 OPFS，并把 pack 与文件切片索引交给 `createEasyRpgPlayer`；不再提供独立的 `games/default/` 页面或 `indexgen.php`。
 
 Windows x64 的 `Player.exe` 由 GitHub Workflow 的 `windows-2022` job 调用 `builds/ci/package-windows-nightly.ps1` 生成；它依赖 Visual Studio 2022 runner 和 `x64-windows-static` vcpkg 工具链，不在本地 Linux Docker 容器里另建一套交叉编译流程。标准分发产物以 GitHub Actions 或 Release 中的 `Player.exe` 为准。
 
-Android 本地打包和 CI 均需要四个 `ANDROID_RELEASE_*` 签名环境变量，见 [Android 发布签名](builds/android/release-signing.md)。缺少签名配置时构建会直接报错。普通开发仍可在 `builds/android` 中使用 `assembleDebug`。
+Android Nightly 默认使用仓库内的公开 `nightly-debug.keystore` 对非调试 Release APK 签名；如设置了四个 `ANDROID_RELEASE_*` 环境变量或 Actions Secrets，则优先使用正式签名，见 [Android 发布签名](builds/android/release-signing.md)。普通开发仍可在 `builds/android` 中使用 `assembleDebug`。
 
-Android APK 保留 armeabi-v7a、arm64-v8a、x86 和 x86_64 四种架构，使用压缩的原生库将下载体积控制在 100 MB 以下；构建步骤会检查压缩方式与包大小。Android 安装时会解压原生库，因此下载体积减小不代表安装后占用按同比例减小。
+Android 同时产出 `arm64-v8a`、`armeabi-v7a`、`x86_64` 三个 ABI 专用 APK 与包含三者的 Universal APK；Universal APK 沿用上游文件名 `EasyRPG-Player-Kai-nightly-android.apk`。所有 APK 均使用压缩的原生库并检查 100 MB 下载大小限制。
 
 ## 许可证
 

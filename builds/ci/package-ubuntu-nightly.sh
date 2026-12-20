@@ -7,7 +7,11 @@ CACHE_ENV_FILE="${CACHE_ENV_FILE:-$SCRIPT_DIR/package-ubuntu-nightly.cache.env}"
 
 WEB_ASSET_NAME="${WEB_ASSET_NAME:-EasyRPG-Player-Kai-nightly-web.zip}"
 ANDROID_ASSET_NAME="${ANDROID_ASSET_NAME:-EasyRPG-Player-Kai-nightly-android.apk}"
-ANDROID_ABIS="${ANDROID_ABIS:-armeabi-v7a,arm64-v8a,x86,x86_64}"
+ANDROID_UNIVERSAL_ASSET_NAME="${ANDROID_UNIVERSAL_ASSET_NAME:-$ANDROID_ASSET_NAME}"
+ANDROID_ARM64_ASSET_NAME="${ANDROID_ARM64_ASSET_NAME:-EasyRPG-Player-Kai-nightly-android-arm64-v8a.apk}"
+ANDROID_ARMV7_ASSET_NAME="${ANDROID_ARMV7_ASSET_NAME:-EasyRPG-Player-Kai-nightly-android-armeabi-v7a.apk}"
+ANDROID_X86_64_ASSET_NAME="${ANDROID_X86_64_ASSET_NAME:-EasyRPG-Player-Kai-nightly-android-x86_64.apk}"
+ANDROID_ABIS="${ANDROID_ABIS:-arm64-v8a,armeabi-v7a,x86_64}"
 ANDROID_VERBOSE_PACKAGE_INSPECTION="${ANDROID_VERBOSE_PACKAGE_INSPECTION:-0}"
 ARTIFACT_DIR="${ARTIFACT_DIR:-build/artifacts}"
 WEB_TOOLCHAIN_RETRIES="${WEB_TOOLCHAIN_RETRIES:-3}"
@@ -299,10 +303,26 @@ run_android_gradle() {
 }
 
 package_android() {
-	: "${ANDROID_RELEASE_KEYSTORE_BASE64:?Missing Android release keystore}"
-	: "${ANDROID_RELEASE_STORE_PASSWORD:?Missing Android release store password}"
-	: "${ANDROID_RELEASE_KEY_ALIAS:?Missing Android release key alias}"
-	: "${ANDROID_RELEASE_KEY_PASSWORD:?Missing Android release key password}"
+	local -a android_abi_list=()
+	IFS=',' read -r -a android_abi_list <<< "$ANDROID_ABIS"
+	if [ "${#android_abi_list[@]}" -eq 0 ]; then
+		echo "ANDROID_ABIS must contain at least one ABI" >&2
+		exit 1
+	fi
+	local release_signing_fields=0
+	local signing_var
+	for signing_var in ANDROID_RELEASE_KEYSTORE_BASE64 ANDROID_RELEASE_STORE_PASSWORD ANDROID_RELEASE_KEY_ALIAS ANDROID_RELEASE_KEY_PASSWORD; do
+		if [ -n "${!signing_var:-}" ]; then
+			release_signing_fields=$((release_signing_fields + 1))
+		fi
+	done
+	if [ "$release_signing_fields" -ne 0 ] && [ "$release_signing_fields" -ne 4 ]; then
+		echo "Configure all four ANDROID_RELEASE_* variables or none." >&2
+		exit 1
+	fi
+	if [ "$release_signing_fields" -eq 0 ]; then
+		log "No Android release signing secrets found; using public nightly keystore"
+	fi
 	local buildscripts_dir="${ANDROID_BUILDSCRIPTS_DIR:-${BUILDSCRIPTS_DIR:-$PWD/external/local-docker/android/buildscripts}}"
 	local android_work_dir="${ANDROID_WORK_DIR:-$buildscripts_dir/android}"
 	local android_gradle_build_root="${ANDROID_GRADLE_BUILD_ROOT:-}"
@@ -349,7 +369,7 @@ package_android() {
 
 		local needs_toolchain=0
 		local abi
-		for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+		for abi in "${android_abi_list[@]}"; do
 			if ! is_android_toolchain_complete "$abi"; then
 				echo "Android dependency toolchain is missing required files for $abi; rebuilding."
 				needs_toolchain=1
@@ -357,11 +377,10 @@ package_android() {
 		done
 
 		if [ ! -x android-sdk/cmdline-tools/latest/bin/sdkmanager ] || [ "$needs_toolchain" -eq 1 ]; then
-			rm -rf android-sdk \
-				armeabi-v7a-toolchain \
-				arm64-v8a-toolchain \
-				x86-toolchain \
-				x86_64-toolchain
+			rm -rf android-sdk
+			for abi in "${android_abi_list[@]}"; do
+				rm -rf "$abi-toolchain"
+			done
 			BUILD_LIBLCF=1 bash ./1_download_library.sh
 			needs_toolchain=1
 		fi
@@ -384,7 +403,7 @@ package_android() {
 			bash ./3_cleanup.sh
 		fi
 
-		for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+		for abi in "${android_abi_list[@]}"; do
 			if ! is_android_toolchain_complete "$abi"; then
 				echo "Android dependency toolchain is incomplete for $abi after build."
 				find "$abi-toolchain" -maxdepth 4 -type f -name 'liblcf-config.cmake' -print || true
@@ -431,58 +450,130 @@ package_android() {
 	log "Inspecting Android packaging inputs"
 	(inspect_android_packaging_inputs)
 
-	log "Staging Android artifact"
+	log "Staging Android artifacts"
 	local artifact_dir="$ARTIFACT_DIR"
-	local asset_path="$artifact_dir/$ANDROID_ASSET_NAME"
-	local apk_path="${android_gradle_app_build_dir:-builds/android/app/build}/outputs/apk/release/app-release-unsigned.apk"
+	local app_build_dir="${android_gradle_app_build_dir:-builds/android/app/build}"
+	local apk_output_dir="$app_build_dir/outputs/apk/release"
+	local metadata_path="$apk_output_dir/output-metadata.json"
 
-	test -s "$apk_path" || {
-		echo "Missing build output: $apk_path"
+	test -s "$metadata_path" || {
+		echo "Missing Android output metadata: $metadata_path" >&2
 		exit 1
 	}
 	mkdir -p "$artifact_dir"
-	bash "$SCRIPT_DIR/sign-android-release.sh" "$apk_path" "$asset_path"
-	apk_path="$asset_path"
-	APK_PATH="$apk_path" ANDROID_ABIS="$ANDROID_ABIS" python3 - <<'PY'
-import os
+
+	local -A apk_files=()
+	local variant_name output_file
+	while IFS=$'\t' read -r variant_name output_file; do
+		if [ -n "$variant_name" ] && [ -n "$output_file" ]; then
+			apk_files["$variant_name"]="$output_file"
+		fi
+	done < <(python3 - "$metadata_path" <<'PY'
+import json
 import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    metadata = json.load(stream)
+
+for element in metadata.get("elements", []):
+    output_file = element.get("outputFile")
+    if not output_file:
+        continue
+    abis = [
+        filter_item.get("value")
+        for filter_item in element.get("filters", [])
+        if str(filter_item.get("filterType", "")).upper() == "ABI"
+    ]
+    variant = abis[0] if len(abis) == 1 else "universal"
+    print(f"{variant}\t{output_file}")
+PY
+)
+
+	local -a variants=("${android_abi_list[@]}" universal)
+	local variant expected_abis asset_name unsigned_file unsigned_apk asset_path
+	for variant in "${variants[@]}"; do
+		unsigned_file="${apk_files[$variant]:-}"
+		if [ -z "$unsigned_file" ]; then
+			echo "Missing $variant APK output in $metadata_path" >&2
+			exit 1
+		fi
+		unsigned_apk="$apk_output_dir/$unsigned_file"
+		if [ ! -s "$unsigned_apk" ]; then
+			echo "Missing build output: $unsigned_apk" >&2
+			exit 1
+		fi
+		case "$variant" in
+			arm64-v8a)
+				asset_name="$ANDROID_ARM64_ASSET_NAME"
+				expected_abis="arm64-v8a"
+				;;
+			armeabi-v7a)
+				asset_name="$ANDROID_ARMV7_ASSET_NAME"
+				expected_abis="armeabi-v7a"
+				;;
+			x86_64)
+				asset_name="$ANDROID_X86_64_ASSET_NAME"
+				expected_abis="x86_64"
+				;;
+			universal)
+				asset_name="$ANDROID_UNIVERSAL_ASSET_NAME"
+				expected_abis="$ANDROID_ABIS"
+				;;
+			*)
+				echo "No artifact name configured for Android ABI $variant" >&2
+				exit 1
+				;;
+		esac
+		asset_path="$artifact_dir/$asset_name"
+		bash "$SCRIPT_DIR/sign-android-release.sh" "$unsigned_apk" "$asset_path"
+		APK_PATH="$asset_path" EXPECTED_ABIS="$expected_abis" python3 - <<'PY'
+import os
 import zipfile
 
 apk_path = os.environ["APK_PATH"]
-abis = [abi for abi in os.environ["ANDROID_ABIS"].split(",") if abi]
-required = [f"lib/{abi}/libeasyrpg_android.so" for abi in abis]
+expected = {abi for abi in os.environ["EXPECTED_ABIS"].split(",") if abi}
 
 with zipfile.ZipFile(apk_path) as archive:
-	names = set(archive.namelist())
-	uncompressed_libraries = [
-		info.filename for info in archive.infolist()
-		if info.filename.startswith("lib/") and info.filename.endswith(".so")
-		and info.compress_type != zipfile.ZIP_DEFLATED
-	]
+    names = set(archive.namelist())
+    native_abis = {
+        name.split("/")[1]
+        for name in names
+        if name.startswith("lib/") and len(name.split("/")) >= 3
+    }
+    missing_libs = [
+        f"lib/{abi}/libeasyrpg_android.so"
+        for abi in sorted(expected)
+        if f"lib/{abi}/libeasyrpg_android.so" not in names
+    ]
+    uncompressed_libraries = [
+        info.filename
+        for info in archive.infolist()
+        if info.filename.startswith("lib/") and info.filename.endswith(".so")
+        and info.compress_type != zipfile.ZIP_DEFLATED
+    ]
 
+if native_abis != expected:
+    raise SystemExit(
+        f"Unexpected ABI set in {apk_path}: expected {sorted(expected)}, found {sorted(native_abis)}"
+    )
+if missing_libs:
+    raise SystemExit(f"Missing Android APK libraries in {apk_path}: {missing_libs}")
 if uncompressed_libraries:
-	raise SystemExit(f"Native libraries must be compressed: {uncompressed_libraries}")
+    raise SystemExit(f"Native libraries must be compressed: {uncompressed_libraries}")
 
 apk_size = os.path.getsize(apk_path)
 if apk_size >= 100_000_000:
-	raise SystemExit(f"Android APK exceeds the 100 MB download limit: {apk_size} bytes")
-print(f"Android APK size: {apk_size:,} bytes; native libraries compressed")
-
-missing = [name for name in required if name not in names]
-if missing:
-	print(f"Missing Android APK entries in {apk_path}:")
-	for name in missing:
-		print(f"  {name}")
-	print("APK entries relevant to native libraries and built-in assets:")
-	for name in sorted(names):
-		if name.startswith("lib/"):
-			print(f"  {name}")
-	sys.exit(1)
+    raise SystemExit(f"Android APK exceeds the 100 MB download limit: {apk_size} bytes")
+print(f"Verified {os.path.basename(apk_path)}: ABIs {','.join(sorted(expected))}; native libraries compressed; {apk_size:,} bytes")
 PY
+		log "Android artifact ($variant): $asset_path"
+	done
 
-	log "Android artifact: $asset_path"
 	if [ -n "${GITHUB_OUTPUT:-}" ]; then
-		echo "artifact_path=$asset_path" >> "$GITHUB_OUTPUT"
+		echo "artifact_path=$artifact_dir/$ANDROID_UNIVERSAL_ASSET_NAME" >> "$GITHUB_OUTPUT"
+		echo "artifact_path_arm64=$artifact_dir/$ANDROID_ARM64_ASSET_NAME" >> "$GITHUB_OUTPUT"
+		echo "artifact_path_armeabi_v7a=$artifact_dir/$ANDROID_ARMV7_ASSET_NAME" >> "$GITHUB_OUTPUT"
+		echo "artifact_path_x86_64=$artifact_dir/$ANDROID_X86_64_ASSET_NAME" >> "$GITHUB_OUTPUT"
 	fi
 }
 

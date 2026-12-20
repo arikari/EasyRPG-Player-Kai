@@ -24,10 +24,9 @@ $androidSigningEnv = @(
 )
 
 if ($Target -in @("all", "android")) {
-	foreach ($name in $androidSigningEnv) {
-		if (-not [System.Environment]::GetEnvironmentVariable($name)) {
-			throw "Missing $name. See builds/android/release-signing.md."
-		}
+	$signingCount = @($androidSigningEnv | Where-Object { [System.Environment]::GetEnvironmentVariable($_) }).Count
+	if ($signingCount -ne 0 -and $signingCount -ne $androidSigningEnv.Count) {
+		throw "Configure all four ANDROID_RELEASE_* variables or none (Nightly uses the public nightly keystore when unset)."
 	}
 }
 
@@ -124,15 +123,22 @@ if ($Target -in @("all", "android")) {
 	}
 	foreach ($name in $androidSigningEnv) {
 		# Docker inherits the value; keep secret values out of command-line arguments.
-		$containerEnvArgs += @("-e", $name)
+		if ([System.Environment]::GetEnvironmentVariable($name)) {
+			$containerEnvArgs += @("-e", $name)
+		}
 	}
 }
 
 $passthroughEnv = @(
 	"WEB_ASSET_NAME",
 	"ANDROID_ASSET_NAME",
+	"ANDROID_UNIVERSAL_ASSET_NAME",
+	"ANDROID_ARM64_ASSET_NAME",
+	"ANDROID_ARMV7_ASSET_NAME",
+	"ANDROID_X86_64_ASSET_NAME",
 	"ANDROID_ABIS",
 	"ANDROID_NDK_VERSION",
+	"ANDROID_NIGHTLY_KEYSTORE_FILE",
 	"BUILDSCRIPTS_REF",
 	"VERSION_CODE_OVERRIDE"
 )
