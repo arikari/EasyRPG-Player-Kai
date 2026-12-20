@@ -114,4 +114,10 @@ TEST_CASE("GetPathAndFilename") {
 	Player::escape_symbol = "";
 }
 
+TEST_CASE("GetProjectTypeWithInvalidFilesystemView") {
+	FilesystemView fs;
+	CHECK(!fs);
+	CHECK(FileFinder::GetProjectType(fs) == FileFinder::ProjectType::Unknown);
+}
+
 TEST_SUITE_END();

@@ -318,6 +318,10 @@ bool FileFinder::IsRPG2kProjectWithRenames(const FilesystemView& fs) {
 }
 
 FileFinder::ProjectType FileFinder::GetProjectType(const FilesystemView &fs) {
+	if (!fs) {
+		return FileFinder::ProjectType::Unknown;
+	}
+
 	if (IsValidProject(fs)) {
 		return FileFinder::ProjectType::Supported;
 	}
