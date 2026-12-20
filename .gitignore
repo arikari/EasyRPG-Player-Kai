@@ -39,6 +39,7 @@ stamp-h1
 CMakeFiles/
 CMakeScripts/
 CMakeCache.txt
+CMakeUserPresets.json
 CMakeDoxyfile.in
 CMakeDoxygenDefaults.cmake
 CPackConfig.cmake

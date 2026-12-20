@@ -10,10 +10,10 @@
     "configuration": "Release",
     "architecture": "x64",
     "entry": "builds/cmake/build-windows.ps1",
-    "caller_directory": "C:\\Users\\旻\\Documents\\GitHub\\EasyRPG-Player-Kai",
-    "native_working_directory": "C:\\buildscripts\\mr14\\player-build",
+    "caller_directory": "<repo>",
+    "native_working_directory": "<buildscripts>\\mr14\\player-build",
     "exit_code": 0,
-    "log": "C:\\Users\\旻\\Documents\\GitHub\\EasyRPG-Player-Kai\\build\\maniac-consumer-scale-20261014\\windows-build.log"
+    "log": "<repo>\\build\\maniac-consumer-scale-20261014\\windows-build.log"
   },
   "existing_tests": {
     "cases": 504,
@@ -24,7 +24,7 @@
         "last": 288,
         "assertions": 3029813,
         "failures": 0,
-        "log": "C:\\buildscripts\\mr14\\player-build\\picture-existing-1-288.log",
+        "log": "<buildscripts>\\mr14\\player-build\\picture-existing-1-288.log",
         "log_sha256": "ded5e00a2cf4ddae5d508e623115206a4862cf9f545086651d5bc1272ad07fdd"
       },
       {
@@ -32,7 +32,7 @@
         "last": 331,
         "assertions": 1335,
         "failures": 0,
-        "log": "C:\\buildscripts\\mr14\\player-build\\picture-existing-289-331.log",
+        "log": "<buildscripts>\\mr14\\player-build\\picture-existing-289-331.log",
         "log_sha256": "f84753d685a02cc0cd4a7f4b120a6af4c329f9bccbff074953c97e1814e8eb0c"
       },
       {
@@ -40,7 +40,7 @@
         "last": 504,
         "assertions": 646823,
         "failures": 0,
-        "log": "C:\\buildscripts\\mr14\\player-build\\picture-existing-332-504.log",
+        "log": "<buildscripts>\\mr14\\player-build\\picture-existing-332-504.log",
         "log_sha256": "20e7ea651232dadc9ff3227551358268a8d779c683cdf6d85daa9d292cbda181"
       }
     ]
@@ -48,14 +48,14 @@
   "temporary_consumer_checks": {
     "assertions": 133,
     "failures": 0,
-    "log": "C:\\Users\\旻\\Documents\\GitHub\\EasyRPG-Player-Kai\\build\\maniac-consumer-scale-20261014\\temporary-checks.log",
+    "log": "<repo>\\build\\maniac-consumer-scale-20261014\\temporary-checks.log",
     "log_sha256": "d6bfdbc03973f870b0982372e537e648b0b3f14b5e6cfd4b32b367f691800aad",
     "source_retained": false,
     "project_retained": false,
     "executable_retained": false
   },
   "observed_player_exe": {
-    "path": "C:\\buildscripts\\mr14\\player-build\\Release\\Player.exe",
+    "path": "<buildscripts>\\mr14\\player-build\\Release\\Player.exe",
     "sha256": "6b7955d26ecc4dcfaeaea0b70abc2adafae276e4a3ce0912e992797cb771855e",
     "note": "Built from the repaired source before the source and workflow commits; version metadata reflects that pre-commit working tree."
   },

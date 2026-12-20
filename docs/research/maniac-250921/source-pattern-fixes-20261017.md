@@ -33,4 +33,4 @@ Windows Release Player 与测试程序构建通过。任务内消费者检查62�
 
 构建中确认原GetActors为静态函数，已改为实例方法以取得当前执行帧；调用点均属于解释器实例。原游戏、存档不改动；不包含人工游玩、Android/Web或完整RPG_RT动态对照。
 
-中断恢复时已核实临时源码移除后的测试程序重新构建成功（`C:/buildscripts/source-pattern-final-build.log`），且当前 Player.exe 的 SHA-256 与 JSON 验证记录一致。
+中断恢复时已核实临时源码移除后的测试程序重新构建成功（`<buildscripts>/source-pattern-final-build.log`），且当前 Player.exe 的 SHA-256 与 JSON 验证记录一致。

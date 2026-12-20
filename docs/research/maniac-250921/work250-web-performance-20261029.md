@@ -51,4 +51,4 @@
 
 临时钩子、固定种子与压力参数不会进入正式包。发布流程及同类问题检查要求已固定到 [Web 高负载修复流程](../../web-performance.md)。
 
-本机证据目录为 `C:/buildscripts/mr14/player-build/work250-heavy-20261029/`：`paired-control-wave9` 与 `final-jspi-wave9` 保存正式配对轨迹和截图，`paired-state-comparison.json` 保存逐点差异计数，`final-consumer-tests.xml`、`isolated-final-tests/summary.json` 与 `clean-focused-final.xml` 保存检查结果。早期控制夹具因目录复制嵌套误用旧压力钩子的运行不计入配对结果；停止检查中测试脚本反复强制暂停的夹具问题也已单独纠正，不作为产品故障。
+本机证据目录为 `<build-dir>/work250-heavy-20261029/`：`paired-control-wave9` 与 `final-jspi-wave9` 保存正式配对轨迹和截图，`paired-state-comparison.json` 保存逐点差异计数，`final-consumer-tests.xml`、`isolated-final-tests/summary.json` 与 `clean-focused-final.xml` 保存检查结果。早期控制夹具因目录复制嵌套误用旧压力钩子的运行不计入配对结果；停止检查中测试脚本反复强制暂停的夹具问题也已单独纠正，不作为产品故障。

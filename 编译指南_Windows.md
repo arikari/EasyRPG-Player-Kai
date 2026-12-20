@@ -7,7 +7,7 @@
 获得本次构建授权后，使用仓库包装脚本和现有 ASCII 构建目录：
 
 ```powershell
-& ./builds/cmake/build-windows.ps1 -BuildDirectory C:/buildscripts/mr14/player-build -Targets @('EasyRPG_Player_exe', 'test_runner_player') -ConfigureArguments @('-DPLAYER_BUILD_LIBLCF=ON') -Parallel 4
+& ./builds/cmake/build-windows.ps1 -BuildDirectory C:/build/player-build -Targets @('EasyRPG_Player_exe', 'test_runner_player') -ConfigureArguments @('-DPLAYER_BUILD_LIBLCF=ON') -Parallel 4
 ```
 
 内置 `lib/liblcf` 必须应用本仓库的 `builds/patches/liblcf-maniac-250921.patch`；否则会缺少当前 Player 所需的 Maniac 字段。2026-10-29 已按用户要求在本机 checkout 应用该配套补丁。先检查并保留它的本地改动，再检查补丁是否已存在：
@@ -38,7 +38,7 @@ git -C lib/liblcf apply ../../builds/patches/liblcf-maniac-250921.patch
 ## 目录结构
 
 ```
-C:\Users\旻\Documents\GitHub\
+%USERPROFILE%\Documents\GitHub\
 ├── Player\              # EasyRPG Player 源码
 ├── buildscripts\        # EasyRPG 官方依赖构建脚本和预编译库
 └── vcpkg\              # 本地 vcpkg
@@ -65,13 +65,13 @@ C:\vcpkg                # 指向本地 vcpkg 的 junction
    - 用于克隆 liblcf 库
 
 4. **buildscripts 预编译依赖库**
-   - 实际位置：`C:\Users\旻\Documents\GitHub\buildscripts`
+   - 实际位置：`%USERPROFILE%\Documents\GitHub\buildscripts`
    - 推荐 junction：`C:\buildscripts`
    - Release preset 使用 `C:\buildscripts\windows\vcpkg`
    - 当前发布 triplet：`x64-windows-static`
 
 5. **本地 vcpkg 依赖库**
-   - 实际位置：`C:\Users\旻\Documents\GitHub\vcpkg`
+   - 实际位置：`%USERPROFILE%\Documents\GitHub\vcpkg`
    - 推荐 junction：`C:\vcpkg`
    - 当前使用 triplet：`x64-windows`
    - Debug preset 会显式使用动态 CRT，以匹配 `x64-windows` 依赖库
@@ -89,9 +89,9 @@ cd C:\Player
 如果 junction 不存在，先创建：
 
 ```cmd
-cmd /c mklink /J C:\Player "C:\Users\旻\Documents\GitHub\Player"
-cmd /c mklink /J C:\buildscripts "C:\Users\旻\Documents\GitHub\buildscripts"
-cmd /c mklink /J C:\vcpkg "C:\Users\旻\Documents\GitHub\vcpkg"
+cmd /c mklink /J C:\Player "%USERPROFILE%\Documents\GitHub\Player"
+cmd /c mklink /J C:\buildscripts "%USERPROFILE%\Documents\GitHub\buildscripts"
+cmd /c mklink /J C:\vcpkg "%USERPROFILE%\Documents\GitHub\vcpkg"
 ```
 
 如果 `C:\buildscripts\windows\vcpkg` 不存在，进入 `C:\buildscripts\windows` 后运行 `download_prebuilt.cmd`，或手动下载 `https://ci.easyrpg.org/downloads/windows/toolchain-windows.zip` 并解压到该目录。
@@ -231,7 +231,7 @@ Could not find toolchain file: "/windows/vcpkg/scripts/buildsystems/vcpkg.cmake"
 配置过程停在查找 Git、PNG、ZLIB 或其他依赖附近，退出码类似 `-1073740791`，但没有普通 CMake 错误。
 
 **解决方案**：
-从 `C:\Player` 运行配置和编译，不要直接从 `C:\Users\旻\Documents\GitHub\Player` 运行。当前工具链在中文用户名路径下不稳定。
+从 `C:\Player` 运行配置和编译，不要直接从 `%USERPROFILE%\Documents\GitHub\Player` 运行。当前工具链在中文用户名路径下不稳定。
 
 ### 问题2：找不到 liblcf
 

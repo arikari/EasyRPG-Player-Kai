@@ -3,7 +3,7 @@ name: Build and Release
 on:
   push:
     branches:
-      - my-feature-stable
+      - main
   workflow_dispatch:
 
 permissions:
@@ -18,14 +18,14 @@ defaults:
     shell: pwsh
 
 env:
-  TRACKED_BRANCH: my-feature-stable
+  TRACKED_BRANCH: main
   WINDOWS_ASSET_NAME: Player.exe
   WEB_ASSET_NAME: EasyRPG-Player-Kai-nightly-web.zip
   ANDROID_ASSET_NAME: EasyRPG-Player-Kai-nightly-android.apk
 
 jobs:
   windows:
-    if: github.ref == 'refs/heads/my-feature-stable'
+    if: github.ref == 'refs/heads/main'
     name: Build Windows
     runs-on: windows-2022
     env:
@@ -36,7 +36,7 @@ jobs:
 
     steps:
       - name: Clone pinned commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
@@ -46,13 +46,13 @@ jobs:
 
       - name: Restore EasyRPG Windows toolchain cache
         id: toolchain-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ env.BUILDSCRIPTS_DIR }}\windows\vcpkg
           key: easyrpg-windows-toolchain-${{ runner.os }}-${{ env.VCPKG_TRIPLET }}-2026-04-28
 
       - name: Restore Windows build cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ env.BUILD_DIR }}
           key: easyrpg-windows-build-${{ github.repository }}-${{ runner.os }}-${{ env.VCPKG_TRIPLET }}-${{ github.sha }}
@@ -74,20 +74,20 @@ jobs:
           git rev-parse HEAD | Set-Content -NoNewline (Join-Path $env:BUILD_DIR ".player-cache-commit")
 
       - name: Upload Windows artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nightly-windows
           path: build/artifacts/${{ env.WINDOWS_ASSET_NAME }}
           if-no-files-found: error
 
   web:
-    if: github.ref == 'refs/heads/my-feature-stable'
+    if: github.ref == 'refs/heads/main'
     name: Build Web
     runs-on: ubuntu-24.04
 
     steps:
       - name: Clone pinned commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
@@ -96,7 +96,7 @@ jobs:
         run: python builds/ci/release.py validate
 
       - name: Restore local Docker Web cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             external/local-docker/web
@@ -110,20 +110,20 @@ jobs:
           ./builds/package-docker.ps1 web
 
       - name: Upload Web artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nightly-web
           path: build/artifacts/${{ env.WEB_ASSET_NAME }}
           if-no-files-found: error
 
   android:
-    if: github.ref == 'refs/heads/my-feature-stable'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     name: Build Android
     runs-on: ubuntu-24.04
 
     steps:
       - name: Clone pinned commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           ref: ${{ github.sha }}
@@ -132,7 +132,7 @@ jobs:
         run: python builds/ci/release.py validate
 
       - name: Restore local Docker Android cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             external/local-docker/android
@@ -144,7 +144,7 @@ jobs:
 
       # Keep the large SDK/NDK snapshot above; refresh compiler outputs separately.
       - name: Restore Android incremental build cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             external/local-docker/android-build
@@ -171,13 +171,14 @@ jobs:
           git rev-parse HEAD | Set-Content -NoNewline "external/local-docker/android-build/.player-cache-commit"
 
       - name: Upload Android artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nightly-android
           path: build/artifacts/${{ env.ANDROID_ASSET_NAME }}
           if-no-files-found: error
 
   publish:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     name: Publish Nightly and new versions
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -189,17 +190,17 @@ jobs:
         shell: bash
     steps:
       - name: Clone pinned commit
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.11'
 
       - name: Download artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: nightly-*
           path: ${{ runner.temp }}/release-assets

@@ -77,11 +77,11 @@
       "failed": 0
     }
   ],
-  "build_log": "C:/buildscripts/battle-operands-build-4.log",
+  "build_log": "<buildscripts>/battle-operands-build-4.log",
   "logs": [
-    "C:/buildscripts/battle-operands-consumers.log",
-    "C:/buildscripts/battle-operands-battle-algorithms.log",
-    "C:/buildscripts/battle-operands-battle-dispatch.log"
+    "<buildscripts>/battle-operands-consumers.log",
+    "<buildscripts>/battle-operands-battle-algorithms.log",
+    "<buildscripts>/battle-operands-battle-dispatch.log"
   ],
   "limitations": [
     "No manual gameplay, Android or Web validation",
@@ -92,8 +92,8 @@
     "status": "passed",
     "test_count": 504,
     "temporary_probe_removed": true,
-    "log": "C:/buildscripts/battle-operands-final-build.log",
-    "player_path": "C:/buildscripts/mr14/player-build/Release/Player.exe",
+    "log": "<buildscripts>/battle-operands-final-build.log",
+    "player_path": "<build-dir>/Release/Player.exe",
     "player_sha256": "bdeda9f298330441c77d935bbf71b3a47632320a1583e3288ee21a7e2df6c8f3"
   }
 }

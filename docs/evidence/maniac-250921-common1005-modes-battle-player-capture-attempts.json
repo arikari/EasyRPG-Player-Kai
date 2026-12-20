@@ -1,14 +1,14 @@
 {
   "command": [
-    "C:\\Users\\\u65fb\\Documents\\GitHub\\Player\\docs\\probe-maniac-battle-noop.py",
+    "<repo>\\docs\\probe-maniac-battle-noop.py",
     "--runtime",
     "player",
     "--save-variant",
     "common1005-modes-battle",
     "--fixture",
-    "C:\\Users\\\u65fb\\Documents\\GitHub\\Player\\build\\maniac-common1005-modes-battle",
+    "<repo>\\build\\maniac-common1005-modes-battle",
     "--output",
-    "C:\\Users\\\u65fb\\Documents\\GitHub\\Player\\docs\\evidence\\maniac-250921-common1005-modes-battle-player-trace.json",
+    "<repo>\\docs\\evidence\\maniac-250921-common1005-modes-battle-player-trace.json",
     "--timeout",
     "45"
   ],
@@ -16,7 +16,7 @@
     {
       "attempt": 1,
       "exit_code": 0,
-      "stdout_tail": "Runtime PID 37608; fixture autostarts.\nC:\\Users\\\u65fb\\Documents\\GitHub\\Player\\docs\\evidence\\maniac-250921-common1005-modes-battle-player-trace.json: saved; 0 native events\n",
+      "stdout_tail": "Runtime PID 37608; fixture autostarts.\n<repo>\\docs\\evidence\\maniac-250921-common1005-modes-battle-player-trace.json: saved; 0 native events\n",
       "stderr_tail": ""
     }
   ]

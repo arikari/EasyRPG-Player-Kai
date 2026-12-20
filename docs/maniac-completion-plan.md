@@ -61,7 +61,7 @@ $env:ANDROID_ABIS = 'arm64-v8a'
 .\builds\package-docker.ps1 android -SkipImageBuild
 ```
 
-上述是当前开发入口，最终复现必须保存实际工具链版本、Docker image ID、源码快照和依赖。Docker/CI 缓存可重用，但来源必须记录；不能在验收途中更新依赖。Windows 如运行 `builds/ci/package-windows-nightly.ps1`，传入本地 `C:\buildscripts`，脚本现在保留已有 liblcf。
+上述是当前开发入口，最终复现必须保存实际工具链版本、Docker image ID、源码快照和依赖。Docker/CI 缓存可重用，但来源必须记录；不能在验收途中更新依赖。Windows 如运行 `builds/ci/package-windows-nightly.ps1`，传入本地 `<buildscripts>`，脚本现在保留已有 liblcf。
 
 最终本地交付目录必须含：`windows/Player.exe`、Web 的 JS/WASM/data/Workers/媒体解码器及许可文件、Android arm64-v8a APK（注明 debug 签名；其它 ABI 按需构建，不默认四套重跑），以及源码快照（含 dirty liblcf）、`manifest.json`、复现命令和已知限制。重建可复现指冻结输入和步骤后能成功重建；若未证明逐字节一致，不宣称 bit-for-bit reproducible。
 

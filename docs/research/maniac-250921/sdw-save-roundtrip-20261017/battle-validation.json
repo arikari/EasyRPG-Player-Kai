@@ -35,15 +35,15 @@
     "No Android or Web build/run",
     "No complete 13260 extended-mode claim"
   ],
-  "build_log": "C:/buildscripts/sdw-resume-build-2.log",
+  "build_log": "<buildscripts>/sdw-resume-build-2.log",
   "logs": [
-    "C:/buildscripts/sdw-save10-resumed.log",
-    "C:/buildscripts/sdw-scheduler-resumed.log",
-    "C:/buildscripts/sdw-battle-regression.log",
-    "C:/buildscripts/sdw-dispatch-regression.log"
+    "<buildscripts>/sdw-save10-resumed.log",
+    "<buildscripts>/sdw-scheduler-resumed.log",
+    "<buildscripts>/sdw-battle-regression.log",
+    "<buildscripts>/sdw-dispatch-regression.log"
   ],
   "final_build": {
-    "log": "C:/buildscripts/sdw-final-build.log",
+    "log": "<buildscripts>/sdw-final-build.log",
     "targets": [
       "EasyRPG_Player_exe",
       "test_runner_player"

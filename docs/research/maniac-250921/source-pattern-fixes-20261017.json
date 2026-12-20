@@ -30,13 +30,13 @@
     }
   ],
   "logs": [
-    "C:/buildscripts/source-pattern-consumers.log",
-    "C:/buildscripts/source-pattern-battle.log",
-    "C:/buildscripts/source-pattern-dispatch.log",
-    "C:/buildscripts/source-pattern-self.log"
+    "<buildscripts>/source-pattern-consumers.log",
+    "<buildscripts>/source-pattern-battle.log",
+    "<buildscripts>/source-pattern-dispatch.log",
+    "<buildscripts>/source-pattern-self.log"
   ],
-  "build_log": "C:/buildscripts/source-pattern-build-2.log",
-  "final_build_log": "C:/buildscripts/source-pattern-final-build.log",
+  "build_log": "<buildscripts>/source-pattern-build-2.log",
+  "final_build_log": "<buildscripts>/source-pattern-final-build.log",
   "temporary_probe_removed": true,
   "limits": [
     "No manual gameplay",

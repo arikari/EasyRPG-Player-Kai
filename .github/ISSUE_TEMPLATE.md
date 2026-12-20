@@ -1,16 +1,26 @@
-Thank you for supporting EasyRPG Player.
-Before creating an issue, please verify that your bug still occurs in the "continuous builds" of the Player.
-You can get them at the bottom of our download section: https://easyrpg.org/player/downloads
+感谢使用 EasyRPG Player - Kai。提交 Issue 前，请先确认问题可以在本仓库 `main` 分支的最新构建中复现。
+
+本仓库是非官方改版。如果问题只出现在 EasyRPG Player 官方版本或上游仓库中，请向对应项目报告。
 
 ---
-Please fill in the following fields before submitting an issue:
-#### Name of the game:
 
-#### Player platform:
-Windows, Linux, Android, ...
+### 版本信息
 
-#### Attach files (as a .zip archive or link them)
- - A savegame next to the problem (if it is not at the beginning of the game)
- - The `easyrpg_log.txt` log file (you can find it in the game directory)
+- 版本号 / 提交 SHA：
+- 下载来源（Release、自行构建、其他）：
+- 操作系统与架构：
 
-#### Describe the issue in detail and how to reproduce it:
+### 游戏信息
+
+- 游戏名称：
+- 是否使用 Maniacs Patch / 其他插件：
+
+### 问题描述
+
+请说明实际现象、预期现象和复现步骤。
+
+### 附件
+
+- 最小复现存档（如适用）：
+- `easyrpg_log.txt` 日志：
+- 截图或录像：

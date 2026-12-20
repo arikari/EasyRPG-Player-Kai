@@ -14,7 +14,7 @@
 
 ## 范围和方法
 
-清点实际构建所用 liblcf 的 `fields.csv`、`fields_easyrpg.csv`，对照随仓库补丁、原版机器码的保存/读取位置、既有命令消费者证据和 Player 的恢复路径。实际构建副本位于 `C:/buildscripts/mr14/lcf`；补丁来源为 `builds/patches/liblcf-maniac-250921.patch`。
+清点实际构建所用 liblcf 的 `fields.csv`、`fields_easyrpg.csv`，对照随仓库补丁、原版机器码的保存/读取位置、既有命令消费者证据和 Player 的恢复路径。实际构建副本位于 `<buildscripts>/mr14/lcf`；补丁来源为 `builds/patches/liblcf-maniac-250921.patch`。
 
 |组|条目数|本轮检查边界|
 |---|---:|---|

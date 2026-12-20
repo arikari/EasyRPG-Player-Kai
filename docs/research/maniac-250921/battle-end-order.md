@@ -22,7 +22,7 @@
 |`14018cb30`|逃跑等待 10–30 帧后交付结果 1，可早于新的胜负候选完成|`ev_d738bd97d9e094967b99d26d0646985cf9537e0c027cf6b649f2282f44e477f4`|
 
 本地原始证据归档：
-`C:/Users/旻/Documents/GitHub/Player/build/rea-bottom-up-20261012/baseline/runtime/functions/`，
+`<repo>/build/rea-bottom-up-20261012/baseline/runtime/functions/`，
 各地址目录下的 `pseudocode.c`、`assembly.txt` 及 Evidence JSON。
 
 ## 本仓库的连接方式

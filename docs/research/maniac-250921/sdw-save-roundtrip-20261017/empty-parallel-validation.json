@@ -108,7 +108,7 @@
   "final_build": {
     "configuration": "Windows Release",
     "wrapper": "builds/cmake/build-windows.ps1",
-    "build_directory": "C:/buildscripts/mr14/player-build",
+    "build_directory": "<build-dir>",
     "targets": [
       "EasyRPG_Player_exe",
       "test_runner_player"

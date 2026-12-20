@@ -1,9 +1,13 @@
 # EasyRPG Player - Kai
 
-EasyRPG Player 的苍旻白轮个人魔改造版。基于 EasyRPG Player 0.8.1.1。
+EasyRPG Player - Kai 的非官方改版。
+基于 [SomiaWhiteRing/EasyRPG-Player-Kai](https://github.com/SomiaWhiteRing/EasyRPG-Player-Kai)，
+上游基于 EasyRPG Player 0.8.1.1。
 
-当前维护 Windows 11 x64、Web/Emscripten 和 Android 版。
+本仓库与 EasyRPG 官方项目及上游作者无隶属关系。
 软件本身的功能请参阅[官方项目](https://easyrpg.org/)说明。
+
+本分支当前维护 Windows 和 Android 版。
 
 ## 主要改动
 
@@ -16,7 +20,6 @@ EasyRPG Player 的苍旻白轮个人魔改造版。基于 EasyRPG Player 0.8.1.1
 - `ExtraMessageHistory`：对话历史记录
 - `ExtraMouseSupport`：鼠标功能补完
 - `ExtraMoviePlayback`：兼容视频播放
-- `ExtraRecommendedSoundFont`：使用作者推荐的SoundFont
 - `ExtraNameInputChoices`：输入式解谜自动选项化
 - `ExtraPinyinInput`：[拼音输入法](#拼音输入法)
 - `ExtraInteractionHighlight`：[场景交互高亮](#场景交互高亮)
@@ -35,15 +38,9 @@ EasyRPG Player 的苍旻白轮个人魔改造版。基于 EasyRPG Player 0.8.1.1
 
 关闭该开关后，仅在显式使用 `--test-play`、`TestPlay` 或在游戏浏览器中以调试方式启动游戏时启用调试模式。
 
-### Web 随附 SoundFont
+### Web 播放器
 
-Web 版默认启用 `ExtraRecommendedSoundFont`，使用 `resources/soundfonts/recommended.sf2`。自动构建将它打包到 `easyrpg-player.data`，启动时预加载为虚拟文件 `/builtin/recommended.sf2`；无需给每个游戏重复添加音色库。
-
-本分支的 Web ZIP 专供 VIPRPG-ZH-Archive 使用。站点通过 `player-host.js` 的 `createEasyRpgPlayer({ runtimeBase, workId, packages })` 启动游戏和音频两个 Worker，将已经安装的 OPFS pack 挂载为 WORKERFS。文件读取使用有容量上限的内存缓存；游戏 Worker 输出 OffscreenCanvas/WebGL2，音频 Worker 复用原生解码器与混音器并直接供给 AudioWorklet，游戏帧阻塞不会停止持续供音（见[音频架构](docs/web-audio.md)）。部署时须完整保留 ZIP 中的 JS、WASM、data 和许可文件，包括按需加载的视频模块（见[视频部署说明](docs/web-movies.md)）。不需要 SharedArrayBuffer 或跨源隔离。销毁播放文档前必须等待返回对象的 `stop()` 完成，以确认 IDBFS 存档已经写入并结束两个 Worker。
-
-初始化脚本保留 Emscripten 音色库预加载回调，等待资源挂载后才启动播放器。浏览器已保存的设置仍然有效：若之前关闭过额外功能中的「MIDI音效改良」或音频设置中的 FluidSynth，请在 `F1` 设置中重新启用；首次使用默认开启。
-
-初始化 MIDI 合成器后，调试日志中的 `Fluidsynth: Using soundfont /builtin/recommended.sf2` 表示随附音色库已成功加载。
+本分支的 Web ZIP 专供 VIPRPG-ZH-Archive 使用。站点通过 `player-host.js` 的 `createEasyRpgPlayer({ runtimeBase, workId, packages })` 启动游戏和音频两个 Worker，将已经安装的 OPFS pack 挂载为 WORKERFS。文件读取使用有容量上限的内存缓存；游戏 Worker 输出 OffscreenCanvas/WebGL2，音频 Worker 复用原生解码器与混音器并直接供给 AudioWorklet，游戏帧阻塞不会停止持续供音（见[音频架构](docs/web-audio.md)）。部署时须完整保留 ZIP 中的 JS、WASM 和许可文件，包括按需加载的视频模块（见[视频部署说明](docs/web-movies.md)）。不需要 SharedArrayBuffer 或跨源隔离。销毁播放文档前必须等待返回对象的 `stop()` 完成，以确认 IDBFS 存档已经写入并结束两个 Worker。
 
 ### 添加对话历史记录
 
@@ -111,18 +108,34 @@ Web 版优先使用浏览器原生视频播放，失败时按需加载精简的 
 
 在仓库根目录编辑 [RELEASE.md](RELEASE.md)：第一行填写 `# 年.月.当月序号`（例如 `# 2026.9.1`），下面填写当前版本的 Markdown 更新日志。月份为 1–12，序号从 1 开始，均不补零；CI 会校验格式和非空日志。
 
-每次提交到 `my-feature-stable`，或在该分支手动运行 **Build and Release**，都会构建并更新两类 GitHub Release：
+每次提交到 `main`，**Build and Release** 会构建并上传 Windows 与 Web 产物。在 `main` 手动运行该工作流时，会继续构建 Android 并发布 GitHub Release：
 
-- `nightly`：始终跟随发布分支的最新成功构建，标记为预发布。
+- `nightly`：始终跟随 `main` 的最新成功构建，标记为预发布。
 - `RELEASE.md` 指定的版本：只有版本号高于已发布的最高正式版本时才新建正式 Release，并标记为 GitHub **Latest**。版本号不变或降低时只更新 Nightly；已有正式版的标签、日志和下载文件保持不变。
 
-三个平台固定使用同一个提交，全部成功后才发布；过时构建会跳过发布，等待新提交的构建。升级版本时，正式版和 Nightly 使用同一批二进制；其余构建只更新 Nightly。Web ZIP 与 Android APK 的正式版文件名包含版本号，Windows 保持 `Player.exe`。
+Windows、Web 与 Android 在手动发布时固定使用同一个提交，全部成功后才发布；过时构建会跳过发布，等待新提交的构建。升级版本时，正式版和 Nightly 使用同一批二进制；其余构建只更新 Nightly。Web ZIP 与 Android APK 的正式版文件名包含版本号，Windows 保持 `Player.exe`。
 
 每个 Release 附带 `release-manifest.json`，记录提交 SHA、工作流运行、版本、文件大小和 SHA-256，发布日志也包含这些校验值。Nightly 覆盖不会保留旧包，复现问题时请同时记录版本号与提交 SHA；历史构建另受 GitHub Actions 产物保留期限制。单个附件上传限时 5 分钟、最多尝试 3 次，发布任务总限时 30 分钟；仍失败时工作流会失败，可在分支仍指向该提交时重跑失败任务；正式版草稿只允许在标签仍指向同一提交时继续上传，已发布正式版不覆盖。GitHub 对 Nightly 的多个附件替换不提供原子操作。
 
-这里的年月版本表示 Kai 分发版本；EasyRPG 上游基础版本以及 Android 的递增 versionCode 仍由各自构建配置管理。Android 自动发版使用 Release 构建和独立的正式签名，配置方法见 [Android 发布签名](builds/android/release-signing.md)。
+这里的年月版本表示 Kai 分发版本；EasyRPG 上游基础版本以及 Android 的递增 versionCode 仍由各自构建配置管理。Android 发版使用 Release 构建和独立的正式签名，需要先在仓库的 Actions Secrets 中配置四个 `ANDROID_RELEASE_*` 变量，配置方法见 [Android 发布签名](builds/android/release-signing.md)；未配置时只能构建 Windows 与 Web，Android 与发布任务会失败。
 
-Android 从旧 Debug 签名切换到正式签名后，首次安装不能覆盖旧版。请先备份存档及需要保留的数据，再卸载旧版并安装新版；此后的正式签名版本可继续覆盖更新。
+Android 如果改用与旧版不同的正式签名，首次安装不能覆盖旧版。请先备份存档及需要保留的数据，再卸载旧版并安装新版；此后的正式签名版本可继续覆盖更新。
+
+## 本分支的主要改动
+
+相对上游 `SomiaWhiteRing/EasyRPG-Player-Kai` 的修改如下。
+
+### PictureAlpha 透明混合
+
+为 Maniac 图片加入 8 位 Alpha 透明混合，默认启用；设置 `[Patch] PictureAlpha=0` 或使用 `--picture-alpha 0` / `--no-picture-alpha` 可禁用。
+
+### WQY 符号字形调整
+
+保留 76 项 WQY 符号手工字形修改，并将 `U+00D7`（×）、`U+00F7`（÷）、`U+2013`（–）调整为半角步进；手工修改保存在 `resources/wenquanyi/symbol_overrides.json`，可通过生成脚本复现。`U+00B7`（·）由上游采用 Shinonome 半角字形。
+
+### 移除内置推荐 SoundFont
+
+移除 `ExtraRecommendedSoundFont` 开关、`recommended.sf2` 及对应预加载、打包和解包逻辑，避免再分发授权不明确的第三方音色库。
 
 ## 本地打包
 
@@ -148,8 +161,12 @@ Android 从旧 Debug 签名切换到正式签名后，首次安装不能覆盖�
 
 Web ZIP 由 VIPRPG-ZH-Archive 的运行时导入脚本接入网站。网站负责将游戏安装到 OPFS，并把 pack 与文件切片索引交给 `createEasyRpgPlayer`；不再提供独立的 `games/default/` 页面或 `indexgen.php`。
 
-Windows x64 的 `Player.exe` 由 GitHub Workflow 的 `windows-2022` job 调用 `builds/ci/package-windows-nightly.ps1` 生成；它依赖 Visual Studio 2022 runner 和 `x64-windows-static` vcpkg 工具链，不在本地 Linux Docker 容器里另建一套交叉编译流程。标准分发产物以 Nightly Action 上传的 `Player.exe` 为准。
+Windows x64 的 `Player.exe` 由 GitHub Workflow 的 `windows-2022` job 调用 `builds/ci/package-windows-nightly.ps1` 生成；它依赖 Visual Studio 2022 runner 和 `x64-windows-static` vcpkg 工具链，不在本地 Linux Docker 容器里另建一套交叉编译流程。标准分发产物以 GitHub Actions 或 Release 中的 `Player.exe` 为准。
 
 Android 本地打包和 CI 均需要四个 `ANDROID_RELEASE_*` 签名环境变量，见 [Android 发布签名](builds/android/release-signing.md)。缺少签名配置时构建会直接报错。普通开发仍可在 `builds/android` 中使用 `assembleDebug`。
 
 Android APK 保留 armeabi-v7a、arm64-v8a、x86 和 x86_64 四种架构，使用压缩的原生库将下载体积控制在 100 MB 以下；构建步骤会检查压缩方式与包大小。Android 安装时会解压原生库，因此下载体积减小不代表安装后占用按同比例减小。
+
+## 许可证
+
+本仓库基于 EasyRPG Player 和 EasyRPG Player - Kai，按 GNU GPL v3 或更高版本授权，完整条款见 [COPYING](COPYING)。第三方组件、字体和词库分别遵循各自目录中的许可文件。

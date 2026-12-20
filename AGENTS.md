@@ -14,7 +14,7 @@ Pass the existing ASCII build-directory alias; the script reuses its cached
 source and CMake executable. For example:
 
 ```powershell
-& ./builds/cmake/build-windows.ps1 -BuildDirectory C:/buildscripts/mr14/player-build -Targets @('EasyRPG_Player_exe', 'test_runner_player') -ConfigureArguments @('-DPLAYER_BUILD_LIBLCF=ON') -Parallel 4
+& ./builds/cmake/build-windows.ps1 -BuildDirectory C:/build/player-build -Targets @('EasyRPG_Player_exe', 'test_runner_player') -ConfigureArguments @('-DPLAYER_BUILD_LIBLCF=ON') -Parallel 4
 ```
 
 The local `lib/liblcf` checkout must include
@@ -27,7 +27,7 @@ Setting `liblcf_DIR` alone does not select a prebuilt install while that option
 is ON. Check the selected dependency in configuration output, then compile.
 
 Do not invoke CMake from the repository's non-ASCII working directory. ASCII
-`-S` and `-B` arguments alone are insufficient on this machine. The wrapper
+`-S` and `-B` arguments alone are insufficient on Windows in this case. The wrapper
 keeps both configuration and compilation in the ASCII build directory and
 restores the caller's location. Do not retry unchanged failing configurations
 or alter global PATH/profile settings to work around this failure.
