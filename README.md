@@ -104,6 +104,22 @@ Web 版优先使用浏览器原生视频播放，失败时按需加载精简的 
 
 已确认这能兼容 `もしもコレクション7` 一类使用该写法的工程。
 
+## 本分支的主要改动
+
+相对上游 `SomiaWhiteRing/EasyRPG-Player-Kai` 的修改如下。
+
+### PictureAlpha 透明混合
+
+为 Maniac 图片加入 8 位 Alpha 透明混合，默认启用；设置 `[Patch] PictureAlpha=0` 或使用 `--picture-alpha 0` / `--no-picture-alpha` 可禁用。
+
+### WQY 符号字形调整
+
+保留 76 项 WQY 符号手工字形修改，并将 `U+00D7`（×）、`U+00F7`（÷）、`U+2013`（–）调整为半角步进；手工修改保存在 `resources/wenquanyi/symbol_overrides.json`，可通过生成脚本复现。`U+00B7`（·）由上游采用 Shinonome 半角字形。
+
+### 移除内置推荐 SoundFont
+
+移除 `ExtraRecommendedSoundFont` 开关、`recommended.sf2` 及对应预加载、打包和解包逻辑，避免再分发授权不明确的第三方音色库。
+
 ## 版本与自动发布
 
 在仓库根目录编辑 [RELEASE.md](RELEASE.md)：第一行填写 `# 年.月.当月序号`（例如 `# 2026.9.1`），下面填写当前版本的 Markdown 更新日志。月份为 1–12，序号从 1 开始，均不补零；CI 会校验格式和非空日志。
@@ -120,22 +136,6 @@ Windows、Web 与 Android 在手动发布时固定使用同一个提交，全部
 这里的年月版本表示 Kai 分发版本；EasyRPG 上游基础版本以及 Android 的递增 versionCode 仍由各自构建配置管理。Android 发版使用 Release 构建和独立的正式签名，需要先在仓库的 Actions Secrets 中配置四个 `ANDROID_RELEASE_*` 变量，配置方法见 [Android 发布签名](builds/android/release-signing.md)；未配置时只能构建 Windows 与 Web，Android 与发布任务会失败。
 
 Android 如果改用与旧版不同的正式签名，首次安装不能覆盖旧版。请先备份存档及需要保留的数据，再卸载旧版并安装新版；此后的正式签名版本可继续覆盖更新。
-
-## 本分支的主要改动
-
-相对上游 `SomiaWhiteRing/EasyRPG-Player-Kai` 的修改如下。
-
-### PictureAlpha 透明混合
-
-为 Maniac 图片加入 8 位 Alpha 透明混合，默认启用；设置 `[Patch] PictureAlpha=0` 或使用 `--picture-alpha 0` / `--no-picture-alpha` 可禁用。
-
-### WQY 符号字形调整
-
-保留 76 项 WQY 符号手工字形修改，并将 `U+00D7`（×）、`U+00F7`（÷）、`U+2013`（–）调整为半角步进；手工修改保存在 `resources/wenquanyi/symbol_overrides.json`，可通过生成脚本复现。`U+00B7`（·）由上游采用 Shinonome 半角字形。
-
-### 移除内置推荐 SoundFont
-
-移除 `ExtraRecommendedSoundFont` 开关、`recommended.sf2` 及对应预加载、打包和解包逻辑，避免再分发授权不明确的第三方音色库。
 
 ## 本地打包
 
