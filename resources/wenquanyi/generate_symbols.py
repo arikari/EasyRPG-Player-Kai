@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Generate the 12px Chinese symbol fallback from the bundled WenQuanYi BDF."""
+"""Generate the 12px Chinese symbol fallback from the bundled WenQuanYi BDF.
+
+Rows and half-width exceptions are kept in symbol_overrides.json so manual
+edits from font_preview_12px/editor.html survive regeneration.
+"""
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -34,6 +39,20 @@ CODES = {int(value, 16) for value in """
 # bearings leave one blank column next to a typical 11-pixel Han glyph.
 COMPACT_BRACKET_BEARINGS = {0x3010: 1, 0x3011: 0}
 
+OVERRIDES_PATH = ROOT / "resources/wenquanyi/symbol_overrides.json"
+overrides = json.loads(OVERRIDES_PATH.read_text(encoding="utf-8"))
+HALF_WIDTH_CODES = {int(value, 16) for value in overrides.get("half_width", [])}
+ROW_OVERRIDES = {
+    int(code, 16): list(rows)
+    for code, rows in overrides.get("glyphs", {}).items()
+}
+unknown_overrides = (HALF_WIDTH_CODES | set(ROW_OVERRIDES)) - CODES
+if unknown_overrides:
+    raise ValueError("Unknown override codepoints: " + str(sorted(unknown_overrides)))
+for override_code, override_rows in ROW_OVERRIDES.items():
+    if len(override_rows) != 12 or any(not isinstance(value, int) or not 0 <= value <= 0xFFF for value in override_rows):
+        raise ValueError(f"Invalid override rows for U+{override_code:04X}")
+
 source = (ROOT / "resources/wenquanyi/wenquanyi_9pt.bdf").read_text(encoding="utf-8")
 glyphs = {}
 for block in source.split("STARTCHAR ")[1:]:
@@ -64,6 +83,7 @@ for block in source.split("STARTCHAR ")[1:]:
 
 if set(glyphs) != CODES:
     raise ValueError("Missing WenQuanYi symbols: " + str(sorted(CODES - set(glyphs))))
+glyphs.update(ROW_OVERRIDES)
 
 out = ROOT / "src/generated/bitmapfont_wqy_symbols.h"
 with out.open("w", encoding="utf-8", newline="\n") as f:
@@ -72,6 +92,11 @@ with out.open("w", encoding="utf-8", newline="\n") as f:
     f.write('#include <array>\n#include "bitmapfont_glyph.h"\n\n')
     f.write(f"constexpr const std::array<BitmapFontGlyph,{len(glyphs)}> BITMAPFONT_WQY_SYMBOLS = {{{{\n")
     for code, rows in sorted(glyphs.items()):
-        full = "false" if code in COMPACT_BRACKET_BEARINGS else "true"
+        # Manual glyph overrides keep their cell width unless explicitly listed
+        # as half width; upstream compact brackets only apply otherwise.
+        half_width = code in HALF_WIDTH_CODES or (
+            code in COMPACT_BRACKET_BEARINGS and code not in ROW_OVERRIDES
+        )
+        full = "false" if half_width else "true"
         f.write(f"\t{{ {code}, {full}, {{ {', '.join(map(str, rows))} }} }},\n")
     f.write("}};\n\n#endif\n")
