@@ -268,20 +268,21 @@ public:
 #endif
 	void RecordManiacFrame(const Bitmap& source);
 	/** Blends a straight color into an opaque presentation while retaining its logical alpha. */
-	void CompositeManiacPixel(int x, int y, Color source, int blend, int opacity);
+	void CompositeManiacPixel(int x, int y, Color source, int blend, int opacity, bool alpha_blend = false);
 	bool TryCompositeManiacDouble(const Bitmap& source, Rect destination, int source_x, int source_y,
-		bool odd_x, bool odd_y, bool chromakey);
+		bool odd_x, bool odd_y, bool chromakey, bool alpha_blend = false);
 	// Owned neutral prepared frame interface. The source span cannot alias this bitmap.
 	bool TryCompositeManiacDouble(Span<const Color> input, int sw, int sh, Rect destination,
-		int source_x, int source_y, bool odd_x, bool odd_y, bool chromakey);
-	bool TryCopyManiacStraight(const std::vector<Color>& input, int sw, int sh, int x, int y, bool chromakey, int opacity);
+		int source_x, int source_y, bool odd_x, bool odd_y, bool chromakey, bool alpha_blend = false);
+	bool TryCopyManiacStraight(const std::vector<Color>& input, int sw, int sh, int x, int y, bool chromakey, int opacity,
+		bool alpha_blend = false);
 	bool CaptureManiacStraight(Rect rect, std::vector<Color>& out) const;
 	void InstallNeutralManiacStraight(const std::vector<Color>& input);
 	void CompositeManiacRow(int x, int y, const Bitmap& source, int source_y, Span<const int> columns,
-		int blend, int opacity, bool chromakey, bool reflect_x);
+		int blend, int opacity, bool chromakey, bool reflect_x, bool alpha_blend = false);
 	/** Copies straight Maniac colors; presentation makes only the display pixels opaque. */
 	void CopyManiacPixels(int x, int y, const Bitmap& source, Rect source_rect,
-		bool chromakey = false, bool presentation = false);
+		bool chromakey = false, bool presentation = false, bool alpha_blend = false);
 	void EnableManiacPixels();
 	/** Replaces a complete frame, preserving Maniac's straight-alpha color arithmetic. */
 	void PrepareManiacFrame(const Bitmap& source, const Rect& frame, const std::array<int, 4>& tone,

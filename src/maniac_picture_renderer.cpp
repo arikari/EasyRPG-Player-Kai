@@ -1,6 +1,7 @@
 /* This file is part of EasyRPG Player. GPL-3.0-or-later. */
 #include <climits>
 #include "maniac_picture_renderer.h"
+#include "player.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -83,14 +84,15 @@ struct Axis {
 	}
 };
 
-void Composite(Bitmap& destination, int x, int y, Color source, int blend, int opacity, bool key, bool reflect_x) {
+void Composite(Bitmap& destination, int x, int y, Color source, int blend, int opacity,
+		bool key, bool reflect_x, bool alpha_blend) {
 	if (key && !source.alpha) return;
 	if (reflect_x) x = destination.GetWidth() - 1 - x;
-	destination.CompositeManiacPixel(x, y, source, blend, opacity);
+	destination.CompositeManiacPixel(x, y, source, blend, opacity, alpha_blend);
 }
 
 void Scaled(Bitmap& destination, const Bitmap& source, int x, int y, double percent_x, double percent_y,
-	int blend, int opacity, bool key, bool reflect_x) {
+	int blend, int opacity, bool key, bool reflect_x, bool alpha_blend) {
 	const int width = source.GetWidth(), height = source.GetHeight();
 	const double sx = percent_x * 0.01, sy = percent_y * 0.01;
 	int left, right, top, bottom;
@@ -111,7 +113,7 @@ void Scaled(Bitmap& destination, const Bitmap& source, int x, int y, double perc
 		const int dy = vertical.destination - vertical.original_destination;
 		if (dx >= 0 && dy >= 0 && destination.TryCompositeManiacDouble(source,
 				Rect(horizontal.destination, vertical.destination, horizontal.length, vertical.length),
-				horizontal.Sample(0), vertical.Sample(0), dx & 1, dy & 1, key)) return;
+				horizontal.Sample(0), vertical.Sample(0), dx & 1, dy & 1, key, alpha_blend)) return;
 	}
 	// Clipping fixes the horizontal sample sequence for the whole rectangle.
 	std::vector<int> columns(horizontal.length);
@@ -120,12 +122,12 @@ void Scaled(Bitmap& destination, const Bitmap& source, int x, int y, double perc
 		const int py = vertical.Sample(iy);
 		if (static_cast<unsigned>(py) >= static_cast<unsigned>(height)) continue;
 		destination.CompositeManiacRow(horizontal.destination, vertical.destination + iy, source, py,
-			MakeSpan(columns), blend, opacity, key, reflect_x);
+			MakeSpan(columns), blend, opacity, key, reflect_x, alpha_blend);
 	}
 }
 
 void Rotated(Bitmap& destination, const Bitmap& source, int x, int y, double sx, double sy, double degrees,
-	int blend, int opacity, bool key, bool reflect_x) {
+	int blend, int opacity, bool key, bool reflect_x, bool alpha_blend) {
 	if (sx == 0.0 || sy == 0.0) return;
 	const int width = source.GetWidth(), height = source.GetHeight();
 	const double radians = degrees * 3.141592653589793 / 180.0;
@@ -148,7 +150,7 @@ void Rotated(Bitmap& destination, const Bitmap& source, int x, int y, double sx,
 		for (int ix = left; ix < right; ++ix) {
 			const int px = Nearest(u), py = Nearest(v);
 			if (static_cast<unsigned>(px) < static_cast<unsigned>(width) && static_cast<unsigned>(py) < static_cast<unsigned>(height))
-				Composite(destination, ix, iy, source.GetManiacColorAt(px, py), blend, opacity, key, reflect_x);
+				Composite(destination, ix, iy, source.GetManiacColorAt(px, py), blend, opacity, key, reflect_x, alpha_blend);
 			u += du; v += dv;
 		}
 		u0 -= row_u; v0 += row_v;
@@ -156,7 +158,7 @@ void Rotated(Bitmap& destination, const Bitmap& source, int x, int y, double sx,
 }
 
 void Wave(Bitmap& destination, const Bitmap& source, int x, int y, double sx, double sy, int amplitude, int phase,
-	int blend, int opacity, bool key, bool reflect_x) {
+	int blend, int opacity, bool key, bool reflect_x, bool alpha_blend) {
 	const int width = source.GetWidth(), height = source.GetHeight();
 	const int half_x = Truncate((width / 2) * sx), half_y = Truncate((height / 2) * sy);
 	const int length = Truncate(width * sx), rows = Truncate(height * sy);
@@ -177,7 +179,7 @@ void Wave(Bitmap& destination, const Bitmap& source, int x, int y, double sx, do
 			static_cast<int>(static_cast<int64_t>(vertical.destination - (y - half_y) + row) * height / (2 * half_y)));
 		for (int column = start; column < end; ++column) {
 			const int px = std::min(width - 1, static_cast<int>(static_cast<int64_t>(column) * width / (2 * half_x)));
-			Composite(destination, left + column, vertical.destination + row, source.GetManiacColorAt(px, py), blend, opacity, key, reflect_x);
+			Composite(destination, left + column, vertical.destination + row, source.GetManiacColorAt(px, py), blend, opacity, key, reflect_x, alpha_blend);
 		}
 	}
 }
@@ -211,11 +213,12 @@ bool TryDrawNeutralStraight(Bitmap& destination, const std::vector<Color>& input
 	if (picture.current_top_trans == 100.0) return true;
 	const int opacity = Nearest(255.0 - picture.current_top_trans * 255.0 * 0.01);
 	const int blend = (static_cast<uint32_t>(picture.finish_bot_trans) >> 8) & 3;
+	const bool alpha_blend = Player::game_config.picture_alpha.Get() != 0;
 	if (picture.effect_mode != 0 || picture.current_rotation != 0.0 || blend || opacity < 0 || reflect_x
 			|| int64_t(std::abs(int64_t(x))) + int64_t(sw) * 2 >= INT_MAX
 			|| int64_t(std::abs(int64_t(y))) + int64_t(sh) * 2 >= INT_MAX) return false;
 	if (Truncate(picture.current_magnify) == 100 && Truncate(picture.maniac_current_magnify_height) == 100)
-		return destination.TryCopyManiacStraight(input, sw, sh, x-sw/2, y-sh/2, chromakey, opacity);
+		return destination.TryCopyManiacStraight(input, sw, sh, x-sw/2, y-sh/2, chromakey, opacity, alpha_blend);
 	if (opacity < 255 || picture.current_magnify != 200.0 || picture.maniac_current_magnify_height != 200.0) return false;
 	const double sx = picture.current_magnify * 0.01, sy = picture.maniac_current_magnify_height * 0.01;
 	const int left=Round(x-(sw/2)*sx), top=Round(y-(sh/2)*sy);
@@ -223,7 +226,7 @@ bool TryDrawNeutralStraight(Bitmap& destination, const std::vector<Color>& input
 	if (!h.Clip(sw,destination.GetWidth()) || !v.Clip(sh,destination.GetHeight())) return true;
 	const int dx=h.destination-h.original_destination,dy=v.destination-v.original_destination;
 	return dx>=0 && dy>=0 && destination.TryCompositeManiacDouble(MakeSpan(input),sw,sh,
-		Rect(h.destination,v.destination,h.length,v.length),h.Sample(0),v.Sample(0),(dx&1),(dy&1),chromakey);
+		Rect(h.destination,v.destination,h.length,v.length),h.Sample(0),v.Sample(0),(dx&1),(dy&1),chromakey,alpha_blend);
 }
 
 void Draw(Bitmap& destination, const Bitmap& prepared, const lcf::rpg::SavePicture& picture,
@@ -232,13 +235,14 @@ void Draw(Bitmap& destination, const Bitmap& prepared, const lcf::rpg::SavePictu
 	const int opacity = Nearest(255.0 - picture.current_top_trans * 255.0 * 0.01);
 	const int blend = (static_cast<uint32_t>(picture.finish_bot_trans) >> 8) & 3;
 	const double sx = picture.current_magnify * 0.01, sy = picture.maniac_current_magnify_height * 0.01;
+	const bool alpha_blend = Player::game_config.picture_alpha.Get() != 0;
 	if (picture.effect_mode == 0 && picture.current_rotation == 0.0
 			&& Truncate(picture.current_magnify) == 100 && Truncate(picture.maniac_current_magnify_height) == 100
 			&& blend == 0 && opacity >= 255 && !reflect_x) {
 		destination.CopyManiacPixels(x - prepared.GetWidth() / 2, y - prepared.GetHeight() / 2,
-			prepared, prepared.GetRect(), chromakey, true);
-	} else if (picture.effect_mode == 0 && picture.current_rotation == 0.0) Scaled(destination, prepared, x, y, picture.current_magnify, picture.maniac_current_magnify_height, blend, opacity, chromakey, reflect_x);
-	else if (picture.effect_mode == 2) Wave(destination, prepared, x, y, sx, sy, Nearest(picture.current_effect_power * 4.0), picture.current_waver, blend, opacity, chromakey, reflect_x);
-	else Rotated(destination, prepared, x, y, sx, sy, -picture.current_rotation * (picture.effect_mode == 1 ? 1.40625 : 1.0), blend, opacity, chromakey, reflect_x);
+			prepared, prepared.GetRect(), chromakey, true, alpha_blend);
+	} else if (picture.effect_mode == 0 && picture.current_rotation == 0.0) Scaled(destination, prepared, x, y, picture.current_magnify, picture.maniac_current_magnify_height, blend, opacity, chromakey, reflect_x, alpha_blend);
+	else if (picture.effect_mode == 2) Wave(destination, prepared, x, y, sx, sy, Nearest(picture.current_effect_power * 4.0), picture.current_waver, blend, opacity, chromakey, reflect_x, alpha_blend);
+	else Rotated(destination, prepared, x, y, sx, sy, -picture.current_rotation * (picture.effect_mode == 1 ? 1.40625 : 1.0), blend, opacity, chromakey, reflect_x, alpha_blend);
 }
 }

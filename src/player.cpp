@@ -1885,6 +1885,9 @@ Engine options:
                       version of the engine.
  --patch-rpg2k3-cmds  Support all RPG Maker 2003 event commands in any version
                       of the engine.
+ --picture-alpha [N]  Blend 8-bit picture alpha in Maniac picture rendering.
+                       - 1: Enable alpha blending (default)
+                       - 0: Disable and use legacy Maniac opaque rendering
  --no-patch           Disable all engine patches. To disable a single patch,
                       prefix any of the patch options with --no-
  --project-path PATH  Instead of using the working directory, the game in PATH

@@ -111,6 +111,14 @@ void Game_ConfigGame::LoadFromArgs(CmdlineParser& cp) {
 			patch_override = true;
 			continue;
 		}
+		if (cp.ParseNext(arg, 1, {"--picture-alpha", "--no-picture-alpha"})) {
+			if (arg.ArgIsOn()) {
+				picture_alpha.Set(arg.ParseValue(0, li_value) ? static_cast<int>(li_value) : 1);
+			} else {
+				picture_alpha.Set(0);
+			}
+			continue;
+		}
 		if (cp.ParseNext(arg, 0, {"--patch-common-this", "--no-patch-common-this"})) {
 			patch_common_this_event.Set(arg.ArgIsOn());
 			patch_override = true;
@@ -206,6 +214,7 @@ void Game_ConfigGame::LoadFromStream(Filesystem_Stream::InputStream& is) {
 	if (patch_maniac.FromIni(ini)) {
 		patch_override = true;
 	}
+	picture_alpha.FromIni(ini);
 
 	if (patch_common_this_event.FromIni(ini)) {
 		patch_override = true;
