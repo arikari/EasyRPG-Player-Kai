@@ -6,7 +6,7 @@ ARTIFACT_DIR="${ARTIFACT_DIR:-build/artifacts}"
 PACKAGE_DIR="${PACKAGE_DIR:-build/package/web}"
 ASSET_NAME="${ASSET_NAME:-EasyRPG-Player-Kai-local-web.zip}"
 
-for file in easyrpg-player.js easyrpg-player.wasm easyrpg-player.data easyrpg-player-asyncify.js easyrpg-player-asyncify.wasm player-host.js player-worker.js player-audio.js player-audio-worker.js player-files.js player-movie.js player-movie-worker.js player-video-export.js mp4-muxer.js mp4-muxer.LICENSE.txt movie-decoder.js movie-decoder.wasm movie-decoder.LICENSE.txt; do
+for file in easyrpg-player.js easyrpg-player.wasm easyrpg-player-asyncify.js easyrpg-player-asyncify.wasm player-host.js player-worker.js player-audio.js player-audio-worker.js player-files.js player-movie.js player-movie-worker.js player-video-export.js mp4-muxer.js mp4-muxer.LICENSE.txt movie-decoder.js movie-decoder.wasm movie-decoder.LICENSE.txt; do
 	if [ ! -s "$BUILD_DIR/$file" ]; then
 		echo "Missing required Web build output: $BUILD_DIR/$file" >&2
 		exit 1
@@ -34,7 +34,6 @@ for notice in resources/smallfonts/README.md resources/smallfonts/SOURCE-NOTICE.
 done > "$PACKAGE_DIR/LICENSE-smallfonts.txt"
 cp "$BUILD_DIR/easyrpg-player.js" "$PACKAGE_DIR/"
 cp "$BUILD_DIR/easyrpg-player.wasm" "$PACKAGE_DIR/"
-cp "$BUILD_DIR/easyrpg-player.data" "$PACKAGE_DIR/"
 cp "$BUILD_DIR/easyrpg-player-asyncify.js" "$BUILD_DIR/easyrpg-player-asyncify.wasm" "$PACKAGE_DIR/"
 
 cat > "$PACKAGE_DIR/README.txt" <<'EOF'
@@ -51,12 +50,11 @@ Installed files use a bounded memory cache. No SharedArrayBuffer or COOP/COEP
 is required.
 
 Keep easyrpg-player.js, easyrpg-player.wasm, easyrpg-player-asyncify.js,
-easyrpg-player-asyncify.wasm, easyrpg-player.data, player-host.js,
+easyrpg-player-asyncify.wasm, player-host.js,
 player-worker.js, player-audio.js, player-audio-worker.js, player-files.js,
 player-movie.js, player-movie-worker.js,
 movie-decoder.js and movie-decoder.wasm together at one immutable runtime URL.
-Both engine variants share easyrpg-player.data, containing the recommended
-SoundFont. Saves default to /work-saves/<workId> IDBFS.
+Saves default to /work-saves/<workId> IDBFS.
 
 An optional storage descriptor {module, data} loads a trusted same-origin
 adapter script in the game and audio Workers. The script exposes

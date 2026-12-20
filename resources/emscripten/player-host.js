@@ -1456,9 +1456,8 @@ window.createEasyRpgPlayer = async function createEasyRpgPlayer(options) {
   try {
     // Cancel/timeout must also end startup while the audio module is loading.
     // Download and compile once; both Workers retain their own engine memory.
-    const [wasmModule, runtimeData] = await Promise.race([Promise.all([
+    const [wasmModule] = await Promise.race([Promise.all([
       loadRuntimeAsset(`${engineName}.wasm`).then(response => WebAssembly.compileStreaming(response)),
-      loadRuntimeAsset('easyrpg-player.data').then(response => response.arrayBuffer()),
       context.audioWorklet.addModule(new URL('player-audio.js', base)),
     ]), ready]);
     node = new AudioWorkletNode(context, 'easyrpg-audio', {numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2], processorOptions: {buffered}});
@@ -1467,14 +1466,14 @@ window.createEasyRpgPlayer = async function createEasyRpgPlayer(options) {
     node.port.postMessage({type: 'connect', port: audioChannel.port1}, [audioChannel.port1]);
     node.connect(masterVolume);
     audioWorker.postMessage({type: 'start', runtimeBase: base, engineName, packages: options.packages, storage,
-      workId: options.workId, sampleRate: context.sampleRate, wasmModule, runtimeData,
+      workId: options.workId, sampleRate: context.sampleRate, wasmModule,
       audioPort: audioChannel.port2, controlPort: controlChannel.port1},
       [audioChannel.port2, controlChannel.port1]);
     const audioCapabilities = await Promise.race([audioReady, ready]);
     const offscreen = canvas.transferControlToOffscreen();
     worker.postMessage({type: 'start', canvas: offscreen, runtimeBase: base, engineName, packages: options.packages, storage,
       observe: typeof options.onEvent === 'function',
-      workId: options.workId, sampleRate: context.sampleRate, wasmModule, runtimeData, arguments: options.arguments || [],
+      workId: options.workId, sampleRate: context.sampleRate, wasmModule, arguments: options.arguments || [],
       netplayEndpoint: options.netplayEndpoint, netplaySpaces: options.netplaySpaces, recordingMaps: options.recordingMaps,
       gameServices: options.gameServices ?? (options.netplayEndpoint ? 'game-services.js' : undefined),
       netplayRtc: typeof RTCPeerConnection === 'function' &&

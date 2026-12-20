@@ -676,7 +676,6 @@ void Game_Config::LoadFromStream(Filesystem_Stream::InputStream& is) {
 	player.extra_message_history.FromIni(ini);
 	player.extra_mouse_support.FromIni(ini);
 	player.extra_movie_playback.FromIni(ini);
-	player.extra_recommended_soundfont.FromIni(ini);
 	player.extra_name_input_choices.FromIni(ini);
 	player.extra_interaction_highlight.FromIni(ini);
 	player.extra_pinyin_input.FromIni(ini);
@@ -779,7 +778,6 @@ void Game_Config::WriteToStream(Filesystem_Stream::OutputStream& os) const {
 	player.extra_message_history.ToIni(os);
 	player.extra_mouse_support.ToIni(os);
 	player.extra_movie_playback.ToIni(os);
-	player.extra_recommended_soundfont.ToIni(os);
 	player.extra_name_input_choices.ToIni(os);
 	player.extra_interaction_highlight.ToIni(os);
 	player.extra_pinyin_input.ToIni(os);

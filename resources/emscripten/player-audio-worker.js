@@ -33,7 +33,6 @@ self.onmessage = async ({data}) => {
     engine = await createEasyRpgEngine({
       audioOnly: true, noInitialRun: true, workId: data.workId,
       gamePackages: storage?.packages ?? data.packages, readGameFile: storage?.read, sampleRate: data.sampleRate,
-      getPreloadedPackage: () => data.runtimeData,
       instantiateWasm: (imports, receiveInstance) => {
         const instance = new WebAssembly.Instance(data.wasmModule, imports);
         receiveInstance(instance, data.wasmModule);

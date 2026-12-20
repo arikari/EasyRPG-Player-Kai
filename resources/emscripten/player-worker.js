@@ -1800,7 +1800,7 @@ function createReplayCheckpoints(start) {
       worker.onerror = () => { active.terminate(); if (worker === active) worker = undefined; };
       worker.postMessage({
         type: 'replay-precompute', payload, storage: start.storage, packages: start.packages,
-        arguments: start.arguments, runtimeBase: start.runtimeBase, runtimeData: start.runtimeData,
+        arguments: start.arguments, runtimeBase: start.runtimeBase,
         wasmModule: start.wasmModule, engineName: start.engineName, workId: start.workId,
       });
     },
@@ -1853,9 +1853,9 @@ function createVideoExportService(start, services) {
             close();
           } else if (data.type === 'error') fail(data.message);
         };
-        const {storage, packages, arguments: args, runtimeBase, runtimeData, wasmModule, engineName, workId} = start;
+        const {storage, packages, arguments: args, runtimeBase, wasmModule, engineName, workId} = start;
         worker.postMessage({type: 'video-export-prepare', storage, packages, arguments: args,
-          runtimeBase, runtimeData, wasmModule, engineName, workId});
+          runtimeBase, wasmModule, engineName, workId});
       }
       if (operation !== 'start') return 0;
       if (!active) return 0;
@@ -1911,7 +1911,6 @@ self.onmessage = async ({data}) => {
         args[index - 2] !== '--start-position');
       const options = {
         workId: data.workId, gamePackages: storage?.packages ?? data.packages, readGameFile: storage?.read,
-        getPreloadedPackage: () => data.runtimeData,
         instantiateWasm: (imports, receiveInstance) => {
           const instance = new WebAssembly.Instance(data.wasmModule, imports);
           receiveInstance(instance, data.wasmModule);
@@ -2009,7 +2008,6 @@ self.onmessage = async ({data}) => {
           if (observe) postMessage({type: 'player-event', event: {type: 'audio', op: command.op, path: command.path}});
           audioPort.postMessage({...command, generation}, command.file ? [command.file.bytes.buffer] : []);
         },
-        getPreloadedPackage: () => data.runtimeData,
         instantiateWasm: (imports, receiveInstance) => {
           const instance = new WebAssembly.Instance(data.wasmModule, imports);
           receiveInstance(instance, data.wasmModule);
