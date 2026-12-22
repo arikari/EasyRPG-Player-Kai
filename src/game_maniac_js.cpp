@@ -138,6 +138,7 @@ public:
 				JS_NewCFunction(context, InputFramePrecompute, "inputFramePrecompute", 1));
 			JS_SetPropertyStr(context, rm2k3, "inputFramePrecomputeData",
 				JS_NewCFunction(context, InputFramePrecomputeData, "inputFramePrecomputeData", 0));
+			JS_SetPropertyStr(context, rm2k3, "netplayWatch", JS_NewCFunction(context, NetplayWatch, "netplayWatch", 1));
 			JS_SetPropertyStr(context, rm2k3, "requestHost", JS_NewCFunction(context, RequestHost, "requestHost", 2));
 			JS_SetPropertyStr(context, rm2k3, "pollHost", JS_NewCFunction(context, PollHost, "pollHost", 1));
 #endif
@@ -206,6 +207,7 @@ public:
 			};
 			plan.restart = flag("restart");
 			plan.silent = flag("silent");
+			plan.live = flag("live");
 			plan.close = flag("close");
 			plan.precompute = flag("precompute");
 			auto seek = JS_GetPropertyStr(context, result, "seek");
@@ -625,6 +627,34 @@ private:
 #endif
 
 #ifdef PLAYER_WEB
+	// Commands are one-way. Polling returns only new room data or a batch of
+	// confirmed inputs; the game never needs to wait for a network callback.
+	static JSValue NetplayWatch(JSContext* context, JSValueConst, int argc, JSValueConst* argv) {
+		if (argc) {
+			auto json = JS_JSONStringify(context, argv[0], JS_UNDEFINED, JS_UNDEFINED);
+			if (JS_IsException(json) || JS_IsUndefined(json)) return json;
+			auto text = JS_ToCString(context, json);
+			JS_FreeValue(context, json);
+			if (!text) return JS_EXCEPTION;
+			EM_ASM({ Module.netplay?.watch?.(JSON.parse(UTF8ToString($0))); }, text);
+			JS_FreeCString(context, text);
+			return JS_UNDEFINED;
+		}
+		auto* text = reinterpret_cast<char*>(EM_ASM_PTR({
+			const update = Module.netplay?.watch?.();
+			if (!update) return 0;
+			const json = JSON.stringify(update);
+			const size = lengthBytesUTF8(json) + 1;
+			const ptr = _malloc(size);
+			if (ptr) stringToUTF8(json, ptr, size);
+			return ptr;
+		}));
+		if (!text) return JS_UNDEFINED;
+		auto result = JS_ParseJSON(context, text, std::strlen(text), "spectate");
+		std::free(text);
+		return result;
+	}
+
 	static JSValue RequestHost(JSContext* context, JSValueConst, int argc, JSValueConst* argv) {
 		auto& self = *static_cast<Runtime*>(JS_GetContextOpaque(context));
 		std::string service, payload;

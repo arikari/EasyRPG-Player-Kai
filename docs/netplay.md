@@ -256,6 +256,36 @@ confirmed drawing. The last two arguments are optional extra offsets for
 the confirmed drawing. These overrides do not change simulation or capture.
 
 
+## Live spectators (Web)
+
+Projects opt in with `rm2k3.netplayWatch?.({op: 'enable'})` when entering
+the directory. The game can offer a spectator seat for rooms advertising a
+`watch` instance. Use the existing admission path to play. Use
+`{op: 'join', id, instance, code}` to watch, `{op: 'exit'}` to stop watching,
+and the regular Join command to take an empty seat while watching. Playing
+members submit `{op: 'setup', stage, format, ready}` in the waiting room and
+can request `{op: 'bench'}` while unprepared. The relay confirms the roster
+before character selection. Legacy pairs keep their original readiness
+messages.
+
+Poll `rm2k3.netplayWatch()` for changes. An update contains `room` (null
+outside the room, seat 0 for an observer, 1 or 2 for players), an optional
+`rejected` reason and an optional `stream`. A stream identifies the match,
+provides `start` and `players` once, appends packed `frames` in original seat
+order, and ends with an agreed `terminal` or an `aborted` flag. A temporary
+absence of frames is not a terminal. Release a consumed stream with
+`{op: 'played', match}`. Directory input delivery, reconnect and a slow
+observer's send queue are independent of the seat transport. No spectator
+can acknowledge or repair a player's inputs.
+
+Use `prepare_local`, `start_local` and the replay frame driver. Set
+`live: true` for forward-only playback. Return an empty batch to wait,
+`silent: true` with a bounded batch to catch up, or `close: true` with a
+map transfer to return. The next callback's frame index is authoritative
+because the engine may stop a batch early. Live catch-up omits rewind
+checkpoints and intermediate picture presentation. Ordinary replay seeks
+and the video export worker keep their original paths.
+
 ## Windows LAN and game files
 
 Windows discovers rooms over IPv4 UDP port 39219 and joins with a TCP

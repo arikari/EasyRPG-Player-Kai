@@ -310,7 +310,7 @@ struct MapWorld {
 	}
 
 	bool Step(int index, std::array<int, 2> inputs, bool known, Effects& effects, bool& needs_confirmation,
-			bool publishable = true) {
+			bool publishable = true, bool fast_forward = false) {
 		#if defined(_WIN32) && defined(HAVE_NLOHMANN_JSON)
 		effects.inputs = inputs;
 #endif
@@ -349,6 +349,10 @@ struct MapWorld {
 		if (!publishable) return true;
 		if (effects.stop) effects.terminal = std::make_unique<Snapshot>(Capture());
 		if (checkpoint_worker) return true;
+		if (fast_forward && !effects.stop) {
+			opening_pictures.clear();
+			return true;
+		}
 		for (auto& pose : opening_pictures) {
 			if (captured_pictures.count(pose.data.ID)) PresentPicture(std::move(pose));
 		}
@@ -364,7 +368,10 @@ struct MapWorld {
 		if (record && effects.checkpoint) {
 			EM_ASM({ Module.netplay?.recordCheckpoint?.($0, $1 >>> 0); }, index, *effects.checkpoint);
 		} else if (!checkpoint_worker && effects.checkpoint) {
-			EM_ASM({ Module.observeInputCheckpoint?.($0, $1 >>> 0); }, index, *effects.checkpoint);
+			EM_ASM({
+				Module.netplay?.watchCheckpoint?.($0, $1 >>> 0);
+				Module.observeInputCheckpoint?.($0, $1 >>> 0);
+			}, index, *effects.checkpoint);
 		}
 		if (record && effects.stop) {
 			const auto score = effects.score.value_or(std::array<int, 2>{-1, -1});
@@ -527,6 +534,7 @@ struct MapWorld {
 
 struct Match {
 	struct InputStream {
+		bool live = false;
 		struct Checkpoint {
 			MapWorld::Snapshot state;
 			std::vector<Sprite_Picture::NetplayPose> opening;
@@ -1278,7 +1286,8 @@ bool Game_Netplay::TakeLocalInputChange() {
 
 std::vector<lcf::rpg::EventCommand>* Game_Netplay::ReusableCommonCommands(int id) {
 #ifdef PLAYER_WEB
-	if (frame && InLiveMatch()) return &match->reusable_common_commands[id];
+	if (frame && match && (!match->input_stream || match->input_stream->live))
+		return &match->reusable_common_commands[id];
 #endif
 	return nullptr;
 }
@@ -1349,7 +1358,16 @@ bool Game_Netplay::UpdatePreparation(MapUpdateAsyncContext& actx) {
 		SeedRng(*prepare_seed);
 		prepare_seed.reset();
 	}
-	if (!Game_Map::UpdateNetplay(actx)) return true;
+	// The broadcaster has already finished preparing its arena. Run the
+	// same event ticks, including RNG consumption, behind the waiting screen.
+	int ticks = 1;
+#ifdef PLAYER_WEB
+	if (prepare_local && EM_ASM_INT({ return Number(Module.netplay?.watching?.() ?? false); }))
+		ticks = 6;
+#endif
+	do {
+		if (!Game_Map::UpdateNetplay(actx)) return true;
+	} while (prepare_local && !match && --ticks > 0);
 	if (match) match->world.RememberOpeningPictures();
 	auto& transition = Transition::instance();
 	if (prepare_fade > 0 && transition.IsErasedNotActive()) {
@@ -1406,8 +1424,11 @@ bool Game_Netplay::UpdateMap() {
 			const auto& system = Main_Data::game_system->GetSaveData();
 			stream.SaveCheckpoint(world, stream.next, system.current_music, system.music_stopping);
 		};
-		if (stream.checkpoints.empty()) save_checkpoint();
 		auto plan = Game_ManiacJs::ReadInputFramePlan(stream.next, stream.stopped);
+		// Live streams are forward-only. There is no seek UI, so don't copy the
+		// map, pictures and event stacks into the replay's rewind cache.
+		stream.live = stream.live || plan.live;
+		if (!stream.live && stream.checkpoints.empty()) save_checkpoint();
 		if (plan.close) {
 			match.reset();
 			if (plan.transfer[0] > 0) {
@@ -1418,8 +1439,8 @@ bool Game_Netplay::UpdateMap() {
 			}
 			return false;
 		}
-		if (plan.restart) stream.RestoreCheckpoint(world, 0);
-		if (plan.seek >= 0) {
+		if (!stream.live && plan.restart) stream.RestoreCheckpoint(world, 0);
+		if (!stream.live && plan.seek >= 0) {
 			// Restore before the target so its normal step produces all visible effects.
 			const auto checkpoint = std::prev(stream.checkpoints.upper_bound(plan.seek));
 			const int minimum = stream.next <= plan.seek ? std::max(stream.next, checkpoint->first) : checkpoint->first;
@@ -1428,20 +1449,21 @@ bool Game_Netplay::UpdateMap() {
 				stream.RestoreCheckpoint(world, checkpoint->first);
 		}
 		// Bound each silent batch by work time as well as by the script's frame count.
-		const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(6);
+		const bool fast_forward = stream.live && plan.silent;
+		const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(fast_forward ? 12 : 6);
 		int steps = 0;
 		for (const auto& inputs : plan.inputs) {
 			if (stream.stopped) break;
 			if (plan.silent && steps >= 2 && std::chrono::steady_clock::now() >= deadline) break;
 			MapWorld::Effects effects;
 			bool needs_confirmation = false;
-			if (!world.Step(stream.next, inputs, true, effects, needs_confirmation)) {
+			if (!world.Step(stream.next, inputs, true, effects, needs_confirmation, true, fast_forward)) {
 				stream.stopped = true;
 				break;
 			}
 			stream.stopped = world.Publish(stream.next++, std::move(effects), false);
 			world.Present(!plan.silent, false);
-			if (!stream.stopped) save_checkpoint();
+			if (!stream.stopped && !stream.live) save_checkpoint();
 			++steps;
 		}
 		world.Project(0);

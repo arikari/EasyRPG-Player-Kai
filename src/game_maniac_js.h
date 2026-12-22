@@ -14,6 +14,7 @@ namespace Game_ManiacJs {
 	struct InputFramePlan {
 		bool restart = false;
 		bool silent = false;
+		bool live = false;
 		bool close = false;
 		bool precompute = false;
 		int seek = -1;
