@@ -208,6 +208,19 @@ public:
 			plan.restart = flag("restart");
 			plan.silent = flag("silent");
 			plan.live = flag("live");
+			if (plan.live && next == 0) {
+				auto rng = JS_GetPropertyStr(context, result, "initialRng");
+				if (JS_IsString(rng)) {
+					auto seed = JS_GetPropertyStr(context, result, "maniacSeed");
+					if (auto text = JS_ToCString(context, rng)) {
+						plan.initial_rng = text;
+						JS_FreeCString(context, text);
+					}
+					JS_ToUint32(context, &plan.maniac_seed, seed);
+					JS_FreeValue(context, seed);
+				}
+				JS_FreeValue(context, rng);
+			}
 			plan.close = flag("close");
 			plan.precompute = flag("precompute");
 			auto seek = JS_GetPropertyStr(context, result, "seek");

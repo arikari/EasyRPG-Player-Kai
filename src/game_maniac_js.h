@@ -5,6 +5,7 @@
 #include "span.h"
 #include <cstdint>
 #include <array>
+#include <string>
 #include <vector>
 
 class Game_BaseInterpreterContext;
@@ -18,6 +19,8 @@ namespace Game_ManiacJs {
 		bool close = false;
 		bool precompute = false;
 		int seek = -1;
+		std::string initial_rng;
+		uint32_t maniac_seed = 0;
 		std::array<int, 3> transfer{};
 		std::vector<std::array<int, 2>> inputs;
 	};
