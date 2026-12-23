@@ -38,6 +38,7 @@
 #include "game_message.h"
 #include "game_screen.h"
 #include "game_pictures.h"
+#include "game_variables.h"
 #include "scene_battle.h"
 #include "scene_map.h"
 #include <lcf/lmu/reader.h>
@@ -66,6 +67,7 @@ namespace {
 	lcf::rpg::SavePanorama panorama;
 
 	bool need_refresh;
+	bool need_delayed_refresh = false;
 
 	int animation_type;
 	bool animation_fast;
@@ -274,7 +276,7 @@ void Game_Map::SetupFromSave(
 			if (is_cloned_evt && CloneMapEvent(
 				save_ev.easyrpg_clone_map_id, save_ev.easyrpg_clone_event_id,
 				save_ev.position_x, save_ev.position_y,
-				save_ev.ID, "")) { // FIXME: Customized event names for saved events aren't part of liblcf/SaveMapEvent at the moment & thus cannot be restored
+				save_ev.ID, save_ev.easyrpg_clone_event_name)) {
 				if (auto new_event = GetEvent(save_ev.ID); new_event != nullptr) {
 					new_event->SetSaveData(save_ev);
 				}
@@ -325,40 +327,39 @@ void Game_Map::SetupFromSave(
 std::unique_ptr<lcf::rpg::Map> Game_Map::LoadMapFile(int map_id) {
 	std::unique_ptr<lcf::rpg::Map> map;
 
-	// Try loading EasyRPG map files first, then fallback to normal RPG Maker
+	// Attempt to load either the EasyRPG map file or the RPG Maker map file first, depending on config.
+	// If it fails, try the other one.
 	// FIXME: Assert map was cached for async platforms
-	std::string map_name = Game_Map::ConstructMapName(map_id, true);
+	bool map_is_easyrpg_file = Player::player_config.prefer_easyrpg_map_files.Get();
+	std::string map_name = Game_Map::ConstructMapName(map_id, map_is_easyrpg_file);
 	std::string map_file = FileFinder::Game().FindFile(map_name);
 	if (map_file.empty()) {
-		map_name = Game_Map::ConstructMapName(map_id, false);
+		map_is_easyrpg_file = !map_is_easyrpg_file;
+		map_name = Game_Map::ConstructMapName(map_id, map_is_easyrpg_file);
 		map_file = FileFinder::Game().FindFile(map_name);
 
 		if (map_file.empty()) {
 			Output::Error("Loading of Map {} failed.\nThe map was not found.", map_name);
 			return nullptr;
 		}
+	}
 
-		auto map_stream = FileFinder::Game().OpenInputStream(map_file);
-		if (!map_stream) {
-			Output::Error("Loading of Map {} failed.\nMap not readable.", map_name);
-			return nullptr;
-		}
+	auto map_stream = FileFinder::Game().OpenInputStream(map_file);
+	if (!map_stream) {
+		Output::Error("Loading of Map {} failed.\nMap not readable.", map_name);
+		return nullptr;
+	}
 
+	if (map_is_easyrpg_file) {
+		map = lcf::LMU_Reader::LoadXml(map_stream);
+	} else {
 		map = lcf::LMU_Reader::Load(map_stream, Player::encoding);
-
 		if (Input::IsRecording()) {
 			map_stream.clear();
 			map_stream.seekg(0);
 			Input::AddRecordingData(Input::RecordingData::Hash,
-						   fmt::format("map{:04} {:#08x}", map_id, Utils::CRC32(map_stream)));
+							fmt::format("map{:04} {:#08x}", map_id, Utils::CRC32(map_stream)));
 		}
-	} else {
-		auto map_stream = FileFinder::Game().OpenInputStream(map_file);
-		if (!map_stream) {
-			Output::Error("Loading of Map {} failed.\nMap not readable.", map_name);
-			return nullptr;
-		}
-		map = lcf::LMU_Reader::LoadXml(map_stream);
 	}
 
 	Output::Debug("Loaded Map {}", map_name);
@@ -378,6 +379,22 @@ void Game_Map::SetupCommon() {
 		TranslateMapMessages(GetMapId(), *map);
 	}
 	SetNeedRefresh(true);
+
+	// Sanitize invalid tiles by mapping them to the first tile of the layer.
+	// RPG_RT will read out of bounds here:
+	// The memory layout is lower_layer followed directly by upper_layer which
+	// is the reason why it is possible (by manually editing the map) to get
+	// lower layer tiles rendered on the upper layer (not implemented)
+	for (auto& tile: map->lower_layer) {
+		if (tile < 0 || tile >= BLOCK_E_END) {
+			tile = BLOCK_E;
+		}
+	}
+	for (auto& tile: map->upper_layer) {
+		if (tile < BLOCK_F || tile >= BLOCK_F_END) {
+			tile = BLOCK_F;
+		}
+	}
 
 	PrintPathToMap();
 
@@ -576,7 +593,11 @@ const lcf::rpg::Event* Game_Map::FindEventById(const std::vector<lcf::rpg::Event
 }
 
 int Game_Map::GetNextAvailableEventId() {
-	return map->events.back().ID + 1;
+	if (map->events.empty()) {
+		return 1;
+	} else {
+		return map->events.back().ID + 1;
+	}
 }
 
 void Game_Map::PrepareSave(lcf::rpg::Save& save) {
@@ -645,6 +666,7 @@ void Game_Map::Refresh() {
 	}
 
 	need_refresh = false;
+	need_delayed_refresh = false;
 }
 
 Game_Interpreter_Map& Game_Map::GetInterpreter() {
@@ -1492,7 +1514,7 @@ bool Game_Map::UpdateForegroundEvents(MapUpdateAsyncContext& actx) {
 			}
 		}
 		if (run_ce) {
-			interp.Push(run_ce);
+			interp.Push<InterpreterExecutionType::AutoStart>(run_ce);
 		}
 
 		Game_Event* run_ev = nullptr;
@@ -1507,7 +1529,27 @@ bool Game_Map::UpdateForegroundEvents(MapUpdateAsyncContext& actx) {
 			}
 		}
 		if (run_ev) {
-			interp.Push(run_ev);
+			if (run_ev->WasStartedByDecisionKey()) {
+				interp.Push<InterpreterExecutionType::Action>(run_ev);
+			} else if (auto t = run_ev->GetTrigger()) {
+				switch (*t) {
+					case lcf::rpg::EventPage::Trigger_touched:
+						interp.Push<InterpreterExecutionType::Touch>(run_ev);
+						break;
+					case lcf::rpg::EventPage::Trigger_collision:
+						interp.Push<InterpreterExecutionType::Collision>(run_ev);
+						break;
+					case lcf::rpg::EventPage::Trigger_auto_start:
+						interp.Push<InterpreterExecutionType::AutoStart>(run_ev);
+						break;
+					case lcf::rpg::EventPage::Trigger_action:
+					case lcf::rpg::EventPage::Trigger_parallel:
+						interp.Push<InterpreterExecutionType::Action>(run_ev);
+						break;
+				}
+			} else {
+				interp.Push<InterpreterExecutionType::Action>(run_ev);
+			}
 			run_ev->ClearWaitingForegroundExecution();
 		}
 
@@ -1657,7 +1699,7 @@ static void OnEncounterEnd(BattleResult result) {
 	auto* ce = lcf::ReaderUtil::GetElement(common_events, Game_Battle::GetDeathHandlerCommonEvent());
 	if (ce) {
 		auto& interp = Game_Map::GetInterpreter();
-		interp.Push(ce);
+		interp.Push<InterpreterExecutionType::DeathHandler>(ce);
 	}
 
 	auto tt = Game_Battle::GetDeathHandlerTeleport();
@@ -1678,6 +1720,16 @@ bool Game_Map::PrepareEncounter(BattleArgs& args) {
 	}
 
 	args.troop_id = encounters[Rand::GetRandomNumber(0, encounters.size() - 1)];
+
+	if (!lcf::ReaderUtil::GetElement(lcf::Data::troops, args.troop_id)) {
+		Output::Warning("PrepareEncounter: Invalid Monster Party ID {}", args.troop_id);
+		return false;
+	}
+
+	if (RuntimePatches::EncounterRandomnessAlert::HandleEncounter(args.troop_id)) {
+		//Cancel the battle setup
+		return false;
+	}
 
 	if (Feature::HasRpg2kBattleSystem()) {
 		if (Rand::ChanceOf(1, 32)) {
@@ -1757,6 +1809,14 @@ void Game_Map::SetPositionX(int x, bool reset_panorama) {
 	const int map_width = GetTilesX() * SCREEN_TILE_SIZE;
 	if (LoopHorizontal()) {
 		x = Utils::PositiveModulo(x, map_width);
+
+		// If the map is too small to fit in the screen, add an offset corresponding to the black border's size
+		if (Player::game_config.fake_resolution.Get()) {
+			int map_width_in_pixels = Game_Map::GetTilesX() * TILE_SIZE;
+			if (map_width_in_pixels < Player::screen_width) {
+				x += ((Player::screen_width - map_width_in_pixels) / 2 / TILE_SIZE) * SCREEN_TILE_SIZE;
+			}
+		}
 	} else {
 		// Do not use std::clamp here. When the map is smaller than the screen the
 		// upper bound is smaller than the lower bound making the function fail.
@@ -1781,6 +1841,14 @@ void Game_Map::SetPositionY(int y, bool reset_panorama) {
 	const int map_height = GetTilesY() * SCREEN_TILE_SIZE;
 	if (LoopVertical()) {
 		y = Utils::PositiveModulo(y, map_height);
+
+		// If the map is too small to fit in the screen, add an offset corresponding to the black border's size
+		if (Player::game_config.fake_resolution.Get()) {
+			int map_height_in_pixels = Game_Map::GetTilesY() * TILE_SIZE;
+			if (map_height_in_pixels < Player::screen_height) {
+				y += ((Player::screen_height - map_height_in_pixels) / 2 / TILE_SIZE) * SCREEN_TILE_SIZE;
+			}
+		}
 	} else {
 		// Do not use std::clamp here. When the map is smaller than the screen the
 		// upper bound is smaller than the lower bound making the function fail.
@@ -1811,16 +1879,16 @@ void Game_Map::RefreshAfterManiacChange() {
 }
 
 void Game_Map::SetNeedRefreshForSwitchChange(int switch_id) {
-	if (need_refresh)
+	if (need_refresh || !map_cache)
 		return;
-	if (map_cache->GetNeedRefresh<Caching::ObservedVarOps::SwitchSet>(switch_id))
+	if (need_delayed_refresh || map_cache->GetNeedRefresh<Caching::ObservedVarOps::SwitchSet>(switch_id))
 		SetNeedRefresh(true);
 }
 
 void Game_Map::SetNeedRefreshForVarChange(int var_id) {
-	if (need_refresh)
+	if (need_refresh || !map_cache)
 		return;
-	if (map_cache->GetNeedRefresh<Caching::ObservedVarOps::VarSet>(var_id))
+	if (need_delayed_refresh || map_cache->GetNeedRefresh<Caching::ObservedVarOps::VarSet>(var_id))
 		SetNeedRefresh(true);
 }
 
@@ -1834,6 +1902,16 @@ void Game_Map::SetNeedRefreshForVarChange(std::initializer_list<int> var_ids) {
 	for (auto var_id: var_ids) {
 		SetNeedRefreshForVarChange(var_id);
 	}
+}
+
+void Game_Map::SetNeedDelayedRefreshForSwitchChange(int switch_id) {
+	if (map_cache && map_cache->GetNeedRefresh<Caching::ObservedVarOps::SwitchSet>(switch_id))
+		need_delayed_refresh = true;
+}
+
+void Game_Map::SetNeedDelayedRefreshForVarChange(int var_id) {
+	if (map_cache && map_cache->GetNeedRefresh<Caching::ObservedVarOps::VarSet>(var_id))
+		need_delayed_refresh = true;
 }
 
 std::vector<unsigned char>& Game_Map::GetPassagesDown() {
@@ -2038,7 +2116,7 @@ std::string Game_Map::ConstructMapName(int map_id, bool is_easyrpg) {
 }
 
 FileRequestAsync* Game_Map::RequestMap(int map_id) {
-#ifdef EMSCRIPTEN
+#ifdef __EMSCRIPTEN__
 	Player::translation.RequestAndAddMap(map_id);
 #endif
 
@@ -2073,9 +2151,6 @@ void Game_Map::Caching::MapEventCache::RemoveEvent(const lcf::rpg::Event& ev) {
 namespace {
 	int parallax_width;
 	int parallax_height;
-
-	bool parallax_fake_x;
-	bool parallax_fake_y;
 }
 
 /* Helper function to get the current parallax parameters. If the default
@@ -2179,12 +2254,14 @@ void Game_Map::Parallax::ResetPositionX() {
 		return;
 	}
 
-	parallax_fake_x = false;
-
 	if (!params.scroll_horz && !LoopHorizontal()) {
+		// What is the width of the panorama to display on screen?
 		int pan_screen_width = Player::screen_width;
 		if (Player::game_config.fake_resolution.Get()) {
-			pan_screen_width = SCREEN_TARGET_WIDTH;
+			int map_width = Game_Map::GetTilesX() * TILE_SIZE;
+			if (map_width < pan_screen_width) {
+				pan_screen_width = map_width;
+			}
 		}
 
 		int tiles_per_screen = pan_screen_width / TILE_SIZE;
@@ -2203,10 +2280,7 @@ void Game_Map::Parallax::ResetPositionX() {
 			}
 		} else {
 			panorama.pan_x = 0;
-			parallax_fake_x = true;
 		}
-	} else {
-		parallax_fake_x = true;
 	}
 }
 
@@ -2217,12 +2291,14 @@ void Game_Map::Parallax::ResetPositionY() {
 		return;
 	}
 
-	parallax_fake_y = false;
-
 	if (!params.scroll_vert && !Game_Map::LoopVertical()) {
+		// What is the height of the panorama to display on screen?
 		int pan_screen_height = Player::screen_height;
 		if (Player::game_config.fake_resolution.Get()) {
-			pan_screen_height = SCREEN_TARGET_HEIGHT;
+			int map_height = Game_Map::GetTilesY() * TILE_SIZE;
+			if (map_height < pan_screen_height) {
+				pan_screen_height = map_height;
+			}
 		}
 
 		int tiles_per_screen = pan_screen_height / TILE_SIZE;
@@ -2236,10 +2312,7 @@ void Game_Map::Parallax::ResetPositionY() {
 			SetPositionY(pv);
 		} else {
 			panorama.pan_y = 0;
-			parallax_fake_y = true;
 		}
-	} else {
-		parallax_fake_y = true;
 	}
 }
 
@@ -2333,12 +2406,4 @@ void Game_Map::Parallax::ChangeBG(const Params& params) {
 void Game_Map::Parallax::ClearChangedBG() {
 	Params params {}; // default Param indicates no override
 	ChangeBG(params);
-}
-
-bool Game_Map::Parallax::FakeXPosition() {
-	return parallax_fake_x;
-}
-
-bool Game_Map::Parallax::FakeYPosition() {
-	return parallax_fake_y;
 }

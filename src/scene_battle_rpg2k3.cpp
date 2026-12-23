@@ -61,6 +61,10 @@ Scene_Battle_Rpg2k3::Scene_Battle_Rpg2k3(const BattleArgs& args) :
 
 void Scene_Battle_Rpg2k3::Start() {
 	Scene_Battle::Start();
+	if (!Game_Battle::IsBattleRunning()) {
+		// Invalid troop, battle was already ended
+		return;
+	}
 	Game_Interpreter_Battle::InitBattle();
 	InitBattleCondition(Game_Battle::GetBattleCondition());
 	CreateEnemySprites();
@@ -1992,7 +1996,9 @@ Scene_Battle_Rpg2k3::SceneActionReturn Scene_Battle_Rpg2k3::ProcessSceneActionVi
 
 		for (auto* actor: Main_Data::game_party->GetActors()) {
 			if (actor->Exists()) {
-				actor->ChangeExp(actor->GetExp() + exp, &pm);
+				int exp_gain = exp;
+				RuntimePatches::EXPlus::ModifyExpGain(*actor, exp_gain);
+				actor->ChangeExp(actor->GetExp() + exp_gain, &pm);
 			}
 		}
 

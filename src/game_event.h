@@ -19,11 +19,13 @@
 #define EP_GAME_EVENT_H
 
 // Headers
+#include <optional>
 #include <string>
 #include <vector>
 #include "game_character.h"
 #include <lcf/rpg/event.h>
 #include <lcf/rpg/savemapevent.h>
+#include "game_interpreter_debug.h"
 #include "game_interpreter_map.h"
 #include "async_op.h"
 
@@ -98,7 +100,7 @@ public:
 	 *
 	 * @return trigger condition.
 	 */
-	lcf::rpg::EventPage::Trigger GetTrigger() const;
+	std::optional<lcf::rpg::EventPage::Trigger> GetTrigger() const;
 
 	/**
 	 * Gets event commands list.
@@ -221,7 +223,7 @@ private:
 	const lcf::rpg::EventPage* page = nullptr;
 	std::unique_ptr<Game_Interpreter_Map> interpreter;
 
-	friend class Scene_Debug;
+	friend class Game_Interpreter_Inspector;
 };
 
 inline int Game_Event::GetNumPages() const {

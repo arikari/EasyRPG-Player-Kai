@@ -71,7 +71,6 @@ void Game_System::SetupFromSave(lcf::rpg::SaveSystem save) {
 	maniac_startup_complete = false;
 	maniac_startup_updates = 0;
 	if (Player::IsPatchManiac()) {
-		data.maniac_run_when_inactive = static_cast<uint8_t>(data.maniac_run_when_inactive);
 		ApplyManiacFpsRequest();
 		Player::UpdateDebugFlag();
 		ResetManiacFaceAnimation();
@@ -114,16 +113,16 @@ int Game_System::GetMessageLinesPerPage() const {
 }
 
 int Game_System::GetMessageFaceWidth() const {
-	return Player::IsPatchManiac() && data.maniac_face_width > 0 ? data.maniac_face_width : 48;
+	return Player::IsPatchManiac() && data.maniac_message_face_width > 0 ? data.maniac_message_face_width : 48;
 }
 
 int Game_System::GetMessageFaceHeight() const {
-	return Player::IsPatchManiac() && data.maniac_face_height > 0 ? data.maniac_face_height : 48;
+	return Player::IsPatchManiac() && data.maniac_message_face_height > 0 ? data.maniac_message_face_height : 48;
 }
 
 void Game_System::SetManiacFaceSize(int32_t width, int32_t height) {
-	data.maniac_face_width = width;
-	data.maniac_face_height = height;
+	data.maniac_message_face_width = width;
+	data.maniac_message_face_height = height;
 }
 
 bool Game_System::IsManiacMessageMouseEnabled() const {
@@ -185,12 +184,25 @@ void Game_System::SetManiacFps(int32_t request, bool flags_present, int32_t flag
 }
 
 void Game_System::SetManiacRunWhenInactive(int32_t value) {
-	data.maniac_run_when_inactive = value != 0;
+	auto& bytes = data.maniac_options;
+	const auto end = std::find_if(bytes.begin(), bytes.end(), [](uint8_t byte) { return (byte & 0x80) == 0; });
+	if (end != bytes.end()) {
+		bytes.erase(bytes.begin(), end + 1);
+	} else {
+		bytes.clear();
+	}
+	bytes.insert(bytes.begin(), value != 0);
 	if (DisplayUi) DisplayUi->RefreshFocusPolicy();
 }
 
 bool Game_System::IsManiacRunWhenInactive() const {
-	return static_cast<uint8_t>(data.maniac_run_when_inactive) != 0;
+	// The native 0x8A reader keeps the low byte of the first BER integer.
+	uint8_t value = 0;
+	for (const uint8_t byte : data.maniac_options) {
+		value = static_cast<uint8_t>((value << 7) | (byte & 0x7F));
+		if ((byte & 0x80) == 0) return value != 0;
+	}
+	return false;
 }
 
 void Game_System::SetManiacFrameSkip(int32_t value) {
@@ -203,7 +215,7 @@ uint8_t Game_System::GetManiacFrameSkipMask() const {
 }
 
 void Game_System::SetManiacBattleAlignment(int32_t alignment) {
-	data.maniac_battle_alignment = static_cast<uint8_t>(alignment);
+	data.maniac_battle_origin = static_cast<uint8_t>(alignment);
 }
 
 Point Game_System::GetBattleDisplayOffset() const {
@@ -216,7 +228,7 @@ Point Game_System::GetBattleDisplayOffset() const {
 		{center_x, center_y}, {0, 0}, {0, bottom}, {right, 0}, {right, bottom},
 		{center_x, 0}, {center_x, bottom}, {0, center_y}, {right, center_y}
 	};
-	return data.maniac_battle_alignment < 9 ? offsets[data.maniac_battle_alignment] : Point{0, 0};
+	return data.maniac_battle_origin < 9 ? offsets[data.maniac_battle_origin] : Point{0, 0};
 }
 
 void Game_System::SetManiacFaceAnimation(int end, int interval, int interval_range, int frame_delay, int frame_delay_range) {
@@ -349,6 +361,12 @@ void Game_System::BgmPlay(lcf::rpg::Music const& bgm) {
 		Output::Debug("BGM {} has invalid tempo {}", requested_music.name, requested_music.tempo);
 	}
 
+	if (bgm.balance < 0 || bgm.balance > 100) {
+		data.current_music.balance = Utils::Clamp<int32_t>(bgm.balance, 0, 100);
+
+		Output::Debug("BGM {} has invalid balance {}", bgm.name, bgm.balance);
+	}
+
 	// (OFF) means play nothing
 	if (!requested_music.name.empty() && requested_music.name != "(OFF)") {
 		// Same music: Only adjust volume and speed
@@ -361,6 +379,11 @@ void Game_System::BgmPlay(lcf::rpg::Music const& bgm) {
 			if (previous_music.tempo != data.current_music.tempo) {
 				if (!bgm_pending) { // Delay if not ready
 					Audio().BGM_Pitch(data.current_music.tempo);
+				}
+			}
+			if (previous_music.balance != data.current_music.balance) {
+				if (!bgm_pending) {
+					Audio().BGM_Balance(data.current_music.balance);
 				}
 			}
 		} else {
@@ -395,14 +418,52 @@ void Game_System::BgmFade(int duration, bool clear_current_music) {
 
 bool Game_System::BgmPlayedOnce() {
 	if (Audio().BGM_PlayedOnce()) {
+		if (Player::HasEasyRpgExtensions()) {
+			// Support it for everything when EasyRPG Mode is active
+			return true;
+		}
+
 		if (Audio().BGM_GetType() == "wav") {
 			// RPG_RT does not report looping for WAV
 			return false;
 		}
+
+		if (Audio().BGM_GetType() == "ogg" && Player::game_config.patch_maniac.Get() >= 210519) {
+			// Maniac Patch regression: Loop not supported anymore
+			return false;
+		}
+
 		return true;
 	}
 
 	return false;
+}
+
+int Game_System::BgmGetTicks() {
+	int ticks = Audio().BGM_GetTicks();
+	std::string type = Audio().BGM_GetType();
+
+	// Ticks for MIDI
+	if (type == "midi") {
+		return ticks;
+	}
+
+	// Samples for OGG when using Maniacs
+	// In EasyRPG Mode return seconds for consistency
+	if (Player::IsPatchManiac() && !Player::HasEasyRpgExtensions() && type == "ogg") {
+		return ticks;
+	}
+
+	// Other formats report seconds
+	int frequency = 0;
+	AudioDecoder::Format format;
+	int channels;
+
+	if (!Audio().BGM_GetFormat(frequency, format, channels) || frequency <= 0) {
+		return 0;
+	}
+
+	return ticks / frequency;
 }
 
 void Game_System::SePlay(const lcf::rpg::Sound& se, bool stop_sounds) {
@@ -422,6 +483,7 @@ void Game_System::SePlay(const lcf::rpg::Sound& se, bool stop_sounds) {
 
 	int32_t volume = se.volume;
 	int32_t tempo = se.tempo;
+	int32_t balance = se.balance;
 
 	// Validate
 	if (volume < 0 || volume > 100) {
@@ -435,11 +497,16 @@ void Game_System::SePlay(const lcf::rpg::Sound& se, bool stop_sounds) {
 		tempo = Utils::Clamp<int32_t>(se.tempo, 10, 400);
 	}
 
+	if (balance < 0 || balance > 100) {
+		Output::Debug("SE {} has invalid balance {}", se.name, balance);
+		balance = Utils::Clamp<int32_t>(se.balance, 0, 100);
+	}
+
 	FileRequestAsync* request = AsyncHandler::RequestFile("Sound", se.name);
 	lcf::rpg::Sound se_adj = se;
 	se_adj.volume = volume;
 	se_adj.tempo = tempo;
-	if (!Player::IsPatchManiac()) se_adj.balance = 50;
+	se_adj.balance = Player::IsPatchManiac() || Player::HasEasyRpgExtensions() ? balance : 50;
 	se_request_ids[se.name] = request->Bind(&Game_System::OnSeReady, this, se_adj, stop_sounds);
 	if (EndsWith(se.name, ".script")) {
 		// Is a Ineluki Script File
@@ -808,13 +875,13 @@ void Game_System::OnBgmReady(FileRequestResult* result) {
 	}
 
 	Audio().BGM_Play(std::move(stream), Utils::Clamp<int32_t>(data.current_music.volume, 0, 100),
-		Utils::Clamp<int32_t>(data.current_music.tempo, 10, 400), Utils::Clamp<int32_t>(data.current_music.fadein, 0, 10000));
+		Utils::Clamp<int32_t>(data.current_music.tempo, 10, 400), Utils::Clamp<int32_t>(data.current_music.fadein, 0, 10000), data.current_music.balance);
 }
 
 void Game_System::OnBgmInelukiReady(FileRequestResult* result) {
 	bgm_pending = false;
 	Audio().BGM_Play(FileFinder::Game().OpenFile(result->file), Utils::Clamp<int32_t>(data.current_music.volume, 0, 100),
-		Utils::Clamp<int32_t>(data.current_music.tempo, 10, 400), Utils::Clamp<int32_t>(data.current_music.fadein, 0, 10000));
+		Utils::Clamp<int32_t>(data.current_music.tempo, 10, 400), Utils::Clamp<int32_t>(data.current_music.fadein, 0, 10000), data.current_music.balance);
 }
 
 void Game_System::OnSeReady(FileRequestResult* result, lcf::rpg::Sound se, bool stop_sounds) {
@@ -891,4 +958,3 @@ bool Game_System::IsMessageTransparent() {
 
 	return data.message_transparent != 0;
 }
-

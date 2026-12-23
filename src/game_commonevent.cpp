@@ -33,7 +33,7 @@ Game_CommonEvent::Game_CommonEvent(int common_event_id) :
 	if (ce->trigger == lcf::rpg::EventPage::Trigger_parallel
 			&& !ce->event_commands.empty()) {
 		interpreter.reset(new Game_Interpreter_Map());
-		interpreter->Push(this);
+		interpreter->Push<InterpreterExecutionType::Parallel>(this);
 	}
 
 
@@ -53,7 +53,7 @@ void Game_CommonEvent::SetSaveData(const lcf::rpg::SaveEventExecState& data) {
 void Game_CommonEvent::RestoreNetplay(const lcf::rpg::SaveEventExecState& data) {
 	if (interpreter && (data.stack.empty() || data.stack.front().commands.empty())) {
 		interpreter->Clear();
-		interpreter->Push(this);
+		interpreter->Push<InterpreterExecutionType::Parallel>(this);
 	} else {
 		SetSaveData(data);
 	}

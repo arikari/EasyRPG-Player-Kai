@@ -11,6 +11,7 @@
 #include "game_switches.h"
 #include "game_variables.h"
 #include "game_screen.h"
+#include "game_system.h"
 #include "game_pictures.h"
 #include "input.h"
 #include "output.h"
@@ -77,6 +78,7 @@ struct MapGuard {
 		lcf::Data::terrains.push_back({});
 
 		Game_Map::Init();
+		Main_Data::game_system = std::make_unique<Game_System>();
 		Main_Data::game_switches = std::make_unique<Game_Switches>();
 		Main_Data::game_variables = std::make_unique<Game_Variables>(Game_Variables::min_2k3, Game_Variables::max_2k3);
 		Main_Data::game_pictures = std::make_unique<Game_Pictures>();
@@ -107,6 +109,7 @@ struct MapGuard {
 		Main_Data::game_screen = {};
 		Main_Data::game_pictures = {};
 		Game_Map::Quit();
+		Main_Data::game_system.reset();
 		lcf::Data::treemap = {};
 		lcf::Data::chipsets = {};
 		lcf::Data::terrains = {};

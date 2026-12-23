@@ -38,7 +38,7 @@
 #include "audio_generic_midiout.h"
 #include "recommended_soundfont.h"
 
-#ifdef EMSCRIPTEN
+#ifdef __EMSCRIPTEN__
 #  include "platform/emscripten/interface.h"
 #endif
 
@@ -293,6 +293,7 @@ void Window_Settings::RefreshVideo() {
 	AddOption(cfg.pause_when_focus_lost, [cfg]() mutable { DisplayUi->SetPauseWhenFocusLost(cfg.pause_when_focus_lost.Toggle()); });
 	AddOption(cfg.touch_ui, [](){ DisplayUi->ToggleTouchUi(); });
 	AddOption(cfg.game_resolution, [this]() { DisplayUi->SetGameResolution(static_cast<ConfigEnum::GameResolution>(static_cast<int>(GetCurrentOption().current_value))); });
+	AddOption(cfg.screen_scale, [this](){ DisplayUi->SetScreenScale(GetCurrentOption().current_value); });
 }
 
 void Window_Settings::RefreshAudio() {
@@ -394,7 +395,7 @@ void Window_Settings::RefreshAudioSoundfont() {
 		opt.help2 = "Changes take effect when a new MIDI file is played";
 	}
 
-#ifdef EMSCRIPTEN
+#ifdef __EMSCRIPTEN__
 	AddOption(MenuItem("<Upload Soundfont>", "Provide a soundfont from your system", ""), [fs]() { Emscripten_Interface::UploadSoundfont(); });
 #elif defined(SUPPORT_FILE_BROWSER)
 	AddOption(MenuItem("<Open Soundfont directory>", "Open the soundfont directory in a file browser", ""), [fs]() { DisplayUi->OpenURL(fs.GetFullPath()); });
@@ -568,7 +569,7 @@ void Window_Settings::RefreshEngineFont(bool mincho) {
 	});
 	set_help2();
 
-#ifdef EMSCRIPTEN
+#ifdef __EMSCRIPTEN__
 	AddOption(MenuItem("<Upload Font>", "Provide a font from your system", ""), [fs]() { Emscripten_Interface::UploadFont(); });
 #elif defined(SUPPORT_FILE_BROWSER)
 	AddOption(MenuItem("<Open Font directory>", "Open the font directory in a file browser", ""), [fs]() { DisplayUi->OpenURL(fs.GetFullPath()); });
@@ -583,7 +584,7 @@ void Window_Settings::RefreshLicense() {
 	AddOption(MenuItem("libpng", "For reading and writing PNG image files", "zlib"), [](){});
 	AddOption(MenuItem("zlib", "Implements deflate used in ZIP archives and PNG images", "zlib"), [](){});
 	AddOption(MenuItem("Pixman", "Pixel-manipulation library", "MIT"), [](){});
-	AddOption(MenuItem("fmtlib", "Text formatting library", "BSD"), [](){});
+	AddOption(MenuItem("fmtlib", "Text formatting library", "MIT"), [](){});
 	// No way to detect them - Used by liblcf
 	AddOption(MenuItem("expat", "XML parser", "MIT"), [](){});
 	AddOption(MenuItem("ICU", "Unicode library", "ICU"), [](){});
@@ -650,11 +651,15 @@ void Window_Settings::RefreshLicense() {
 #ifdef HAVE_NLOHMANN_JSON
 	AddOption(MenuItem("nlohmann_json", "Processing of JSON files", "MIT"), [](){});
 #endif
+#ifdef WANT_FONT_BAEKMUK
 	AddOption(MenuItem("Baekmuk", "Korean font family", "Baekmuk"), [](){});
+#endif
 	AddOption(MenuItem("Shinonome", "Japanese font family", "Public Domain"), [](){});
 	AddOption(MenuItem("ttyp0", "ttyp0 font family", "ttyp0"), [](){});
+#ifdef WANT_FONT_WQY
 	AddOption(MenuItem("WenQuanYi", "WenQuanYi font family (CJK)", "GPLv2+ with FE"), [](){});
-#ifdef EMSCRIPTEN
+#endif
+#ifdef __EMSCRIPTEN__
 	AddOption(MenuItem("Teenyicons", "Tiny minimal 1px icons", "MIT"), [](){});
 #endif
 }
@@ -699,7 +704,7 @@ void Window_Settings::RefreshButtonList() {
 			break;
 		case 2:
 			buttons = {	Input::DEBUG_MENU, Input::DEBUG_THROUGH, Input::DEBUG_SAVE, Input::DEBUG_ABORT_EVENT,
-				Input::SHOW_LOG };
+				Input::DEBUG_MESSAGE_FAST_FORWARD, Input::SHOW_LOG };
 			break;
 	}
 

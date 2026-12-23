@@ -209,8 +209,8 @@ void DirectoryTree::ClearCache(std::string_view path) const {
 	if (dir_it != dir_cache.end()) {
 		dir_cache.erase(dir_it);
 	}
-	dir_missing_cache.erase(std::remove_if(dir_missing_cache.begin(), dir_missing_cache.end(), [&path] (const auto& dir) {
-		return StartsWith(dir, path);
+	dir_missing_cache.erase(std::remove_if(dir_missing_cache.begin(), dir_missing_cache.end(), [&dir_key] (const auto& dir) {
+		return StartsWith(dir, dir_key);
 	}), dir_missing_cache.end());
 }
 

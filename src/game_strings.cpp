@@ -20,6 +20,8 @@
 #include <lcf/encoder.h>
 #include <lcf/reader_util.h>
 #include "async_handler.h"
+#include "filefinder.h"
+#include "filesystem_stream.h"
 #include "game_map.h"
 #include "game_message.h"
 #include "game_strings.h"
@@ -277,22 +279,18 @@ bool Game_Strings::ToFile(std::string_view text, std::string filename, int encod
 		filename += ".txt";
 	}
 
-	auto txt_out = FileFinder::Save().OpenOutputStream(filename);
-	auto txt_dir = FileFinder::GetPathAndFilename(filename).first;
-
+	auto txt_out = FileFinder::OpenWrite(filename);
+	if (!txt_out && maniac) {
+		// Android's app view can expose its save root through a directory link.
+		const auto canonical_name = FileFinder::MakeCanonical(filename, 1);
+		const auto dir = FileFinder::GetPathAndFilename(canonical_name).first;
+		if (FileFinder::Save().MakeDirectory(dir, true)) {
+			txt_out = FileFinder::Save().OpenOutputStream(canonical_name);
+		}
+	}
 	if (!txt_out) {
-		// Android's app view can expose /data/user/0 as a directory link.
-		// Native text output must create its parent under the selected save root.
-		if (!FileFinder::Save().MakeDirectory(txt_dir, maniac)) {
-			Output::Warning("Maniac String Op ToFile failed. Cannot create directory {}", txt_dir);
-			return false;
-		}
-
-		txt_out = FileFinder::Save().OpenOutputStream(filename);
-		if (!txt_out) {
-			Output::Warning("Maniac String Op ToFile failed. Cannot write to {}", filename);
-			return false;
-		}
+		Output::Warning("Maniac String Op ToFile failed. Cannot write to {}", filename);
+		return false;
 	}
 
 	if (encoding == 0) {
@@ -366,10 +364,13 @@ std::string_view Game_Strings::ExMatch(Str_Params params, std::string expr, int 
 
 	std::wregex r(wexpr);
 
-	std::regex_search(wbase, match, r);
-	str_result = Utils::FromWideString(match.str());
-
-	var_result = match.position() + begin;
+	if (std::regex_search(wbase, match, r)) {
+		str_result = Utils::FromWideString(match.str());
+		var_result = match.position() + begin;
+	} else {
+		// Not found
+		var_result = -1;
+	}
 	variables.Set(var_id, var_result);
 	Game_Map::SetNeedRefreshForVarChange(var_id);
 

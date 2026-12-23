@@ -35,6 +35,7 @@
 #include "output.h"
 #include <cmath>
 #include <cassert>
+#include <optional>
 #include <algorithm>
 
 Game_Event::Game_Event(int map_id, const lcf::rpg::Event* event) :
@@ -332,9 +333,10 @@ bool Game_Event::WasStartedByDecisionKey() const {
 	return data()->triggered_by_decision_key;
 }
 
-lcf::rpg::EventPage::Trigger Game_Event::GetTrigger() const {
-	int trigger = page ? page->trigger : -1;
-	return static_cast<lcf::rpg::EventPage::Trigger>(trigger);
+std::optional<lcf::rpg::EventPage::Trigger> Game_Event::GetTrigger() const {
+	if (page)
+		return static_cast<lcf::rpg::EventPage::Trigger>(page->trigger);
+	return std::nullopt;
 }
 
 
@@ -640,7 +642,7 @@ AsyncOp Game_Event::Update(bool resume_async) {
 	// the wait will tick by 1 each time the interpreter is invoked.
 	if ((resume_async || GetTrigger() == lcf::rpg::EventPage::Trigger_parallel) && interpreter) {
 		if (!interpreter->IsRunning() && page && !page->event_commands.empty()) {
-			interpreter->Push(this);
+			interpreter->Push<InterpreterExecutionType::Parallel>(this);
 		}
 		interpreter->Update(!resume_async);
 

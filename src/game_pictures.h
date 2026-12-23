@@ -60,6 +60,7 @@ public:
 	void InitGraphics();
 
 	static int GetDefaultNumberOfPictures();
+	int GetPictureCount() const;
 	int GetMaxPictureId() const;
 	void SetManiacPictureLimit(int32_t limit);
 
@@ -203,14 +204,44 @@ public:
 		void OnMapScrolled(int dx, int dy);
 
 		void AttachWindow(const Window_Base& window);
+		void LoadCanvas();
+		lcf::rpg::SavePicture OnSave() const;
+
+		bool IsNormalPicture() const;
 		void AttachManiacTextBitmap(const BitmapRef& bitmap);
 		bool IsWindowAttached() const;
+		bool IsCanvas() const;
 	};
 
+	/**
+	 * @param id Picture ID
+	 * @return Reference to a picture (allocates when necessary). Passing an invalid ID will abort!
+	 */
 	Picture& GetPicture(int id);
+
+	/**
+	 * @param id Picture ID
+	 * @return Pointer to an existing picture or nullptr if its an unused picture slot
+	 */
 	Picture* GetPicturePtr(int id);
 	std::shared_ptr<Picture> GetPictureRef(int id);
 	void ChangeFile(Picture& picture, std::string name);
+
+	/**
+	 * Moves picture data to a different ID
+	 *
+	 * @param src_id Source ID to move from
+	 * @param dst_id Destination ID to move to
+	 */
+	void MovePicture(int src_id, int dst_id);
+
+	/**
+	 * Swaps picture data between two IDs
+	 *
+	 * @param id1 First ID to swap with
+	 * @param id2 Second ID to swap with
+	 */
+	void SwapPicture(int id1, int id2);
 
 private:
 	void RequestPictureSprite(Picture& pic, bool apply_origin = true);

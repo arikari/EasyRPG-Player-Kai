@@ -21,6 +21,7 @@
 #include <string>
 #include <string_view>
 #include <cstdint>
+#include <emscripten/val.h>
 
 class Emscripten_Interface {
 public:
@@ -37,10 +38,11 @@ public:
 	static void CancelNameInput();
 	static bool ConfirmManiacFileOutput();
 	static bool DownloadSavegame(int slot);
-	static void UploadSavegame(int slot);
-    static void UploadSoundfont();
-    static void UploadFont();
-    static void RefreshScene();
+	static emscripten::val UploadSavegame(int slot);
+	static int GetMaxSaveFiles();
+	static emscripten::val UploadSoundfont();
+	static emscripten::val UploadFont();
+	static void RefreshScene();
 	static void TakeScreenshot(bool is_auto_screenshot = false);
 	static void Reset();
 	static bool ResetCanvas();

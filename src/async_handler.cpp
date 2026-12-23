@@ -19,7 +19,7 @@
 #include <fstream>
 #include <map>
 
-#ifdef EMSCRIPTEN
+#ifdef __EMSCRIPTEN__
 #  include <emscripten.h>
 #endif
 
@@ -114,7 +114,7 @@ bool AsyncHandler::IsFilePending(bool important, bool graphic) {
 }
 
 void AsyncHandler::SaveFilesystem() {
-#ifdef EMSCRIPTEN
+#ifdef __EMSCRIPTEN__
 	// Save changed file system
 	EM_ASM({
 		Module.syncSaves();
@@ -148,6 +148,11 @@ void FileRequestAsync::SetGraphicFile(bool graphic) {
 }
 
 void FileRequestAsync::Start() {
+	if (Player::exit_flag) {
+		// Ignore requests when the Player is shutting down
+		return;
+	}
+
 	if (file == CACHE_DEFAULT_BITMAP) {
 		// Embedded asset -> Fire immediately
 		DownloadDone(true);
@@ -173,7 +178,7 @@ void FileRequestAsync::Start() {
 }
 
 void FileRequestAsync::UpdateProgress() {
-#ifndef EMSCRIPTEN
+#ifndef __EMSCRIPTEN__
 	// Fake download for testing event handlers
 
 	if (!IsReady() && Rand::ChanceOf(1, 100)) {

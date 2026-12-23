@@ -430,7 +430,7 @@ public:
 
 	/**
 	 * Sets exp of actor.
-	 * The value is adjusted to the boundary 0 up 999999.
+	 * The value is adjusted to the boundary 0 up to a maximum (dependent on engine type & patch).
 	 * Other actor attributes are not altered. Use ChangeExp to do a proper
 	 * experience change.
 	 *
@@ -1004,13 +1004,6 @@ inline Game_Battler::BattlerType Game_Actor::GetType() const {
 	return Game_Battler::Type_Ally;
 }
 
-inline void Game_Actor::SetName(const std::string &new_name, bool present) {
-	maniac_name_present = present;
-	data.name = (new_name != dbActor->name || (new_name.empty() && present))
-		? new_name
-		: lcf::rpg::SaveActor::kEmptyName;
-}
-
 inline std::string_view Game_Actor::GetName() const {
 	return data.name != lcf::rpg::SaveActor::kEmptyName
 		? std::string_view(data.name)
@@ -1024,13 +1017,6 @@ inline bool Game_Actor::IsManiacNamePresent() const {
 
 inline std::string_view Game_Actor::GetOriginalName() const {
 	return dbActor->name;
-}
-
-inline void Game_Actor::SetTitle(const std::string &new_title, bool present) {
-	maniac_title_present = present;
-	data.title = (new_title != dbActor->title || (new_title.empty() && present))
-		? new_title
-		: lcf::rpg::SaveActor::kEmptyName;
 }
 
 inline std::string_view Game_Actor::GetTitle() const {

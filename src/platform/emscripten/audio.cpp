@@ -46,15 +46,23 @@ bool WebAudio::CheckFluidsynth(std::string& status) {
   status = text;
   return available;
 }
-void WebAudio::BGM_Play(Filesystem_Stream::InputStream stream, int volume, int pitch, int fadein) {
+void WebAudio::BGM_Play(Filesystem_Stream::InputStream stream, int volume, int pitch, int fadein, int balance) {
   Update();
-  Command({{"op","bgm"},{"path",stream.GetName()},{"volume",volume},{"pitch",pitch},{"fadein",fadein},{"maniac",Player::IsPatchManiac()}});
+  Command({{"op","bgm"},{"path",stream.GetName()},{"volume",volume},{"pitch",pitch},{"fadein",fadein},{"balance",balance},{"maniac",Player::IsPatchManiac()}});
 }
 void WebAudio::BGM_Stop() { Command({{"op","stop"}}); }
 void WebAudio::BGM_Pause() { Command({{"op","pause"}}); }
 void WebAudio::BGM_Resume() { Command({{"op","resume"}}); }
 void WebAudio::BGM_Fade(int value) { Command({{"op","fade"},{"value",value}}); }
 void WebAudio::BGM_Volume(int value) { Command({{"op","volume"},{"value",value}}); }
+void WebAudio::BGM_Balance(int value) { Command({{"op","balance"},{"value",value}}); }
+bool WebAudio::BGM_GetFormat(int& frequency, AudioDecoder::Format& format, int& channels) const {
+  frequency = EM_ASM_INT({return Module.audioState?.frequency || 0;});
+  if (!frequency) return false;
+  format = static_cast<AudioDecoder::Format>(EM_ASM_INT({return Module.audioState.format;}));
+  channels = EM_ASM_INT({return Module.audioState.channels;});
+  return true;
+}
 void WebAudio::BGM_Pitch(int value) { Command({{"op","pitch"},{"value",value}}); }
 bool WebAudio::BGM_PlayedOnce() const { return EM_ASM_INT({return !!Module.audioState?.playedOnce;}); }
 bool WebAudio::BGM_IsPlaying() const { return EM_ASM_INT({return !!Module.audioState?.playing;}); }
@@ -112,7 +120,7 @@ EMSCRIPTEN_KEEPALIVE void web_audio_command(const char* text) {
   const auto op = c.at("op").get<std::string>();
   if (op == "bgm") {
     auto stream = OpenAudio(c.at("path").get<std::string>());
-    mixer->PlayBgm(std::move(stream), c.at("volume"), c.at("pitch"), c.at("fadein"), c.value("maniac", false));
+    mixer->PlayBgm(std::move(stream), c.at("volume"), c.at("pitch"), c.at("fadein"), c.value("maniac", false), c.value("balance", 50));
   } else if (op == "se") {
     const auto path = c.at("path").get<std::string>();
     auto se = AudioSeCache::GetCachedSe(path);
@@ -123,6 +131,7 @@ EMSCRIPTEN_KEEPALIVE void web_audio_command(const char* text) {
   else if (op == "resume") mixer->BGM_Resume();
   else if (op == "fade") mixer->BGM_Fade(c.at("value"));
   else if (op == "volume") mixer->BGM_Volume(c.at("value"));
+  else if (op == "balance") mixer->BGM_Balance(c.at("value"));
   else if (op == "pitch") mixer->BGM_Pitch(c.at("value"));
   else if (op == "se-stop") mixer->SE_Stop();
   else if (op == "config") {
@@ -141,7 +150,10 @@ EMSCRIPTEN_KEEPALIVE void web_audio_render(uint8_t* buffer, int frames) {
   Game_Clock::OnNextFrame(Game_Clock::now());
   mixer->Decode(buffer, frames * 4);
   const auto type = mixer->BGM_GetType();
-  EM_ASM({Module.audioState = ({playedOnce:!!$0, playing:!!$1, ticks:$2, musicType:UTF8ToString($3)});},
-    mixer->BGM_PlayedOnce(), mixer->BGM_IsPlaying(), mixer->BGM_GetTicks(), type.c_str());
+  int frequency = 0, channels = 0;
+  AudioDecoder::Format format{};
+  mixer->BGM_GetFormat(frequency, format, channels);
+  EM_ASM({Module.audioState = ({frequency:$4, format:$5, channels:$6, playedOnce:!!$0, playing:!!$1, ticks:$2, musicType:UTF8ToString($3)});},
+    mixer->BGM_PlayedOnce(), mixer->BGM_IsPlaying(), mixer->BGM_GetTicks(), type.c_str(), frequency, static_cast<int>(format), channels);
 }
 }

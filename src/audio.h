@@ -63,8 +63,9 @@ struct AudioInterface {
 	 * @param volume volume.
 	 * @param pitch pitch.
 	 * @param fadein fadein.
+	 * @param balance balance (0 - 100)
 	 */
-	virtual void BGM_Play(Filesystem_Stream::InputStream stream, int volume, int pitch, int fadein) = 0;
+	virtual void BGM_Play(Filesystem_Stream::InputStream stream, int volume, int pitch, int fadein, int balance) = 0;
 
 	/**
 	 * Stops the currently playing background music.
@@ -84,10 +85,23 @@ struct AudioInterface {
 	virtual bool BGM_IsPlaying() const = 0;
 
 	/**
-	 * Returns the current MIDI tick of the background music.
-	 * Only useful when the BGM is a MIDI track.
+	 * Returns the current position of the background music.
+	 * For MIDI this is the MIDI tick, otherwise the amount of sample frames at
+	 * the frequency returned by BGM_GetFormat.
+	 * Use Game_System::BgmGetTicks to get the value expected by games.
 	 */
 	virtual int BGM_GetTicks() const = 0;
+
+	/**
+	 * Gets the original format of currently playing background (not the format
+	 * of the resampler).
+	 *
+	 * @param frequency Filled with the audio frequency
+	 * @param format Filled with the audio format
+	 * @param channels Filled with the amount of channels
+	 * @return false when no (non-MIDI) BGM is playing, outputs are untouched
+	 */
+	virtual bool BGM_GetFormat(int& frequency, AudioDecoder::Format& format, int& channels) const = 0;
 
 	/**
 	 * Does a fade out of the background music.
@@ -121,6 +135,11 @@ struct AudioInterface {
 	virtual void BGM_Pitch(int pitch) = 0;
 
 	/**
+	 * Adjusts the balance of the currently playing background music.
+	 */
+	virtual void BGM_Balance(int balance) = 0;
+
+	/**
 	 * @return Type of music being played.
 	 */
 	virtual std::string BGM_GetType() const = 0;
@@ -131,7 +150,7 @@ struct AudioInterface {
 	 * @param se se to play.
 	 * @param volume volume.
 	 * @param pitch pitch.
-	 * @param balance stereo balance, from 0 (left) through 50 (neutral) to 100 (right).
+	 * @param balance balance (0 - 100)
 	 */
 	virtual void SE_Play(std::unique_ptr<AudioSeCache> se, int volume, int pitch, int balance) = 0;
 
@@ -173,16 +192,18 @@ public:
 	explicit EmptyAudio(const Game_ConfigAudio& cfg);
 	bool SetManiacVolume(int) override { return false; }
 	int GetManiacVolume() const override { return -1; }
-	void BGM_Play(Filesystem_Stream::InputStream, int, int, int) override;
+	void BGM_Play(Filesystem_Stream::InputStream, int, int, int, int) override;
 	void BGM_Pause() override {}
 	void BGM_Resume() override {}
 	void BGM_Stop() override;
 	bool BGM_PlayedOnce() const override;
 	bool BGM_IsPlaying() const override { return false; }
 	int BGM_GetTicks() const override;
+	bool BGM_GetFormat(int& frequency, AudioDecoder::Format& format, int& channels) const override;
 	void BGM_Fade(int) override {}
 	void BGM_Volume(int) override {}
 	void BGM_Pitch(int) override {};
+	void BGM_Balance(int) override {}
 	std::string BGM_GetType() const override { return {}; };
 	void SE_Play(std::unique_ptr<AudioSeCache>, int, int, int) override {}
 	void SE_Stop() override {}

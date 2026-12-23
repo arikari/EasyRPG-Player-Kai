@@ -88,7 +88,7 @@ EM_JS(void, StartJspiMainLoop, (), {
  * If the main function ever needs to change, be sure to update the `main()`
  * functions of the other platforms as well.
  */
-extern "C" int main(int argc, char* argv[]) {
+int main(int argc, char* argv[]) {
 	args.assign(argv, argv + argc);
 
 	Output::IgnorePause(true);

@@ -47,6 +47,7 @@ static bool TryManiacArraySimd(int32_t* dst, const int32_t* src, int count, int 
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
+#include <lcf/scope_guard.h>
 #include <new>
 #include <regex>
 #include <stdexcept>
@@ -58,16 +59,17 @@ static bool TryManiacArraySimd(int32_t* dst, const int32_t* src, int count, int 
 #include "game_maniac_js.h"
 #include "game_netplay.h"
 #include "async_handler.h"
-#include "cache.h"
 #include "audio.h"
 #include "game_dynrpg.h"
+#include "maniac_original_save.h"
 #include "filefinder.h"
+#include "cache.h"
 #include "game_destiny.h"
 #include "game_map.h"
 #include "map_data.h"
-#include "game_event.h"
+#include "game_enemy.h"
 #include "game_enemyparty.h"
-#include "game_ineluki.h"
+#include "game_event.h"
 #include "game_player.h"
 #include "game_targets.h"
 #include "game_switches.h"
@@ -79,6 +81,7 @@ static bool TryManiacArraySimd(int32_t* dst, const int32_t* src, int count, int 
 #include "window_message.h"
 #include "game_message.h"
 #include "game_pictures.h"
+#include "game_runtime_patches.h"
 #include "game_screen.h"
 #include "game_interpreter_control_variables.h"
 #include "game_windows.h"
@@ -86,10 +89,11 @@ static bool TryManiacArraySimd(int32_t* dst, const int32_t* src, int count, int 
 #include "maniac_picture_renderer.h"
 #include "graphics.h"
 #include "json_helper.h"
+#include "lcf/rpg/savepicture.h"
 #include "maniac_patch.h"
-#include "maniac_original_save.h"
 #include "spriteset_map.h"
 #include "sprite_character.h"
+#include "sprite_enemy.h"
 #include "scene_gameover.h"
 #include "scene_map.h"
 #include "scene_save.h"
@@ -111,7 +115,9 @@ static bool TryManiacArraySimd(int32_t* dst, const int32_t* src, int count, int 
 #include "transition.h"
 #include "baseui.h"
 #include "algo.h"
-#include "rand.h"
+#include "sprite_picture.h"
+#include "bitmap.h"
+#include "scene_load.h"
 
 using namespace Game_Interpreter_Shared;
 
@@ -141,6 +147,7 @@ void Game_Interpreter::Clear() {
 	if (maniac_text_picture_pending) maniac_text_picture_pending->Cancel();
 	maniac_text_picture_pending.reset();
 	maniac_generated_command_pending.reset();
+	ResetDynRpgFrames(0);
 	_state = {};
 	_keyinput = {};
 	_async_op = {};
@@ -162,10 +169,10 @@ void Game_Interpreter::NormalizeSerializedManiacText(std::vector<lcf::rpg::Event
 	}
 }
 
-void Game_Interpreter::Push(
+void Game_Interpreter::PushInternal(
+	InterpreterPush push_info,
 	std::vector<lcf::rpg::EventCommand> _list,
 	int event_id,
-	bool started_by_decision_key,
 	int event_page_id
 ) {
 	const bool maniac = Player::IsPatchManiac();
@@ -178,19 +185,35 @@ void Game_Interpreter::Push(
 		Output::Error("Call Event limit ({}) has been exceeded", limit);
 	}
 
+	auto type_ex = std::get<ExecutionType>(push_info);
+	auto type_src = std::get<EventType>(push_info);
+
 	lcf::rpg::SaveEventExecFrame frame;
 	frame.ID = _state.stack.size() + 1;
 	frame.commands = std::move(_list);
 	NormalizeSerializedManiacText(frame.commands);
 	frame.current_command = 0;
-	frame.triggered_by_decision_key = started_by_decision_key;
-	frame.event_id = event_id;
+	frame.triggered_by_decision_key = type_ex == ExecutionType::Action;
+	if (type_src == EventType::MapEvent) {
+		frame.event_id = event_id;
+	}
 	frame.maniac_event_id = event_id;
 	frame.maniac_event_page_id = event_page_id;
-	if (event_id > 0 && Main_Data::game_player) {
+	if (type_src == EventType::CommonEvent) {
+		frame.easyrpg_self_scope = 1;
+		frame.easyrpg_self_event_id = event_id;
+	} else if (type_src == EventType::MapEvent && event_id > 0 && Main_Data::game_player) {
 		frame.easyrpg_self_scope = 2;
 		frame.easyrpg_self_map_id = Main_Data::game_player->GetMapId();
 		frame.easyrpg_self_event_id = event_id;
+	}
+
+	if (type_ex <= ExecutionType::BattleParallel) {
+		frame.maniac_event_info = static_cast<int>(type_ex);
+	}
+
+	if (type_src <= EventType::BattleEvent) {
+		frame.maniac_event_info |= (static_cast<int>(type_src) << 4);
 	}
 
 	if (_state.stack.empty() && main_flag && !Game_Battle::IsBattleRunning()) {
@@ -199,6 +222,7 @@ void Game_Interpreter::Push(
 		Main_Data::game_player->SetEncounterCalling(false);
 	}
 
+	ResetDynRpgFrames(_state.stack.size());
 	_state.stack.push_back(std::move(frame));
 }
 
@@ -645,29 +669,37 @@ void Game_Interpreter::Update(bool reset_loop_count) {
 }
 
 // Setup Starting Event
-void Game_Interpreter::Push(Game_Event* ev) {
+void Game_Interpreter::PushInternal(Game_Event* ev, ExecutionType ex_type) {
 	const auto depth = _state.stack.size();
-	Push(ev->GetList(), ev->GetId(), ev->WasStartedByDecisionKey(), ev->GetActivePage() ? ev->GetActivePage()->ID : 0);
+	PushInternal(
+		{ ex_type, EventType::MapEvent },
+		ev->GetList(), ev->GetId(), ev->GetActivePage() ? ev->GetActivePage()->ID : 0
+	);
 	if (Player::IsPatchManiac() && _state.stack.size() > depth) {
-		_state.stack.back().maniac_event_info = 0x10 | static_cast<int>(ev->GetTrigger());
+		if (const auto trigger = ev->GetTrigger()) {
+			_state.stack.back().maniac_event_info = 0x10 | static_cast<int>(*trigger);
+		}
 	}
 }
 
-void Game_Interpreter::Push(Game_Event* ev, const lcf::rpg::EventPage* page, bool triggered_by_decision_key) {
+void Game_Interpreter::PushInternal(Game_Event* ev, const lcf::rpg::EventPage* page, ExecutionType ex_type) {
 	const auto depth = _state.stack.size();
-	Push(page->event_commands, ev->GetId(), triggered_by_decision_key, page->ID);
+	PushInternal(
+		{ ex_type, EventType::MapEvent },
+		page->event_commands, ev->GetId(), page->ID
+	);
 	if (Player::IsPatchManiac() && _state.stack.size() > depth) {
 		_state.stack.back().maniac_event_info = 0x10 | static_cast<int>(page->trigger);
 	}
 }
 
-void Game_Interpreter::Push(Game_CommonEvent* ev) {
+void Game_Interpreter::PushInternal(Game_CommonEvent* ev, ExecutionType ex_type) {
 	// Reuse the command list only. Push still builds a fresh execution
 	// frame, with its own arguments, return state and instruction index.
 	auto* spare = Game_Netplay::ReusableCommonCommands(ev->GetId());
 	auto list = spare && !spare->empty() ? std::move(*spare) : ev->GetList();
 	if (!list.empty() || (Player::IsPatchManiac())) {
-		Push(std::move(list), 0, false);
+		PushInternal({ ex_type, EventType::CommonEvent }, std::move(list), ev->GetId());
 		auto& frame = _state.stack.back();
 		if (Player::IsPatchManiac()) {
 			frame.maniac_event_info = 0x20 | static_cast<int>(ev->GetTrigger());
@@ -767,6 +799,22 @@ void Game_Interpreter::SkipToNextConditional(std::initializer_list<Cmd> codes, i
 // Execute Command.
 bool Game_Interpreter::ExecuteCommand() {
 	auto& frame = GetFrame();
+	const int frame_index = static_cast<int>(_state.stack.size()) - 1;
+	const int index = frame.current_command;
+
+	// DynRPG plugins (DynParams) may rewrite the command. Like DynRPG in RPG_RT,
+	// the original is restored once the command was executed, i.e. when another
+	// command runs: a command repeated until it is done stays rewritten.
+	if (_dynrpg_restore && (_dynrpg_restore->frame != frame_index || _dynrpg_restore->index != index)) {
+		RestoreDynRpgCommand();
+	}
+	if (Main_Data::game_dynrpg) {
+		auto original = Main_Data::game_dynrpg->OnEventCommand(*this, frame);
+		if (original && !_dynrpg_restore) {
+			_dynrpg_restore = DynRpgRestore{frame_index, index, std::move(*original)};
+		}
+	}
+
 	const auto& com = frame.commands[frame.current_command];
 #ifdef PLAYER_WEB
 	// In pf mode both array commands are continuation tails: neither
@@ -838,6 +886,24 @@ bool Game_Interpreter::DispatchCommand(lcf::rpg::EventCommand const& com) {
 		}
 	}
 	return ExecuteCommand(com);
+}
+
+void Game_Interpreter::RestoreDynRpgCommand() {
+	auto restore = std::move(*_dynrpg_restore);
+	_dynrpg_restore.reset();
+
+	if (restore.frame < static_cast<int>(_state.stack.size())) {
+		auto& commands = _state.stack[restore.frame].commands;
+		if (restore.index < static_cast<int>(commands.size())) {
+			commands[restore.index] = std::move(restore.original);
+		}
+	}
+}
+
+void Game_Interpreter::ResetDynRpgFrames(int first_frame) {
+	if (_dynrpg_restore && _dynrpg_restore->frame >= first_frame) {
+		_dynrpg_restore.reset();
+	}
 }
 
 bool Game_Interpreter::ExecuteCommand(lcf::rpg::EventCommand const& com) {
@@ -1102,7 +1168,7 @@ bool Game_Interpreter::ExecuteOtherCommand(lcf::rpg::EventCommand const& com) {
 			return CommandManiacWritePicture(com);
 		case Cmd::Maniac_ControlTextProcessing:
 			return CommandManiacControlTextProcessing(com);
-		case Cmd::Maniac_ZoomScreen:
+		case Cmd::Maniac_Zoom:
 			return CommandManiacZoomScreen(com);
 		case Cmd::Maniac_JavaScript:
 			return CommandManiacJavaScript(com);
@@ -1186,6 +1252,7 @@ std::vector<std::string> Game_Interpreter::GetChoices(int max_num_choices) {
 	std::vector<std::string> s_choices;
 	for (int index_temp = index + 1; index_temp < static_cast<int>(list.size()); ++index_temp) {
 		const auto& com = list[index_temp];
+
 		if (com.indent != current_indent) {
 			continue;
 		}
@@ -1233,10 +1300,16 @@ bool Game_Interpreter::CommandShowMessage(lcf::rpg::EventCommand const& com) { /
 	++index;
 
 	// Check for continued lines via ShowMessage_2
-	while (index < static_cast<int>(list.size()) && static_cast<Cmd>(list[index].code) == Cmd::ShowMessage_2) {
-		// Add second (another) line
-		pm.PushLine(ToString(list[index].string));
-		++index;
+	while (index < static_cast<int>(list.size())) {
+		const auto& next_cmd = list[index];
+
+		if (static_cast<Cmd>(next_cmd.code) == Cmd::ShowMessage_2) {
+			pm.PushLine(ToString(next_cmd.string));
+			++index;
+		}
+		else {
+			break;
+		}
 	}
 
 	const int lines_per_page = Main_Data::game_system->GetMessageLinesPerPage();
@@ -1449,37 +1522,39 @@ bool Game_Interpreter::CommandControlSwitches(lcf::rpg::EventCommand const& com)
 		Game_Map::RefreshAfterManiacChange();
 		return true;
 	}
-	{
-		int start, end;
-		bool target_eval_result = DecodeTargetEvaluationMode<
-			/* validate_patches */ true,
-			/* support_range_indirect */ false,
-			/* support_expressions */ false,
-			/* support_bitmask */ false,
-			/* support_scopes */ false
-		>(com, start, end);
-		if (!target_eval_result) {
-			Output::Warning("ControlSwitches: Unsupported target evaluation mode {}", com.parameters[0]);
-			return true;
-		}
+	int start, end;
+	bool target_eval_result = DecodeTargetEvaluationMode<
+		/* validate_patches */ true,
+		/* support_range_indirect */ false,
+		/* support_expressions */ false,
+		/* support_bitmask */ false,
+		/* support_scopes */ false
+	>(com, start, end);
+	if (!target_eval_result) {
+		Output::Warning("ControlSwitches: Unsupported target evaluation mode {}", com.parameters[0]);
+		return true;
+	}
 
-		int val = com.parameters[3];
+	int mode = com.parameters[3];
 
-		if (start == end) {
-			if (val < 2) {
-				Main_Data::game_switches->Set(start, val == 0);
-			} else {
-				Main_Data::game_switches->Flip(start);
-			}
-			Game_Map::SetNeedRefreshForSwitchChange(start);
+	if (start == end) {
+		if (mode == 0 || mode == 1) {
+			Main_Data::game_switches->Set(start, mode == 0);
+		} else if (mode == 2) {
+			Main_Data::game_switches->Flip(start);
 		} else {
-			if (val < 2) {
-				Main_Data::game_switches->SetRange(start, end, val == 0);
-			} else {
-				Main_Data::game_switches->FlipRange(start, end);
-			}
-			Game_Map::SetNeedRefresh(true);
+			Output::Debug("ControlSwitch: Unknown mode {}", mode);
 		}
+		Game_Map::SetNeedRefreshForSwitchChange(start);
+	} else {
+		if (mode == 0 || mode == 1) {
+			Main_Data::game_switches->SetRange(start, end, mode == 0);
+		} else if (mode == 2) {
+			Main_Data::game_switches->FlipRange(start, end);
+		} else {
+			Output::Debug("ControlSwitch: Unknown mode {}", mode);
+		}
+		Game_Map::SetNeedRefresh(true);
 	}
 	return true;
 }
@@ -1920,6 +1995,7 @@ bool Game_Interpreter::CommandControlVariablesGeneral(lcf::rpg::EventCommand con
 					break;
 			}
 			Game_Map::SetNeedRefreshForVarChange(start);
+			RuntimePatches::OnVariableChanged(start);
 		} else if (com.parameters[4] == 1) {
 			// Multiple variables - Direct variable lookup
 			int var_id = com.parameters[5];
@@ -1959,6 +2035,7 @@ bool Game_Interpreter::CommandControlVariablesGeneral(lcf::rpg::EventCommand con
 					break;
 			}
 			Game_Map::SetNeedRefresh(true);
+			RuntimePatches::OnVariableRangeChanged(start, end);
 		} else if (com.parameters[4] == 2) {
 			// Multiple variables - Indirect variable lookup
 			int var_id = com.parameters[5];
@@ -1998,6 +2075,7 @@ bool Game_Interpreter::CommandControlVariablesGeneral(lcf::rpg::EventCommand con
 					break;
 			}
 			Game_Map::SetNeedRefresh(true);
+			RuntimePatches::OnVariableRangeChanged(start, end);
 		} else if (com.parameters[4] == 3) {
 			// Multiple variables - random
 			int rmax = max(com.parameters[5], com.parameters[6]);
@@ -2038,6 +2116,7 @@ bool Game_Interpreter::CommandControlVariablesGeneral(lcf::rpg::EventCommand con
 					break;
 			}
 			Game_Map::SetNeedRefresh(true);
+			RuntimePatches::OnVariableRangeChanged(start, end);
 		} else {
 			// Multiple variables - constant
 			switch (operation) {
@@ -2076,6 +2155,7 @@ bool Game_Interpreter::CommandControlVariablesGeneral(lcf::rpg::EventCommand con
 					break;
 			}
 			Game_Map::SetNeedRefresh(true);
+			RuntimePatches::OnVariableRangeChanged(start, end);
 		}
 	}
 
@@ -2128,19 +2208,20 @@ std::vector<Game_Actor*> Game_Interpreter::GetActors(int mode, int id) {
 	return actors;
 }
 
-Game_Character* Game_Interpreter::GetCharacter(int event_id, std::string_view origin) const {
+Game_Character* Game_Interpreter::GetCharacter(int event_id, std::string_view origin, bool silent) const {
 	if (event_id == Game_Character::CharThisEvent) {
 		event_id = GetThisEventId();
 		// Is a common event
 		if (event_id == 0) {
 			// With no map parent
+			// Still reported even when "silent" as this would hide a bug
 			Output::Warning("{}: Can't use ThisEvent in common event: Not called from a map event", origin);
 			return nullptr;
 		}
 	}
 
 	Game_Character* ch = Game_Character::GetCharacter(event_id, event_id);
-	if (!ch) {
+	if (!ch && !silent) {
 		Output::Warning("{}: Unknown event with id {}", origin, event_id);
 	}
 	return ch;
@@ -2557,6 +2638,7 @@ bool Game_Interpreter::CommandSimulatedAttack(lcf::rpg::EventCommand const& com)
 
 		if (com.parameters[6] != 0) {
 			Main_Data::game_variables->Set(com.parameters[7], result);
+			RuntimePatches::OnVariableChanged(com.parameters[7]);
 			Game_Map::SetNeedRefresh(true);
 		}
 	}
@@ -2687,6 +2769,17 @@ bool Game_Interpreter::CommandPlaySound(lcf::rpg::EventCommand const& com) { // 
 }
 
 bool Game_Interpreter::CommandEndEventProcessing(lcf::rpg::EventCommand const& com) { // code 12310
+	if (auto var_id = Player::game_config.patch_better_aep.Get()) {
+		switch (Main_Data::game_variables->Get(var_id)) {
+			case 1:
+				Scene::instance->SetRequestedScene(std::make_shared<Scene_Load>());
+				return true;
+			case 2:
+				_async_op = AsyncOp::MakeExitGame();
+				return true;
+		}
+	}
+
 	if (Player::IsPatchManiac() && com.parameters.size() >= 2 && Main_Data::game_maniac_self_variables) {
 		const auto parse_decimal = [](std::string_view source) -> int32_t {
 			const auto units = Utils::DecodeUTF16(source, true);
@@ -2869,14 +2962,21 @@ std::optional<bool> Game_Interpreter::HandleDynRpgScript(const lcf::rpg::EventCo
 	if (Player::IsPatchDynRpg() || Player::HasEasyRpgExtensions()) {
 		if (com.string.empty() || com.string[0] != '@') {
 			// Not a DynRPG command
-			return std::nullopt;
+			return {};
 		}
 
 		if (!Player::IsPatchDynRpg() && Player::HasEasyRpgExtensions()) {
 			// Only accept commands starting with @easyrpg_
 			if (!StartsWith(com.string, "@easyrpg_")) {
-				return std::nullopt;
+				return {};
 			}
+		}
+
+		// DynRPG reads a comment as a whole: its other lines are appended after a
+		// line break and are never commands of their own, even starting with @
+		const bool dynrpg = Player::IsPatchDynRpg();
+		if (dynrpg && com.code == static_cast<int32_t>(Cmd::Comment_2)) {
+			return {};
 		}
 
 		auto& frame = GetFrame();
@@ -2888,17 +2988,19 @@ std::optional<bool> Game_Interpreter::HandleDynRpgScript(const lcf::rpg::EventCo
 		// Concat everything that is not another command or a new comment block
 		for (size_t i = index + 1; i < list.size(); ++i) {
 			const auto& cmd = list[i];
-			if (cmd.code == static_cast<uint32_t>(Cmd::Comment_2) &&
-					!cmd.string.empty() && cmd.string[0] != '@') {
-				command += ToString(cmd.string);
-			} else {
+			if (cmd.code != static_cast<uint32_t>(Cmd::Comment_2)) {
 				break;
 			}
+			if (dynrpg) {
+				command += "\r\n";
+			} else if (cmd.string.empty() || cmd.string[0] == '@') {
+				break;
+			}
+			command += ToString(cmd.string);
 		}
 
 		return Main_Data::game_dynrpg->Invoke(command, this);
 	}
-
 	return {};
 }
 
@@ -2921,10 +3023,10 @@ bool Game_Interpreter::CommandComment(const lcf::rpg::EventCommand &com) {
 		return true;
 	}
 	if (auto handled = HandleDynRpgScript(com); handled.has_value()) {
-		return handled.value();
+		return *handled;
 	}
 	if (auto handled = HandleDestinyScript(com); handled.has_value()) {
-		return handled.value();
+		return *handled;
 	}
 
 	return true;
@@ -3037,11 +3139,13 @@ bool Game_Interpreter::CommandChangeVehicleGraphic(lcf::rpg::EventCommand const&
 bool Game_Interpreter::CommandChangeSystemBGM(lcf::rpg::EventCommand const& com) { //code 10660
 	lcf::rpg::Music music;
 	int context = com.parameters[0];
-	music.name = ToString(com.string);
-	music.fadein = com.parameters[1];
-	music.volume = com.parameters[2];
-	music.tempo = com.parameters[3];
-	music.balance = com.parameters[4];
+
+	music.name = ToString(CommandStringOrVariableBitfield(com, 5, 0, 6));
+	music.fadein = ValueOrVariableBitfield(com, 5, 1, 1);
+	music.volume = ValueOrVariableBitfield(com, 5, 2, 2);
+	music.tempo = ValueOrVariableBitfield(com, 5, 3, 3);
+	music.balance = ValueOrVariableBitfield(com, 5, 4, 4);
+
 	Main_Data::game_system->SetSystemBGM(context, std::move(music));
 	return true;
 }
@@ -3049,18 +3153,22 @@ bool Game_Interpreter::CommandChangeSystemBGM(lcf::rpg::EventCommand const& com)
 bool Game_Interpreter::CommandChangeSystemSFX(lcf::rpg::EventCommand const& com) { //code 10670
 	lcf::rpg::Sound sound;
 	int context = com.parameters[0];
-	sound.name = ToString(com.string);
-	sound.volume = com.parameters[1];
-	sound.tempo = com.parameters[2];
-	sound.balance = com.parameters[3];
+
+	sound.name = ToString(CommandStringOrVariableBitfield(com, 4, 0, 5));
+	sound.volume = ValueOrVariableBitfield(com, 4, 1, 1);
+	sound.tempo = ValueOrVariableBitfield(com, 4, 2, 2);
+	sound.balance = ValueOrVariableBitfield(com, 4, 3, 3);
+
 	Main_Data::game_system->SetSystemSE(context, std::move(sound));
 	return true;
 }
 
 bool Game_Interpreter::CommandChangeSystemGraphics(lcf::rpg::EventCommand const& com) { // code 10680
-	Main_Data::game_system->SetSystemGraphic(ToString(CommandStringOrVariable(com, 2, 3)),
-			static_cast<lcf::rpg::System::Stretch>(com.parameters[0]),
-			static_cast<lcf::rpg::System::Font>(com.parameters[1]));
+	std::string name = ToString(CommandStringOrVariableBitfield(com, 2, 0, 3));
+
+	Main_Data::game_system->SetSystemGraphic(name,
+		static_cast<lcf::rpg::System::Stretch>(com.parameters[0]),
+		static_cast<lcf::rpg::System::Font>(com.parameters[1]));
 
 	return true;
 }
@@ -3102,6 +3210,7 @@ bool Game_Interpreter::CommandMemorizeLocation(lcf::rpg::EventCommand const& com
 	Main_Data::game_variables->Set(var_x, player->GetX());
 	Main_Data::game_variables->Set(var_y, player->GetY());
 	Game_Map::SetNeedRefreshForVarChange({var_map_id, var_x, var_y});
+	RuntimePatches::OnVariableChanged({var_map_id, var_x, var_y});
 	return true;
 }
 
@@ -3201,11 +3310,11 @@ bool Game_Interpreter::CommandChangeEventLocation(lcf::rpg::EventCommand const& 
 }
 
 bool Game_Interpreter::CommandTradeEventLocations(lcf::rpg::EventCommand const& com) { // Code 10870
-	int event1_id = com.parameters[0];
-	int event2_id = com.parameters[1];
+	int event1_id = ValueOrVariableBitfield(com, 2, 0, 0);
+	int event2_id = ValueOrVariableBitfield(com, 2, 1, 1);
 
-	Game_Character *event1 = GetCharacter(event1_id, "TradeEventLocations");
-	Game_Character *event2 = GetCharacter(event2_id, "TradeEventLocations");
+	Game_Character *event1 = GetCharacter(event1_id, "TradeEventLocations EV1");
+	Game_Character *event2 = GetCharacter(event2_id, "TradeEventLocations EV2");
 
 	if (event1 != nullptr && event2 != nullptr) {
 		auto m1 = event1->GetMapId();
@@ -3236,6 +3345,7 @@ bool Game_Interpreter::CommandStoreTerrainID(lcf::rpg::EventCommand const& com) 
 	int var_id = com.parameters[3];
 	Main_Data::game_variables->Set(var_id, Game_Map::GetTerrainTag(x, y));
 	Game_Map::SetNeedRefreshForVarChange(var_id);
+	RuntimePatches::OnVariableChanged(var_id);
 	return true;
 }
 
@@ -3295,6 +3405,7 @@ bool Game_Interpreter::CommandStoreEventID(lcf::rpg::EventCommand const& com) { 
 	auto* ev = Game_Map::GetEventAt(x, y, false);
 	Main_Data::game_variables->Set(var_id, ev ? ev->GetId() : 0);
 	Game_Map::SetNeedRefreshForVarChange(var_id);
+	RuntimePatches::OnVariableChanged(var_id);
 	return true;
 }
 
@@ -4515,13 +4626,15 @@ bool Game_Interpreter::CommandChangeMapTileset(lcf::rpg::EventCommand const& com
 
 bool Game_Interpreter::CommandChangePBG(lcf::rpg::EventCommand const& com) { // code 11720
 	Game_Map::Parallax::Params params;
-	params.name = ToString(com.string);
+	params.name = ToString(CommandStringOrVariableBitfield(com, 6, 0, 7));
+
 	params.scroll_horz = com.parameters[0] != 0;
 	params.scroll_vert = com.parameters[1] != 0;
 	params.scroll_horz_auto = com.parameters[2] != 0;
-	params.scroll_horz_speed = com.parameters[3];
+	params.scroll_horz_speed = ValueOrVariableBitfield(com, 6, 4, 3);
+
 	params.scroll_vert_auto = com.parameters[4] != 0;
-	params.scroll_vert_speed = com.parameters[5];
+	params.scroll_vert_speed = ValueOrVariableBitfield(com, 6, 6, 5);
 
 	Game_Map::Parallax::ChangeBG(params);
 
@@ -4693,6 +4806,7 @@ bool Game_Interpreter::CommandConditionalBranch(lcf::rpg::EventCommand const& co
 		case 0:
 			// Is actor in party
 			result = Main_Data::game_party->IsActorInParty(actor_id);
+			RuntimePatches::EXPlus::StoreActorPosition(actor_id);
 			break;
 		case 1:
 			// Name
@@ -4757,9 +4871,14 @@ bool Game_Interpreter::CommandConditionalBranch(lcf::rpg::EventCommand const& co
 			chara_id = ValueOrVariable(com.parameters[3], chara_id);
 		}
 
-		character = GetCharacter(chara_id, "ConditionalBranch");
-		if (character != NULL) {
-			result = character->GetFacing() == com.parameters[2];
+		if (Player::IsPatchManiac() && com.parameters[4] == 1) {
+			// Existance check
+			result = GetCharacter(chara_id, "ConditionalBranch", true) != nullptr;
+		} else {
+			character = GetCharacter(chara_id, "ConditionalBranch");
+			if (character) {
+				result = character->GetFacing() == com.parameters[2];
+			}
 		}
 		break;
 	}
@@ -4844,6 +4963,9 @@ bool Game_Interpreter::CommandConditionalBranch(lcf::rpg::EventCommand const& co
 					break;
 				case 3:
 					result = maniac && Output::IsManiacFileOutputAvailable();
+					break;
+				default:
+					Output::Warning("ConditionalBranch Maniac: Unknown Op {}", com.parameters[1]);
 					break;
 			}
 		}
@@ -4973,9 +5095,11 @@ bool Game_Interpreter::CommandJumpToLabel(lcf::rpg::EventCommand const& com) { /
 	int label_id = com.parameters.empty() ? 0 : com.parameters[0];
 
 	for (int idx = 0; (size_t)idx < list.size(); idx++) {
-		if (static_cast<Cmd>(list[idx].code) != Cmd::Label)
+		const auto& next_cmd = list[idx];
+
+		if (static_cast<Cmd>(next_cmd.code) != Cmd::Label)
 			continue;
-		if ((list[idx].parameters.empty() ? 0 : list[idx].parameters[0]) != label_id || (!maniac && list[idx].parameters.empty()))
+		if ((next_cmd.parameters.empty() ? 0 : next_cmd.parameters[0]) != label_id || (!maniac && next_cmd.parameters.empty()))
 			continue;
 		// Re-fetching the label uses the immediate skip and consumes no budget.
 		// Keep the cursor different from this jump even for Label; Jump pairs,
@@ -5307,11 +5431,13 @@ bool Game_Interpreter::CommandEndLoop(lcf::rpg::EventCommand const& com) { // co
 
 	// Restart the loop
 	for (int idx = index; idx >= 0; idx--) {
-		if (list[idx].indent > indent)
+		const auto& next_cmd = list[idx];
+
+		if (next_cmd.indent > indent)
 			continue;
-		if (list[idx].indent < indent)
+		if (next_cmd.indent < indent)
 			return false;
-		if (static_cast<Cmd>(list[idx].code) != Cmd::Loop)
+		if (static_cast<Cmd>(next_cmd.code) != Cmd::Loop)
 			continue;
 		index = idx;
 		break;
@@ -6017,7 +6143,7 @@ bool Game_Interpreter::CommandCallEvent(lcf::rpg::EventCommand const& com) { // 
 
 		assign_arguments(1, 0, evt_id);
 		const size_t old_stack_size = _state.stack.size();
-		Push(common_event);
+		Push<ExecutionType::Call>(common_event);
 		if (_state.stack.size() > old_stack_size) {
 			if (Player::IsPatchManiac()) {
 				auto& frame = _state.stack.back();
@@ -6069,7 +6195,7 @@ bool Game_Interpreter::CommandCallEvent(lcf::rpg::EventCommand const& com) { // 
 			Output::Error("CallEvent: Can't call non-existent page {} of event {}", event_page, evt_id);
 		}
 		assign_arguments(2, Main_Data::game_player->GetMapId(), definition->ID);
-		Push(page->event_commands, evt_id, false, event_page);
+		Push<ExecutionType::Call, EventType::MapEvent>(page->event_commands, evt_id, event_page);
 		auto& frame = _state.stack.back();
 		frame.maniac_event_info = 0x15;
 		frame.maniac_event_id = definition->ID;
@@ -6090,7 +6216,7 @@ bool Game_Interpreter::CommandCallEvent(lcf::rpg::EventCommand const& com) { // 
 		return true;
 	}
 
-	Push(event, page, false);
+	Push<ExecutionType::Call>(event, page);
 
 	return true;
 }
@@ -7194,7 +7320,11 @@ bool Game_Interpreter::CommandManiacKeyInputProcEx(lcf::rpg::EventCommand const&
 		}
 	} else if (operation == 2) {
 		int key_id = ValueOrVariable(com.parameters[2], com.parameters[3]);
-		bool key_state = ManiacPatch::GetKeyState(key_id);
+		auto key = RuntimePatches::VirtualKeys::VirtualKeyToInputKey(key_id);
+		if (key == Input::Keys::NONE) {
+			Output::Debug("Maniac KeyInputProcEx: Unsupported keycode {}", key_id);
+		}
+		bool key_state = Input::IsRawKeyPressed(key);
 		Main_Data::game_variables->Set(start_var_id, key_state ? 1 : 0);
 	} else {
 		Output::Warning("Maniac KeyInputProcEx: Joypad not supported");
@@ -7293,7 +7423,7 @@ AsyncOp Game_Interpreter::RunManiacMessageHook(int common_event_id, std::unique_
 	invocation = std::make_unique<Game_Interpreter>(false);
 	auto& hook = *invocation;
 	hook.maniac_message_hook = true;
-	hook.Push(event->event_commands, 0);
+	hook.Push<ExecutionType::ManiacHook, EventType::CommonEvent>(event->event_commands, common_event_id);
 	if (!hook.IsRunning()) { invocation.reset(); return {}; }
 	auto& frame = hook._state.stack.back();
 	frame.easyrpg_self_scope = 1;
@@ -7772,143 +7902,15 @@ bool Game_Interpreter::CommandManiacControlGlobalSave(lcf::rpg::EventCommand con
 	const auto param = [&](size_t i) { return i < com.parameters.size() ? com.parameters[i] : 0; };
 	int operation = param(0);
 
-	auto close_global_save = []() {
-		Main_Data::global_save_opened = false;
-		Main_Data::game_switches_global->SetData({});
-		Main_Data::game_variables_global->SetData({});
-		Main_Data::game_strings_global->SetData(Game_Strings::Strings_t{});
-	};
-
-	auto load_global_save = [&]() {
-		close_global_save();
-		Main_Data::global_save_opened = true;
-
-		// Load
-		auto save_fs = FileFinder::Save();
-		auto lgs = save_fs.IsFile("SaveData/Save.lgs")
-			? save_fs.OpenInputStream("SaveData/Save.lgs") : save_fs.OpenFile("Save.lgs");
-		if (!lgs) {
-			return;
-		}
-
-		lcf::LcfReader reader(lgs);
-		std::string header;
-		reader.ReadString(header, reader.ReadInt());
-		if (header.length() != 13 || header != "LcfGlobalSave") {
-			Output::Debug("This is not a valid global save.");
-			return;
-		}
-
-		lcf::LcfReader::Chunk chunk;
-
-		while (!reader.Eof()) {
-			chunk.ID = reader.ReadInt();
-			if (chunk.ID == 0) break;
-			chunk.length = reader.ReadInt();
-			switch (chunk.ID) {
-				case 1: {
-					std::vector<uint8_t> switches;
-					reader.Read(switches, chunk.length);
-					Main_Data::game_switches_global->SetData({});
-					Main_Data::game_switches_global->EnsureSize(switches.size());
-					for (size_t i = 0; i < switches.size(); ++i)
-						Main_Data::game_switches_global->SetManiacRaw(static_cast<int>(i + 1), switches[i]);
-					break;
-				}
-				case 2: {
-					Game_Variables::Variables_t variables;
-					reader.Read(variables, chunk.length);
-					Main_Data::game_variables_global->SetData(std::move(variables));
-					break;
-				}
-				case 3: {
-					std::vector<uint8_t> bytes;
-					reader.Read(bytes, chunk.length);
-					ManiacOriginalSave::Cursor field(bytes.data(), bytes.size());
-					Game_ManiacSelfVariables::Bank bank;
-					if (!ManiacOriginalSave::DecodeStringSlots(field, bank)) {
-						Output::Warning("Maniac ControlGlobalSave: Invalid string field");
-						return;
-					}
-					Main_Data::game_strings_global->SetData(std::vector<lcf::DBString>(bank.strings.begin() + 1, bank.strings.end()));
-					break;
-				}
-				default:
-					reader.Skip(chunk, "CommandManiacControlGlobalSave");
-			}
-		}
-	};
-
 	if (operation == 0) {
-		// Open
-		if (!Main_Data::global_save_opened) load_global_save();
+		ManiacPatch::GlobalSave::Load();
 	} else if (operation == 1) {
-		// Close
-		close_global_save();
+		ManiacPatch::GlobalSave::Close();
 	} else if (operation == 2 || operation == 3) {
-		// 2: Save (write to file)
-		// 3: Save and Close
-		if (!Main_Data::global_save_opened) {
-			return true;
-		}
-		Output::BeginManiacFileOutput();
-
-		Game_ManiacSelfVariables::Bank strings;
-		strings.strings = Main_Data::game_strings_global->GetLcfData();
-		strings.strings.insert(strings.strings.begin(), lcf::DBString{});
-		strings.empty_string_slots = Main_Data::game_strings_global->GetManiacEmptySlotSaveData();
-		std::vector<uint8_t> string_payload;
-		if (!ManiacOriginalSave::EncodeStringSlots(strings, string_payload)) {
-			Output::Warning("Maniac ControlGlobalSave: Saving string field failed");
-			return true;
-		}
-
-		auto save_fs = FileFinder::Save();
-		auto savelgs_name = save_fs.IsDirectory("SaveData", true)
-			? std::string("SaveData/Save.lgs") : save_fs.FindFile("Save.lgs");
-		if (savelgs_name.empty()) {
-			savelgs_name = "Save.lgs";
-		}
-
-		auto lgs_out = FileFinder::Save().OpenOutputStream(savelgs_name);
-		if (!lgs_out) {
-			Output::Warning("Maniac ControlGlobalSave: Saving failed");
-			return true;
-		}
-
-		lcf::LcfWriter writer(lgs_out, lcf::EngineVersion::e2k3);
-		writer.WriteInt(13);
-		const std::string header = "LcfGlobalSave";
-		writer.Write(header);
-		std::vector<uint8_t> switches;
-		for (int id = 1; id <= Main_Data::game_switches_global->GetSize(); ++id)
-			switches.push_back(Main_Data::game_switches_global->GetManiacRawSlot(id));
-		while (!switches.empty() && switches.back() == 0) switches.pop_back();
-		writer.WriteInt(1);
-		writer.WriteInt(static_cast<int>(switches.size()));
-		writer.Write(switches);
-		auto variables = Main_Data::game_variables_global->GetData();
-		while (!variables.empty() && variables.back() == 0) variables.pop_back();
-		writer.WriteInt(2);
-		writer.WriteInt(static_cast<int>(variables.size() * sizeof(int32_t)));
-		writer.Write(variables);
-		if (!string_payload.empty()) {
-			writer.WriteInt(3);
-			writer.WriteInt(static_cast<int>(string_payload.size()));
-			writer.Write(string_payload);
-		}
-		writer.WriteInt(0);
-		lgs_out.Close(); // Finish the file before requesting platform persistence.
-
-		AsyncHandler::SaveFilesystem();
-
-		if (operation == 3) {
-			close_global_save();
-		}
+		ManiacPatch::GlobalSave::Save(operation == 3);
 	} else if (operation == 4 || operation == 5) {
-		if (!Main_Data::global_save_opened) {
-			load_global_save();
-		}
+		// Reload the file when it was already closed
+		ManiacPatch::GlobalSave::Load();
 
 		int type = param(2);
 		const auto numeric = [&](int shift, int raw) {
@@ -8824,6 +8826,10 @@ bool Game_Interpreter::CommandManiacControlStrings(lcf::rpg::EventCommand const&
 	return true;
 }
 
+
+
+
+
 bool Game_Interpreter::CommandManiacCallCommand(lcf::rpg::EventCommand const& com) {
 	if (!Player::IsPatchManiac()) {
 		return true;
@@ -9055,6 +9061,7 @@ bool Game_Interpreter::CommandEasyRpgProcessJson(lcf::rpg::EventCommand const& c
 	}
 
 #ifndef HAVE_NLOHMANN_JSON
+	(void)com;
 	Output::Warning("CommandEasyRpgProcessJson: JSON not supported on this platform");
 	return true;
 #else
@@ -9344,4 +9351,64 @@ int Game_Interpreter::ManiacBitmask(int value, int mask) const {
 	}
 
 	return value;
+}
+
+namespace {
+	lcf::rpg::SaveEventExecState const& empty_state = {};
+}
+
+
+lcf::rpg::SaveEventExecState const& Game_Interpreter_Inspector::GetForegroundExecState() {
+	return Game_Interpreter::GetForegroundInterpreter()._state;
+}
+
+lcf::rpg::SaveEventExecState& Game_Interpreter_Inspector::GetForegroundExecStateUnsafe() {
+	return Game_Interpreter::GetForegroundInterpreter()._state;
+}
+
+lcf::rpg::SaveEventExecState const& Game_Interpreter_Inspector::GetExecState(Game_Event const& ev) {
+	if (!ev.interpreter) {
+		return empty_state;
+	}
+	return ev.interpreter->GetState();
+}
+
+lcf::rpg::SaveEventExecState const& Game_Interpreter_Inspector::GetExecState(Game_CommonEvent const& ce) {
+	if (!ce.interpreter) {
+		return empty_state;
+	}
+	return ce.interpreter->GetState();
+}
+
+lcf::rpg::SaveEventExecState& Game_Interpreter_Inspector::GetExecStateUnsafe(Game_Event& ev) {
+	assert(ev.interpreter);
+	return ev.interpreter->_state;
+}
+
+lcf::rpg::SaveEventExecState& Game_Interpreter_Inspector::GetExecStateUnsafe(Game_CommonEvent& ce) {
+	assert(ce.interpreter);
+	return ce.interpreter->_state;
+}
+
+bool Game_Interpreter_Inspector::IsInActiveExcecution(Game_Event const& ev, bool background_only) {
+	if (!background_only) {
+		//TODO
+	}
+	if (!ev.IsActive() || ev.GetTrigger() != lcf::rpg::EventPage::Trigger_parallel) {
+		return false;
+	}
+	auto pg = ev.GetActivePage();
+	if (pg == nullptr || pg->event_commands.empty())
+		return false;
+	return ev.interpreter && ev.interpreter->IsRunning();
+}
+
+bool Game_Interpreter_Inspector::IsInActiveExcecution(Game_CommonEvent const& ce, bool background_only) {
+	if (!background_only) {
+		//TODO
+	}
+	if (!ce.IsWaitingBackgroundExecution(false)) {
+		return false;
+	}
+	return ce.interpreter && ce.interpreter->IsRunning();
 }

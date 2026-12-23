@@ -16,12 +16,15 @@
  */
 
 // Headers
+#include <algorithm>
 #include <cctype>
 #include <cstring>
 #include <sstream>
 #include <iterator>
 
 #include "compiler.h"
+#include "input_buttons.h"
+#include "main_data.h"
 #include "utils.h"
 #include "window_message.h"
 #include "baseui.h"
@@ -30,6 +33,7 @@
 #include "game_message.h"
 #include "game_interpreter.h"
 #include "game_party.h"
+#include "game_runtime_patches.h"
 #include "game_system.h"
 #include "game_variables.h"
 #include "input.h"
@@ -174,6 +178,7 @@ Window_Message::Window_Message(int ix, int iy, int iwidth, int iheight) :
 		&& (Player::IsRPG2k3E() || lcf::Data::battlecommands.battle_type != lcf::rpg::BattleCommands::BattleType_traditional);
 	if (msg_transparent) {
 		SetBackOpacity(160);
+		SetBackgroundPreserveTransparentColor(true);
 	}
 	gold_window->SetBackOpacity(GetBackOpacity());
 
@@ -202,6 +207,7 @@ Window_Message::~Window_Message() {
 		Game_Message::SetWindow(nullptr);
 	}
 }
+
 
 void Window_Message::StartMessageProcessing(PendingMessage pm) {
 	++maniac_message_generation;
@@ -302,7 +308,11 @@ void Window_Message::OnFinishPage() {
 		StartNumberInputProcessing();
 	} else if (!kill_page) {
 		DebugLog("{}: SET PAUSE");
-		SetPause(true);
+
+		if (!((Player::debug_flag || Main_Data::game_system->IsFastForwardText()) &&
+			Input::IsPressed(Input::DEBUG_MESSAGE_FAST_FORWARD))) {
+				SetPause(true);
+		}
 	}
 
 	line_count = 0;
@@ -316,7 +326,12 @@ void Window_Message::StartChoiceProcessing() {
 
 void Window_Message::StartNumberInputProcessing() {
 	number_input_window->SetMaxDigits(pending_message.GetNumberInputDigits());
-	number_input_window->SetNumber(pending_message.GetNumberInputInitialValue());
+	if (Player::IsPatchManiac() || !Player::IsPatchDynRpg()) {
+		number_input_window->SetNumber(pending_message.GetNumberInputInitialValue());
+	} else {
+		// DynRPG patch: Input Number starts at the value of the variable instead of 0
+		number_input_window->SetNumber(std::max<int>(0, Main_Data::game_variables->Get(pending_message.GetNumberInputVariable())));
+	}
 	if (IsFaceEnabled() && !Main_Data::game_system->IsMessageFaceRightPosition()) {
 		number_input_window->SetX(x + LeftMargin + Main_Data::game_system->GetMessageFaceWidth() + RightFaceMargin);
 	} else {
@@ -431,6 +446,25 @@ void Window_Message::CompleteNewPage() {
 	} else {
 		SetOpacity(255);
 		gold_window->SetBackOpacity(GetBackOpacity());
+	}
+
+	// In some cases the gold window is always opaque
+	bool gold_window_opaque =
+		// 2k does not support system graphic transparency setting
+		Player::IsRPG2k() ||
+		// system graphic set to opaque
+		lcf::Data::battlecommands.transparency == lcf::rpg::BattleCommands::Transparency_opaque ||
+		// RPG2k3 < 1.10 and traditional battle (mode A)
+		(!Player::IsRPG2k3E() && lcf::Data::battlecommands.battle_type == lcf::rpg::BattleCommands::BattleType_traditional);
+
+	if (gold_window_opaque) {
+		gold_window->SetBackOpacity(255);
+	}
+
+	// 2k3 applies transparent color to gold window
+	if (Player::IsRPG2k3()) {
+		gold_window->SetBackgroundAlpha(Main_Data::game_system->IsMessageTransparent());
+		gold_window->SetBackgroundPreserveTransparentColor(GetBackgroundPreserveTransparentColor() && !gold_window->GetBackgroundAlpha());
 	}
 
 	if (IsFaceEnabled()) {

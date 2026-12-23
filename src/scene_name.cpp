@@ -158,6 +158,13 @@ void Scene_Name::CreateKeyboardWindow() {
 		kWindowKeyboardHeight,
 		keyboard_done));
 
+	const int max_index = static_cast<int>(layouts.size()) - 1;
+	if (layout_index < 0 || layout_index > max_index) {
+		int capped_index = std::clamp(layout_index, 0, max_index);
+		Output::Warning("EnterHeroName: Invalid keyboard page {}, using page {}", layout_index, capped_index);
+		layout_index = capped_index;
+	}
+
 	auto next_index = layout_index + 1;
 	if (next_index >= static_cast<int>(layouts.size())) {
 		next_index = 0;

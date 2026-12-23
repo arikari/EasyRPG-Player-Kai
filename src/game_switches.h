@@ -24,6 +24,7 @@
 #include <limits>
 #include <algorithm>
 #include <cstdint>
+#include <utility>
 #include <lcf/data.h>
 #include "compiler.h"
 #include "string_view.h"
@@ -36,12 +37,22 @@ public:
 	using Switches_t = std::vector<bool>;
 	static constexpr int kMaxWarnings = 10;
 
+	/** Called after a switch was changed */
+	using WriteHook = void (*)(int);
+
 	Game_Switches() = default;
 
 	void SetData(Switches_t s);
 	Switches_t GetData() const;
 
 	void SetLowerLimit(size_t limit);
+
+	/**
+	 * Sets a function that is called whenever a switch is changed (except by SetData).
+	 *
+	 * @return the previous hook
+	 */
+	WriteHook SetWriteHook(WriteHook hook);
 
 	bool Get(int switch_id) const;
 	int GetInt(int switch_id) const;
@@ -73,6 +84,7 @@ private:
 	// Maniac switches occupy real byte slots; LCF exports remain boolean.
 	std::vector<uint8_t> _switches;
 	uint8_t _maniac_zero_switch = 0;
+	WriteHook write_hook = nullptr;
 	size_t lower_limit = 0;
 	mutable int _warnings = kMaxWarnings;
 };
@@ -93,6 +105,10 @@ inline void Game_Switches::EnsureSize(size_t size) {
 
 inline void Game_Switches::SetLowerLimit(size_t limit) {
 	lower_limit = limit;
+}
+
+inline Game_Switches::WriteHook Game_Switches::SetWriteHook(WriteHook hook) {
+	return std::exchange(write_hook, hook);
 }
 
 inline int Game_Switches::GetSize() const {

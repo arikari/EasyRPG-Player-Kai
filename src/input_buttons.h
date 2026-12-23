@@ -69,6 +69,7 @@ namespace Input {
 		DEBUG_THROUGH,
 		DEBUG_SAVE,
 		DEBUG_ABORT_EVENT,
+		DEBUG_MESSAGE_FAST_FORWARD,
 		SETTINGS_MENU,
 		HISTORY_MENU,
 		TOGGLE_FPS,
@@ -117,6 +118,7 @@ namespace Input {
 		"DEBUG_THROUGH",
 		"DEBUG_SAVE",
 		"DEBUG_ABORT_EVENT",
+		"DEBUG_MESSAGE_FAST_FORWARD",
 		"SETTINGS_MENU",
 		"HISTORY_MENU",
 		"TOGGLE_FPS",
@@ -164,6 +166,7 @@ namespace Input {
 		"(Test Play) Walk through walls",
 		"(Test Play) Open the save menu",
 		"(Test Play) Aborts current active event",
+		"(Test Play) Fast forward through messages",
 		"Open this settings menu",
 		"Open the message history",
 		"Toggle the FPS display",
@@ -248,8 +251,8 @@ namespace Input {
 			"RIGHT",
 			"UPLEFT",
 			"UP",
-			"UPRIGHT",
-			"NUM_DIRECTIONS");
+			"UPRIGHT");
+		static_assert(kInputDirectionNames.size() == static_cast<size_t>(NUM_DIRECTIONS));
 	};
 
 	using ButtonMappingArray = FlatUniqueMultiMap<InputButton,Keys::InputKey>;

@@ -19,7 +19,7 @@
 #include <algorithm>
 #include <array>
 #include <cassert>
-#include <cmath>
+#include "game_constants.h"
 #include "system.h"
 #include "game_party.h"
 #include "game_actors.h"
@@ -28,7 +28,6 @@
 #include "game_battle.h"
 #include "game_targets.h"
 #include "game_system.h"
-#include "scene_battle.h"
 #include <lcf/reader_util.h>
 #include "output.h"
 #include "algo.h"
@@ -45,6 +44,18 @@ void Game_Party::SetupNewGame() {
 
 void Game_Party::SetupFromSave(lcf::rpg::SaveInventory save) {
 	data = std::move(save);
+
+	// Keep item_ids, item_counts and item_usage in sync to prevent indexing
+	// out of bounds in a corrupted or malformed savegame
+	if (data.item_counts.size() != data.item_ids.size() || data.item_usage.size() != data.item_ids.size()) {
+		Output::Debug("Save has inconsistent inventory! (ids={} counts={} usage={})",
+			data.item_ids.size(), data.item_counts.size(), data.item_usage.size());
+		const auto num_items = std::min(data.item_ids.size(), data.item_counts.size());
+		data.item_ids.resize(num_items);
+		data.item_counts.resize(num_items);
+		data.item_usage.resize(num_items);
+	}
+
 	RemoveInvalidData();
 
 	// Old versions of player didn't sort the inventory, this ensures inventory is sorted
@@ -161,7 +172,7 @@ int Game_Party::GetItemTotalCount(int item_id) const {
 int Game_Party::GetMaxItemCount(int item_id) const {
 	const lcf::rpg::Item* item = lcf::ReaderUtil::GetElement(lcf::Data::items, item_id);
 	if (!item || item->easyrpg_max_count == -1) {
-		return (lcf::Data::system.easyrpg_max_item_count == -1 ? 99 : lcf::Data::system.easyrpg_max_item_count);
+		return Main_Data::game_constants->MaxItemCount();
 	} else {
 		return item->easyrpg_max_count;
 	}
@@ -169,12 +180,12 @@ int Game_Party::GetMaxItemCount(int item_id) const {
 
 void Game_Party::GainGold(int n) {
 	data.gold = data.gold + n;
-	data.gold = std::min<int32_t>(std::max<int32_t>(data.gold, 0), 999999);
+	data.gold = std::min<int32_t>(std::max<int32_t>(data.gold, 0), Main_Data::game_constants->MaxGoldValue());
 }
 
 void Game_Party::LoseGold(int n) {
 	data.gold = data.gold - n;
-	data.gold = std::min<int32_t>(std::max<int32_t>(data.gold, 0), 999999);
+	data.gold = std::min<int32_t>(std::max<int32_t>(data.gold, 0), Main_Data::game_constants->MaxGoldValue());
 }
 
 void Game_Party::AddItem(int item_id, int amount) {
@@ -701,12 +712,14 @@ void Game_Party::RemoveInvalidData() {
 	}
 
 	// Remove non existing items
-	for (it = data.item_ids.begin(); it != data.item_ids.end(); ) {
-		if (!lcf::ReaderUtil::GetElement(lcf::Data::items, *it)) {
-			Output::Debug("Removing invalid item {} from party", *it);
-			it = data.item_ids.erase(it);
+	for (size_t i = 0; i < data.item_ids.size(); ) {
+		if (!lcf::ReaderUtil::GetElement(lcf::Data::items, data.item_ids[i])) {
+			Output::Debug("Removing invalid item {} from party", data.item_ids[i]);
+			data.item_ids.erase(data.item_ids.begin() + i);
+			data.item_counts.erase(data.item_counts.begin() + i);
+			data.item_usage.erase(data.item_usage.begin() + i);
 		} else {
-			++it;
+			++i;
 		}
 	}
 }

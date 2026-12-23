@@ -41,15 +41,14 @@ void Sprite::BlitScreen(Bitmap& dst) {
 	if (!bitmap || (opacity_top_effect <= 0 && opacity_bottom_effect <= 0))
 		return;
 
-	Rect effect_rect = src_rect_effect;
-	BitmapRef draw_bitmap = Refresh(effect_rect);
+	BitmapRef draw_bitmap = RefreshBitmap(true);
 	if (!draw_bitmap) {
 		return;
 	}
 
 	bitmap_changed = false;
 
-	Rect rect = bitmap_frame ? bitmap_frame->GetRect() : effect_rect.GetSubRect(src_rect);
+	Rect rect = bitmap_frame ? bitmap_frame->GetRect() : src_rect_effect.GetSubRect(src_rect);
 	if (draw_bitmap == bitmap_effects) {
 		// When a "sprite rect" (src_rect_effect) is used bitmap_effects
 		// only has the size of this subrect instead of the whole bitmap
@@ -79,8 +78,8 @@ void Sprite::BlitScreenIntern(Bitmap& dst, Bitmap const& draw_bitmap, Rect const
 		waver_effect_depth, waver_effect_phase, static_cast<Bitmap::BlendMode>(blend_type_effect));
 }
 
-BitmapRef Sprite::Refresh(Rect& rect) {
-	if (zoom_x_effect == 1.0 && zoom_y_effect == 1.0 && angle_effect == 0.0 && waver_effect_depth == 0) {
+BitmapRef Sprite::RefreshBitmap(bool check_oob) {
+	if (check_oob && (zoom_x_effect == 1.0 && zoom_y_effect == 1.0 && angle_effect == 0.0 && waver_effect_depth == 0)) {
 		// Prevent effect sprite creation when not in the viewport
 		// TODO: Out of bounds math adjustments for zoom, angle and waver
 		// but even without this will catch most of the cases
@@ -89,34 +88,29 @@ BitmapRef Sprite::Refresh(Rect& rect) {
 		}
 	}
 
-	rect.Adjust(bitmap->GetWidth(), bitmap->GetHeight());
+	src_rect_effect.Adjust(bitmap->GetWidth(), bitmap->GetHeight());
 
 	BitmapRef source = bitmap;
-	if (bitmap->GetWidth() > Bitmap::max_composite_dimension
-			|| bitmap->GetHeight() > Bitmap::max_composite_dimension) {
-		rect = rect.GetSubRect(src_rect);
-		rect.Adjust(bitmap->GetRect());
-		if (rect.IsEmpty()) {
-			return {};
-		}
-		// Apply effects to the current frame, not the oversized spritesheet.
-		if (!bitmap_frame || bitmap_changed || rect != bitmap_frame_src_rect) {
-			bitmap_frame = Bitmap::CreateReadOnlyView(bitmap, rect);
-			bitmap_frame_src_rect = rect;
+	if (bitmap->GetWidth() > Bitmap::max_composite_dimension ||
+			bitmap->GetHeight() > Bitmap::max_composite_dimension) {
+		auto frame = src_rect_effect.GetSubRect(src_rect);
+		frame.Adjust(bitmap->GetRect());
+		if (frame.IsEmpty()) return {};
+		if (!bitmap_frame || bitmap_changed || dirty || frame != bitmap_frame_src_rect) {
+			bitmap_frame = Bitmap::CreateReadOnlyView(bitmap, frame);
+			bitmap_frame_src_rect = frame;
 			bitmap_effects.reset();
 		}
 		source = bitmap_frame;
 	}
 
-	bool no_tone = tone_effect == Tone();
-	bool no_flash = flash_effect.alpha == 0;
-	bool no_flip = !flipx_effect && !flipy_effect;
-	bool no_effects = no_tone && no_flash && no_flip;
+	bool no_effects = !IsSpriteEffectActive();
 	bool effects_changed = tone_effect != current_tone ||
 		flash_effect != current_flash ||
 		flipx_effect != current_flip_x ||
-		flipy_effect != current_flip_y;
-	bool effects_rect_changed = rect != bitmap_effects_src_rect;
+		flipy_effect != current_flip_y ||
+		dirty;
+	bool effects_rect_changed = src_rect_effect != bitmap_effects_src_rect;
 
 	if (no_effects || effects_changed || effects_rect_changed || bitmap_changed) {
 		bitmap_effects.reset();
@@ -132,12 +126,21 @@ BitmapRef Sprite::Refresh(Rect& rect) {
 		current_flip_x = flipx_effect;
 		current_flip_y = flipy_effect;
 
-		bitmap_effects = Cache::SpriteEffect(source, bitmap_frame ? source->GetRect() : rect,
-			flipx_effect, flipy_effect, current_tone, current_flash);
-		bitmap_effects_src_rect = rect;
+		bitmap_effects = Cache::SpriteEffect(source, bitmap_frame ? source->GetRect() : src_rect_effect,
+			flipx_effect, flipy_effect, tone_effect, flash_effect, dirty);
+		bitmap_effects_src_rect = src_rect_effect;
+
+		dirty = false;
 
 		return bitmap_effects;
 	}
+}
+
+bool Sprite::IsSpriteEffectActive() const {
+	bool tone = tone_effect != Tone();
+	bool flash = flash_effect.alpha != 0;
+	bool flip = flipx_effect || flipy_effect;
+	return tone || flash || flip;
 }
 
 BitmapRef Sprite::GetPreparedBitmap(Rect& rect) const {

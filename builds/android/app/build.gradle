@@ -122,7 +122,7 @@ android.sourceSets.main.assets.srcDirs += "$buildDir/generated/assets/recommende
 allprojects {
     repositories {
         maven {
-            url 'https://maven.google.com'
+            url = 'https://maven.google.com'
         }
     }
 }

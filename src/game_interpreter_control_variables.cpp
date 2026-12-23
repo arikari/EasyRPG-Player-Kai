@@ -37,6 +37,7 @@
 #include <cmath>
 #include <cstdint>
 #include <lcf/rpg/savepartylocation.h>
+#include <limits>
 
 namespace {
 
@@ -172,7 +173,10 @@ int ControlVariables::Actor(int op, int actor_id) {
 			}
 			break;
 		case 17:
-			if (Player::IsPatchManiac()) return actor->GetManiacNextExp();
+			// Required Experience
+			if (Player::IsPatchManiac()) {
+				return actor->GetManiacNextExp();
+			}
 			break;
 	}
 
@@ -228,21 +232,11 @@ int ControlVariables::Event(int op, int event_id, const Game_BaseInterpreterCont
 				break;
 			case 4: {
 				// Screen X
-				if (Player::game_config.fake_resolution.Get()) {
-					int pan_delta = (Game_Player::GetDefaultPanX() - lcf::rpg::SavePartyLocation::kPanXDefault) / TILE_SIZE;
-					return character->GetScreenX() - pan_delta;
-				} else {
-					return character->GetScreenX();
-				}
+				return character->GetScreenX();
 			}
 			case 5: {
 				// Screen Y
-				if (Player::game_config.fake_resolution.Get()) {
-					int pan_delta = (Game_Player::GetDefaultPanY() - lcf::rpg::SavePartyLocation::kPanYDefault) / TILE_SIZE;
-					return character->GetScreenY() - pan_delta;
-				} else {
-					return character->GetScreenY();
-				}
+				return character->GetScreenY();
 			}
 			case 6:
 				// Event ID
@@ -301,7 +295,7 @@ int ControlVariables::Other(int op) {
 			if (Player::IsPatchKeyPatch()) {
 				return Main_Data::game_ineluki->GetMidiTicks();
 			} else {
-				return Audio().BGM_GetTicks();
+				return Main_Data::game_system->BgmGetTicks();
 			}
 			break;
 		case 9:
@@ -502,23 +496,23 @@ int ControlVariables::Binary(int op, int arg1, int arg2) {
 			if (arg2_64 != 0) {
 				result = arg1_64 % arg2_64;
 			} else {
-				result = arg1_64;
+				result = 0;
 			}
 			break;
 		case 6:
-			result = arg1_64 | arg2_64;
+			result = arg1 | arg2;
 			break;
 		case 7:
-			result = arg1_64 & arg2_64;
+			result = arg1 & arg2;
 			break;
 		case 8:
-			result = arg1_64 ^ arg2_64;
+			result = arg1 ^ arg2;
 			break;
 		case 9:
-			result = arg1_64 << arg2_64;
+			result = static_cast<int64_t>(static_cast<uint32_t>(arg1) << arg2);
 			break;
 		case 10:
-			result = arg1_64 >> arg2_64;
+			result = static_cast<int64_t>(static_cast<uint32_t>(arg1) >> arg2);
 			break;
 		default:
 			Output::Warning("ControlVariables::Binary: Unknown op {}", op);
@@ -561,5 +555,7 @@ int ControlVariables::Divmul(int arg1, int arg2, int arg3) {
 
 int ControlVariables::Between(int arg1, int arg2, int arg3) {
 	if (Player::IsPatchManiac()) return arg1 >= arg2 && arg1 <= arg3 ? 1 : 0;
-	return (arg1 >= arg2 && arg2 <= arg3) ? 0 : 1;
+	int min_v = std::min(arg2, arg3);
+	int max_v = std::max(arg2, arg3);
+	return (arg1 >= min_v && arg1 <= max_v) ? 1 : 0;
 }

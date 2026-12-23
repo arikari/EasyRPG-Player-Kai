@@ -130,6 +130,7 @@ void Scene_Title::Suspend(Scene::SceneType scene_type) {
 void Scene_Title::vUpdate() {
 	if (Game_Battle::battle_test.enabled) {
 		Player::SetupBattleTest();
+		restart_title_cache = true;
 		return;
 	}
 
@@ -254,6 +255,7 @@ void Scene_Title::CreateCommandWindow() {
 
 	if (Player::IsRPG2k3E() && lcf::Data::battlecommands.transparency == lcf::rpg::BattleCommands::Transparency_transparent) {
 		command_window->SetBackOpacity(160);
+		command_window->SetBackgroundPreserveTransparentColor(true);
 	}
 
 	command_window->SetVisible(true);

@@ -97,7 +97,8 @@ public:
 	static BitmapRef Create(int width, int height, bool transparent = true, int bpp = 0);
 
 	/**
-	 * Creates a surface wrapper around existing pixel data.
+	 * Creates a surface wrapper around pixel data.
+	 * When the pixel data is NULL the data is allocated and managed by the bitmap.
 	 *
 	 * @param pixels pointer to pixel data.
 	 * @param width surface width.
@@ -156,6 +157,10 @@ public:
 		Flag_Chipset = 1 << 2,
 		// Maniac uses straight RGB, even below zero/partial alpha.
 		Flag_ManiacPicture = 1 << 3,
+		// Disables premultiplied alpha for the background section of the system
+		// graphic (at 0,0,32,32) to preserve the colors of the transparent
+		// pixels in RPG2k and in RPG2k3 with semi-transparent message box.
+		Flag_SystemBgPreserveColor = 1 << 4,
 		// Bitmap will not be written to. This allows blit optimisations because the
 		// opacity information will not change.
 		Flag_ReadOnly = 1 << 16
@@ -208,6 +213,15 @@ public:
 	 * @return true if success, otherwise false.
 	 */
 	bool WritePNG(std::ostream& os, bool include_alpha = false, bool force_opaque = false) const;
+
+	/**
+	 * Writes PNG converted bitmap to output stream.
+	 *
+	 * @param os output stream that PNG will be output.
+	 * @param src_rect rect to save.
+	 * @return true if success, otherwise false.
+	 */
+	bool WritePNG(std::ostream& os, Rect const& src_rect) const;
 
 	/**
 	 * Gets the background color
@@ -520,6 +534,18 @@ public:
 	void ClearRect(Rect const& dst_rect);
 
 	/**
+	 * Restricts drawing on this bitmap to the passed rectangle.
+	 * Only affects operations executed by pixman (e.g. all Blit functions).
+	 * Functions that write to the pixels directly (e.g. ToneBlit) are unsupported.
+	 *
+	 * @param rect area that can be drawn to
+	 */
+	void SetClipRect(Rect const& rect);
+
+	/** Removes the restriction set by SetClipRect. */
+	void ResetClipRect();
+
+	/**
 	 * Rotates bitmap hue.
 	 *
 	 * @param x x position.
@@ -677,7 +703,7 @@ protected:
 	pixman_format_code_t pixman_format;
 
 	void Init(int width, int height, void* data, int pitch = 0, bool destroy = true);
-	void ConvertImage(int& width, int& height, void*& pixels, bool transparent);
+	void ConvertImage(int& width, int& height, void*& pixels, bool transparent, uint32_t flags);
 	void CopyLargeBitmap(int x, int y, Bitmap const& src, Rect const& src_rect);
 
 	static PixmanImagePtr GetSubimage(Bitmap const& src, const Rect& src_rect);

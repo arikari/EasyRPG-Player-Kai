@@ -17,6 +17,9 @@
 
 #include "maniac_patch.h"
 
+#include "async_handler.h"
+#include "filefinder.h"
+#include "game_strings.h"
 #include "input.h"
 #include "game_actors.h"
 #include "game_interpreter_control_variables.h"
@@ -27,10 +30,13 @@
 #include "game_switches.h"
 #include "game_variables.h"
 #include "main_data.h"
+#include "maniac_original_save.h"
 #include "output.h"
 #include "player.h"
 
+#include <lcf/reader_lcf.h>
 #include <lcf/reader_util.h>
+#include <lcf/writer_lcf.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -46,6 +52,7 @@ in-place assignments.
 */
 
 namespace {
+	using Main_Data::global_save_opened;
 	int32_t generated_common_name_cache = 0;
 	// Keep a snapshot: assignments may change storage used by the input span.
 	// Most event expressions fit here; larger records still use dynamic storage.
@@ -925,119 +932,6 @@ std::array<bool, 50> ManiacPatch::GetKeyRange() {
 	return pressed;
 }
 
-bool ManiacPatch::GetKeyState(uint32_t key_id) {
-	Input::Keys::InputKey key;
-
-	// see https://docs.microsoft.com/en-us/windows/win32/inputdev/virtual-key-codes
-	switch (key_id) {
-#if defined(USE_MOUSE) && defined(SUPPORT_MOUSE)
-		case 0x1: key = Input::Keys::MOUSE_LEFT; break;
-		case 0x2: key = Input::Keys::MOUSE_RIGHT; break;
-		case 0x4: key = Input::Keys::MOUSE_MIDDLE; break;
-		case 0x5: key = Input::Keys::MOUSE_XBUTTON1; break;
-		case 0x6: key = Input::Keys::MOUSE_XBUTTON2; break;
-#endif
-		case 0x8: key = Input::Keys::BACKSPACE; break;
-		case 0x9: key = Input::Keys::TAB; break;
-		case 0xD: key = Input::Keys::RETURN; break;
-		case 0x10: key = Input::Keys::SHIFT; break;
-		case 0x11: key = Input::Keys::CTRL; break;
-		case 0x12: key = Input::Keys::ALT; break;
-		case 0x13: key = Input::Keys::PAUSE; break;
-		case 0x14: key = Input::Keys::CAPS_LOCK; break;
-		case 0x1B: key = Input::Keys::ESCAPE; break;
-		case 0x20: key = Input::Keys::SPACE; break;
-		case 0x21: key = Input::Keys::PGUP; break;
-		case 0x22: key = Input::Keys::PGDN; break;
-		case 0x23: key = Input::Keys::ENDS; break;
-		case 0x24: key = Input::Keys::HOME; break;
-		case 0x25: key = Input::Keys::LEFT; break;
-		case 0x26: key = Input::Keys::UP; break;
-		case 0x27: key = Input::Keys::RIGHT; break;
-		case 0x28: key = Input::Keys::DOWN; break;
-		case 0x2D: key = Input::Keys::INSERT; break;
-		case 0x2E: key = Input::Keys::DEL; break;
-		case 0x30: key = Input::Keys::N0; break;
-		case 0x31: key = Input::Keys::N1; break;
-		case 0x32: key = Input::Keys::N2; break;
-		case 0x33: key = Input::Keys::N3; break;
-		case 0x34: key = Input::Keys::N4; break;
-		case 0x35: key = Input::Keys::N5; break;
-		case 0x36: key = Input::Keys::N6; break;
-		case 0x37: key = Input::Keys::N7; break;
-		case 0x38: key = Input::Keys::N8; break;
-		case 0x39: key = Input::Keys::N9; break;
-		case 0x41: key = Input::Keys::A; break;
-		case 0x42: key = Input::Keys::B; break;
-		case 0x43: key = Input::Keys::C; break;
-		case 0x44: key = Input::Keys::D; break;
-		case 0x45: key = Input::Keys::E; break;
-		case 0x46: key = Input::Keys::F; break;
-		case 0x47: key = Input::Keys::G; break;
-		case 0x48: key = Input::Keys::H; break;
-		case 0x49: key = Input::Keys::I; break;
-		case 0x4A: key = Input::Keys::J; break;
-		case 0x4B: key = Input::Keys::K; break;
-		case 0x4C: key = Input::Keys::L; break;
-		case 0x4D: key = Input::Keys::M; break;
-		case 0x4E: key = Input::Keys::N; break;
-		case 0x4F: key = Input::Keys::O; break;
-		case 0x50: key = Input::Keys::P; break;
-		case 0x51: key = Input::Keys::Q; break;
-		case 0x52: key = Input::Keys::R; break;
-		case 0x53: key = Input::Keys::S; break;
-		case 0x54: key = Input::Keys::T; break;
-		case 0x55: key = Input::Keys::U; break;
-		case 0x56: key = Input::Keys::V; break;
-		case 0x57: key = Input::Keys::W; break;
-		case 0x58: key = Input::Keys::X; break;
-		case 0x59: key = Input::Keys::Y; break;
-		case 0x5A: key = Input::Keys::Z; break;
-		case 0x60: key = Input::Keys::KP0; break;
-		case 0x61: key = Input::Keys::KP1; break;
-		case 0x62: key = Input::Keys::KP2; break;
-		case 0x63: key = Input::Keys::KP3; break;
-		case 0x64: key = Input::Keys::KP4; break;
-		case 0x65: key = Input::Keys::KP5; break;
-		case 0x66: key = Input::Keys::KP6; break;
-		case 0x67: key = Input::Keys::KP7; break;
-		case 0x68: key = Input::Keys::KP8; break;
-		case 0x69: key = Input::Keys::KP9; break;
-		case 0x6A: key = Input::Keys::KP_MULTIPLY; break;
-		case 0x6B: key = Input::Keys::KP_ADD; break;
-		case 0x6D: key = Input::Keys::KP_SUBTRACT; break;
-		case 0x6E: key = Input::Keys::KP_PERIOD; break;
-		case 0x6F: key = Input::Keys::KP_DIVIDE; break;
-		case 0x70: key = Input::Keys::F1; break;
-		case 0x71: key = Input::Keys::F2; break;
-		case 0x72: key = Input::Keys::F3; break;
-		case 0x73: key = Input::Keys::F4; break;
-		case 0x74: key = Input::Keys::F5; break;
-		case 0x75: key = Input::Keys::F6; break;
-		case 0x76: key = Input::Keys::F7; break;
-		case 0x77: key = Input::Keys::F8; break;
-		case 0x78: key = Input::Keys::F9; break;
-		case 0x79: key = Input::Keys::F10; break;
-		case 0x7A: key = Input::Keys::F11; break;
-		case 0x7B: key = Input::Keys::F12; break;
-		case 0x90: key = Input::Keys::NUM_LOCK; break;
-		case 0x91: key = Input::Keys::SCROLL_LOCK; break;
-		case 0xA0: key = Input::Keys::LSHIFT; break;
-		case 0xA1: key = Input::Keys::RSHIFT; break;
-		case 0xA2: key = Input::Keys::LCTRL; break;
-		case 0xA3: key = Input::Keys::RCTRL; break;
-		default:
-			Output::Debug("Maniac KeyInputProcEx: Unsupported keycode {}", key_id);
-			key = Input::Keys::NONE;
-			break;
-	}
-
-	return Input::IsRawKeyPressed(key);
-
-
-
-}
-
 bool ManiacPatch::CheckString(std::string_view str_l, std::string_view str_r, int op, bool ignore_case) {
 	auto check = [op](const auto& l, const auto& r) {
 		switch (op) {
@@ -1199,4 +1093,124 @@ std::string_view ManiacPatch::GetLcfDescription(int data_type, int id, bool is_d
 
 	Output::Warning("GetLcfDescription: Unsupported data_type {} {}", data_type, id);
 	return {};
+}
+
+bool ManiacPatch::GlobalSave::Load() {
+	if (!Player::IsPatchManiac() || global_save_opened) return true;
+
+	Close();
+	// An absent file still marks the global bank as opened for subsequent saves.
+	global_save_opened = true;
+	auto save_fs = FileFinder::Save();
+	auto lgs = save_fs.IsFile("SaveData/Save.lgs")
+		? save_fs.OpenInputStream("SaveData/Save.lgs") : save_fs.OpenFile("Save.lgs");
+	if (!lgs) return false;
+
+	lcf::LcfReader reader(lgs);
+	std::string header;
+	reader.ReadString(header, reader.ReadInt());
+	if (header.length() != 13 || header != "LcfGlobalSave") {
+		Output::Debug("This is not a valid global save.");
+		return false;
+	}
+
+	lcf::LcfReader::Chunk chunk;
+
+	while (!reader.Eof()) {
+		chunk.ID = reader.ReadInt();
+		if (chunk.ID == 0) break;
+		chunk.length = reader.ReadInt();
+		switch (chunk.ID) {
+			case 1: {
+				std::vector<uint8_t> switches;
+				reader.Read(switches, chunk.length);
+				Main_Data::game_switches_global->SetData({});
+				Main_Data::game_switches_global->EnsureSize(switches.size());
+				for (size_t i = 0; i < switches.size(); ++i)
+					Main_Data::game_switches_global->SetManiacRaw(static_cast<int>(i + 1), switches[i]);
+				break;
+			}
+			case 2: {
+				Game_Variables::Variables_t variables;
+				reader.Read(variables, chunk.length);
+				Main_Data::game_variables_global->SetData(std::move(variables));
+				break;
+			}
+			case 3: {
+				std::vector<uint8_t> bytes;
+				reader.Read(bytes, chunk.length);
+				ManiacOriginalSave::Cursor field(bytes.data(), bytes.size());
+				Game_ManiacSelfVariables::Bank bank;
+				if (!ManiacOriginalSave::DecodeStringSlots(field, bank)) {
+					Output::Warning("Maniac ControlGlobalSave: Invalid string field");
+					return false;
+				}
+				Main_Data::game_strings_global->SetData(std::vector<lcf::DBString>(bank.strings.begin() + 1, bank.strings.end()));
+				Main_Data::game_strings_global->SetManiacEmptySlotSaveData(bank.empty_string_slots);
+				break;
+			}
+			default:
+				reader.Skip(chunk, "CommandManiacControlGlobalSave");
+		}
+	}
+	return true;
+}
+
+bool ManiacPatch::GlobalSave::Save(bool close_global_save) {
+	if (!Player::IsPatchManiac() || !global_save_opened) return true;
+	Output::BeginManiacFileOutput();
+
+	Game_ManiacSelfVariables::Bank strings;
+	strings.strings = Main_Data::game_strings_global->GetLcfData();
+	strings.strings.insert(strings.strings.begin(), lcf::DBString{});
+	strings.empty_string_slots = Main_Data::game_strings_global->GetManiacEmptySlotSaveData();
+	std::vector<uint8_t> string_payload;
+	if (!ManiacOriginalSave::EncodeStringSlots(strings, string_payload)) {
+		Output::Warning("Maniac ControlGlobalSave: Saving string field failed");
+		return false;
+	}
+
+	auto save_fs = FileFinder::Save();
+	auto filename = save_fs.IsDirectory("SaveData", true)
+		? std::string("SaveData/Save.lgs") : save_fs.FindFile("Save.lgs");
+	if (filename.empty()) filename = "Save.lgs";
+	auto lgs_out = save_fs.OpenOutputStream(filename);
+	if (!lgs_out) {
+		Output::Warning("Maniac ControlGlobalSave: Saving failed");
+		return false;
+	}
+
+	lcf::LcfWriter writer(lgs_out, lcf::EngineVersion::e2k3);
+	writer.WriteInt(13);
+	const std::string header = "LcfGlobalSave";
+	writer.Write(header);
+	std::vector<uint8_t> switches;
+	for (int id = 1; id <= Main_Data::game_switches_global->GetSize(); ++id)
+		switches.push_back(Main_Data::game_switches_global->GetManiacRawSlot(id));
+	while (!switches.empty() && switches.back() == 0) switches.pop_back();
+	writer.WriteInt(1);
+	writer.WriteInt(static_cast<int>(switches.size()));
+	writer.Write(switches);
+	auto variables = Main_Data::game_variables_global->GetData();
+	while (!variables.empty() && variables.back() == 0) variables.pop_back();
+	writer.WriteInt(2);
+	writer.WriteInt(static_cast<int>(variables.size() * sizeof(int32_t)));
+	writer.Write(variables);
+	if (!string_payload.empty()) {
+		writer.WriteInt(3);
+		writer.WriteInt(static_cast<int>(string_payload.size()));
+		writer.Write(string_payload);
+	}
+	writer.WriteInt(0);
+	lgs_out.Close();
+	AsyncHandler::SaveFilesystem();
+	if (close_global_save) Close();
+	return true;
+}
+
+void ManiacPatch::GlobalSave::Close() {
+	global_save_opened = false;
+	Main_Data::game_switches_global->SetData({});
+	Main_Data::game_variables_global->SetData({});
+	Main_Data::game_strings_global->SetData(Game_Strings::Strings_t{});
 }

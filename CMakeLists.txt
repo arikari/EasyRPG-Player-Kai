@@ -1,6 +1,6 @@
-cmake_minimum_required(VERSION 3.18...3.31 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.22...4.4 FATAL_ERROR)
 
-project(EasyRPG_Player VERSION 0.8.1.1
+project(EasyRPG_Player VERSION 0.8.2
 	DESCRIPTION "Interpreter for RPG Maker 2000/2003 games"
 	HOMEPAGE_URL "https://easyrpg.org"
 	LANGUAGES CXX C)
@@ -12,7 +12,6 @@ include(PlayerConfigureWindows)
 include(PlayerFindPackage)
 include(PlayerBuildType)
 include(PlayerMisc)
-include(GetGitRevisionDescription)
 
 set(PLAYER_RECOMMENDED_SOUNDFONT_FILE "${CMAKE_CURRENT_SOURCE_DIR}/resources/soundfonts/recommended.sf2")
 
@@ -28,7 +27,9 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Emscripten" AND NOT CMAKE_SYSTEM_NAME STREQUA
 endif()
 
 # Dependencies provided by CMake Presets
-option(PLAYER_FIND_ROOT_PATH_APPEND "When enabled the items from CMAKE_PREFIX_PATH are added to CMAKE_FIND_ROOT_PATH. Works around problematic CMake Toolchain files" OFF)
+option(PLAYER_FIND_ROOT_PATH_APPEND
+	"Append CMAKE_PREFIX_PATH to CMAKE_FIND_ROOT_PATH. Works around problematic CMake Toolchain files" OFF)
+
 list(APPEND CMAKE_PREFIX_PATH "${PLAYER_PREFIX_PATH_APPEND}")
 if(PLAYER_FIND_ROOT_PATH_APPEND)
 	list(APPEND CMAKE_FIND_ROOT_PATH "${CMAKE_PREFIX_PATH}")
@@ -42,7 +43,10 @@ set(CMAKE_CXX_EXTENSIONS ON)
 # Must be at global scope, otherwise breaks -DPLAYER_BUILD_LIBLCF (see CMP0077)
 option(BUILD_SHARED_LIBS "Build shared easyrpg_libretro core" ON)
 
-option(CMAKE_FIND_PACKAGE_PREFER_CONFIG "Prefer config files over bundled FindXXX files. Set this to OFF when configuration fails and report a bug." ON)
+option(CMAKE_FIND_PACKAGE_PREFER_CONFIG
+	"Prefer config files over bundled FindXXX files. Set this to OFF when configuration fails and report a bug." ON)
+
+option(PLAYER_NONFREE "For commercial usage disable libraries and fonts that are licensed under (L)GPL." OFF)
 
 # Source Files
 add_library(maniac_quickjs STATIC
@@ -140,6 +144,14 @@ add_library(${PROJECT_NAME} OBJECT
 	src/drawable_mgr.h
 	src/dynrpg_easyrpg.cpp
 	src/dynrpg_easyrpg.h
+	src/dynrpg_gameclock.cpp
+	src/dynrpg_gameclock.h
+	src/dynrpg_params.cpp
+	src/dynrpg_params.h
+	src/dynrpg_particle_v1.cpp
+	src/dynrpg_particle_v1.h
+	src/dynrpg_particle_v2.cpp
+	src/dynrpg_particle_v2.h
 	src/dynrpg_textplugin.cpp
 	src/dynrpg_textplugin.h
 	src/enemyai.cpp
@@ -169,6 +181,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/filesystem_stream.h
 	src/filesystem_zip.cpp
 	src/filesystem_zip.h
+	src/filesystem_tar.cpp
+	src/filesystem_tar.h
 	src/flash.h
 	src/flat_map.h
 	src/font.cpp
@@ -202,6 +216,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/game_netplay.h
 	src/netplay_rollback.h
 	src/game_config_game.h
+	src/game_constants.h
+	src/game_constants.cpp
 	src/game_destiny.cpp
 	src/game_destiny.h
 	src/game_dynrpg.cpp
@@ -218,6 +234,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/game_interpreter_battle.h
 	src/game_interpreter_control_variables.cpp
 	src/game_interpreter_control_variables.h
+	src/game_interpreter_debug.cpp
+	src/game_interpreter_debug.h
 	src/game_interpreter.cpp
 	src/game_interpreter.h
 	src/game_interpreter_map.cpp
@@ -242,6 +260,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/game_pictures.h
 	src/game_player.cpp
 	src/game_player.h
+	src/game_runtime_patches.cpp
+	src/game_runtime_patches.h
 	src/game_quit.cpp
 	src/game_quit.h
 	src/game_screen.cpp
@@ -260,6 +280,7 @@ add_library(${PROJECT_NAME} OBJECT
 	src/game_vehicle.h
 	src/game_windows.cpp
 	src/game_windows.h
+	src/generated/bitmapfont_baekmuk.h
 	src/generated/bitmapfont_rmg2000.h
 	src/generated/bitmapfont_ttyp0.h
 	src/generated/bitmapfont_wqy.h
@@ -448,6 +469,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/version.h
 	src/weather.cpp
 	src/weather.h
+	src/window.cpp
+	src/window.h
 	src/window_about.cpp
 	src/window_about.h
 	src/window_actorinfo.cpp
@@ -468,7 +491,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/window_command.h
 	src/window_command_horizontal.cpp
 	src/window_command_horizontal.h
-	src/window.cpp
+	src/window_debug_picture.cpp
+	src/window_debug_picture.h
 	src/window_equip.cpp
 	src/window_equip.h
 	src/window_equipitem.cpp
@@ -481,7 +505,6 @@ add_library(${PROJECT_NAME} OBJECT
 	src/window_gamelist.h
 	src/window_gold.cpp
 	src/window_gold.h
-	src/window.h
 	src/window_help.cpp
 	src/window_help.h
 	src/window_import_progress.cpp
@@ -575,7 +598,7 @@ if(PLAYER_RECOMMENDED_SOUNDFONT_SOURCE)
 endif()
 
 # Optimize floating point math functions into intrinsics and don't check or set errno (i.e. sqrt(-1))
-if (NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
+if(NOT CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
 	target_compile_options(${PROJECT_NAME} PUBLIC "-fno-math-errno")
 endif()
 
@@ -592,53 +615,24 @@ set(PLAYER_VERSION_FULL ${PLAYER_VERSION})
 string(CONCAT PROJECT_VERSION
 	${PROJECT_VERSION_MAJOR} "." ${PROJECT_VERSION_MINOR} "."
 	${PROJECT_VERSION_PATCH} "." ${PROJECT_VERSION_TWEAK})
+set(PLAYER_VERSION_DEFS EP_VERSION="${PLAYER_VERSION}"
+	EP_VERSION_MAJOR=${PROJECT_VERSION_MAJOR} EP_VERSION_MINOR=${PROJECT_VERSION_MINOR}
+	EP_VERSION_PATCH=${PROJECT_VERSION_PATCH} EP_VERSION_TWEAK=${PROJECT_VERSION_TWEAK})
 
-set(PLAYER_VERSION_GIT "")
-git_get_exact_tag(GIT_TAG)
-# Do not include a hash, if we are building a release tag
-if(NOT GIT_TAG)
-	# otherwise concatenate a version with hash
-	git_describe(GIT_DESCRIPTION)
-	if(GIT_DESCRIPTION)
-		string(REPLACE "-" ";" GIT_DESCRIPTION ${GIT_DESCRIPTION})
-		list(LENGTH GIT_DESCRIPTION GIT_DESCRIPTION_PARTS)
-		set(GIT_MESSAGE "Found git info: ")
-		if(GIT_DESCRIPTION_PARTS EQUAL 3)
-			list(GET GIT_DESCRIPTION 0 GIT_TAG)
-			list(GET GIT_DESCRIPTION 1 GIT_COMMITS)
-			list(GET GIT_DESCRIPTION 2 GIT_HASH)
-			string(APPEND GIT_MESSAGE "${GIT_COMMITS} commits since tag \"${GIT_TAG}\", ")
-			string(PREPEND GIT_COMMITS "+")
-			# strip the g prefix
-			string(SUBSTRING ${GIT_HASH} 1 -1 GIT_HASH)
-		else()
-			# no tags found, only hash
-			list(GET GIT_DESCRIPTION 0 GIT_HASH)
-		endif()
-		set(PLAYER_VERSION_GIT "git${GIT_COMMITS}@${GIT_HASH}")
-		string(APPEND GIT_MESSAGE "object hash is ${GIT_HASH}")
-		git_local_changes(GIT_DIRTY)
-		if(GIT_DIRTY STREQUAL "DIRTY")
-			string(APPEND PLAYER_VERSION_GIT "-dirty")
-			string(APPEND GIT_MESSAGE ", you have uncommitted changes")
-		endif()
-		string(APPEND PLAYER_VERSION_FULL "-${PLAYER_VERSION_GIT}")
-
-		message(STATUS "${GIT_MESSAGE}")
-	endif()
+player_find_gitversion(VERSION_VAR PLAYER_VERSION_GIT
+	MESSAGE_VAR GIT_STATUS)
+if(PLAYER_VERSION_GIT)
+	string(APPEND PLAYER_VERSION_FULL "-${PLAYER_VERSION_GIT}")
+	list(APPEND PLAYER_VERSION_DEFS EP_VERSION_GIT="${PLAYER_VERSION_GIT}")
 endif()
 
 string(TIMESTAMP PLAYER_DATE "(%Y-%m-%d)")
 set(PLAYER_VERSION_APPEND ${PLAYER_DATE} CACHE STRING "Additional version information to include")
-set_property(SOURCE src/version.cpp PROPERTY COMPILE_DEFINITIONS
-	EP_VERSION="${PLAYER_VERSION}";
-	EP_VERSION_MAJOR=${PROJECT_VERSION_MAJOR};
-	EP_VERSION_MINOR=${PROJECT_VERSION_MINOR};
-	EP_VERSION_PATCH=${PROJECT_VERSION_PATCH};
-	EP_VERSION_TWEAK=${PROJECT_VERSION_TWEAK};
-	EP_VERSION_APPEND="${PLAYER_VERSION_APPEND}";
-	EP_VERSION_GIT="${PLAYER_VERSION_GIT}"
-)
+if(NOT PLAYER_VERSION_APPEND STREQUAL "")
+	list(APPEND PLAYER_VERSION_DEFS EP_VERSION_APPEND="${PLAYER_VERSION_APPEND}")
+endif()
+
+set_property(SOURCE src/version.cpp PROPERTY COMPILE_DEFINITIONS ${PLAYER_VERSION_DEFS})
 
 # Platform setup
 if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
@@ -656,8 +650,10 @@ elseif(NINTENDO_WIIU)
 	set(PLAYER_TARGET_PLATFORM "SDL2" CACHE STRING "Platform to compile for.")
 elseif(AMIGA)
 	set(PLAYER_TARGET_PLATFORM "SDL1" CACHE STRING "Platform to compile for.")
+elseif(PS4)
+	set(PLAYER_TARGET_PLATFORM "SDL2" CACHE STRING "Platform to compile for.")
 else()
-	set(PLAYER_TARGET_PLATFORM "SDL2" CACHE STRING "Platform to compile for. Options: SDL3 SDL2 SDL1 libretro")
+	set(PLAYER_TARGET_PLATFORM "SDL3" CACHE STRING "Platform to compile for. Options: SDL3 SDL2 SDL1 libretro")
 	set_property(CACHE PLAYER_TARGET_PLATFORM PROPERTY STRINGS SDL3 SDL2 SDL1 libretro)
 endif()
 set(PLAYER_BUILD_EXECUTABLE ON)
@@ -687,11 +683,16 @@ elseif(PLAYER_TARGET_PLATFORM STREQUAL "SDL3")
 	target_compile_definitions(${PROJECT_NAME} PUBLIC USE_SDL=3)
 
 	player_find_package(NAME SDL3
+		VERSION 3.4.0
 		TARGET SDL3::SDL3
 		REQUIRED)
 
 	if(ANDROID)
 		set(PLAYER_BUILD_EXECUTABLE OFF)
+	endif()
+
+	if(WIN32)
+		target_link_libraries(${PROJECT_NAME} "Dwmapi")
 	endif()
 elseif(PLAYER_TARGET_PLATFORM STREQUAL "SDL2")
 	target_sources(${PROJECT_NAME} PRIVATE
@@ -745,10 +746,9 @@ elseif(PLAYER_TARGET_PLATFORM STREQUAL "SDL1")
 		src/platform/sdl/sdl_ui.h)
 	target_compile_definitions(${PROJECT_NAME} PUBLIC
 		USE_SDL=1
-		EASYRPG_CONFIG_NAME="config_sdl1.ini"
-	)
+		EASYRPG_CONFIG_NAME="config_sdl1.ini")
 elseif(PLAYER_TARGET_PLATFORM STREQUAL "libretro")
-	target_compile_definitions(${PROJECT_NAME} PUBLIC PLAYER_UI=LibretroUi USE_LIBRETRO=1)
+	target_compile_definitions(${PROJECT_NAME} PUBLIC PLAYER_UI=LibretroUi USE_LIBRETRO)
 	set(PLAYER_BUILD_EXECUTABLE OFF)
 	add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/builds/libretro)
 	target_link_libraries(${PROJECT_NAME} retro_common)
@@ -824,7 +824,7 @@ elseif(PLAYER_TARGET_PLATFORM STREQUAL "SDL3")
 elseif(PLAYER_TARGET_PLATFORM STREQUAL "SDL2")
 	if(NINTENDO_WII)
 		set(PLAYER_AUDIO_BACKEND "SDL2" CACHE STRING "Audio system to use. Options: SDL2 AESND OFF")
-		set_property(CACHE PLAYER_AUDIO_BACKEND PROPERTY STRINGS SDL2 AESND)
+		set_property(CACHE PLAYER_AUDIO_BACKEND PROPERTY STRINGS SDL2 AESND OFF)
 	else()
 		set(PLAYER_AUDIO_BACKEND "SDL2" CACHE STRING "Audio system to use. Options: SDL2 OFF")
 		set_property(CACHE PLAYER_AUDIO_BACKEND PROPERTY STRINGS SDL2 OFF)
@@ -832,14 +832,15 @@ elseif(PLAYER_TARGET_PLATFORM STREQUAL "SDL2")
 elseif(PLAYER_TARGET_PLATFORM STREQUAL "SDL1")
 	if(NINTENDO_WII)
 		set(PLAYER_AUDIO_BACKEND "AESND" CACHE STRING "Audio system to use. Options: SDL1 AESND OFF")
-		set_property(CACHE PLAYER_AUDIO_BACKEND PROPERTY STRINGS SDL1 AESND)
+		set_property(CACHE PLAYER_AUDIO_BACKEND PROPERTY STRINGS SDL1 AESND OFF)
 	else()
 		set(PLAYER_AUDIO_BACKEND "SDL1" CACHE STRING "Audio system to use. Options: SDL1 OFF")
 		set_property(CACHE PLAYER_AUDIO_BACKEND PROPERTY STRINGS SDL1 OFF)
 	endif()
 else()
 	# Assuming that all platforms not targeting SDL have only one audio backend
-	set(PLAYER_AUDIO_BACKEND ${PLAYER_TARGET_PLATFORM} CACHE STRING "Audio system to use. Options: ${PLAYER_TARGET_PLATFORM} OFF")
+	set(PLAYER_AUDIO_BACKEND ${PLAYER_TARGET_PLATFORM} CACHE STRING
+		"Audio system to use. Options: ${PLAYER_TARGET_PLATFORM} OFF")
 	set_property(CACHE PLAYER_AUDIO_BACKEND PROPERTY STRINGS ${PLAYER_TARGET_PLATFORM} OFF)
 endif()
 
@@ -860,7 +861,7 @@ elseif(PLAYER_AUDIO_BACKEND STREQUAL "AESND")
 	target_sources(${PROJECT_NAME} PRIVATE
 		src/platform/wii/audio.cpp
 		src/platform/wii/audio.h)
-	target_compile_definitions(${PROJECT_NAME} PUBLIC AUDIO_AESND=1)
+	target_compile_definitions(${PROJECT_NAME} PUBLIC AUDIO_AESND)
 elseif(PLAYER_AUDIO_BACKEND STREQUAL ${PLAYER_TARGET_PLATFORM})
 
 elseif(PLAYER_AUDIO_BACKEND STREQUAL "OFF")
@@ -871,11 +872,12 @@ endif()
 
 get_property(AUDIO_PROP CACHE PLAYER_AUDIO_BACKEND PROPERTY STRINGS)
 if(NOT PLAYER_AUDIO_BACKEND IN_LIST AUDIO_PROP)
-	message(FATAL_ERROR "Incompatible audio backend configuration ${PLAYER_AUDIO_BACKEND}.\nPlease clear the CMake cache.\nOptions: ${AUDIO_PROP}")
+	message(FATAL_ERROR
+		"Incompatible audio backend ${PLAYER_AUDIO_BACKEND}.\nPlease clear the CMake cache.\nOptions: ${AUDIO_PROP}")
 endif()
 
 # Shared by homebrew platforms
-if(NINTENDO_3DS OR NINTENDO_WII OR NINTENDO_WIIU OR NINTENDO_WIIU OR NINTENDO_SWITCH OR VITA)
+if(NINTENDO_3DS OR NINTENDO_WII OR NINTENDO_WIIU OR NINTENDO_WIIU OR NINTENDO_SWITCH OR VITA OR PS4)
 	target_compile_options(${PROJECT_NAME} PUBLIC -fno-exceptions -fno-rtti)
 	if(VITA)
 		# This optimisation is unstable on Vita (crashes at the end of MainLoop)
@@ -913,8 +915,7 @@ if(AMIGA)
 		target_sources(${PROJECT_NAME} PRIVATE
 			src/platform/morphos/integration.cpp)
 		set_property(SOURCE src/platform/morphos/integration.cpp
-			PROPERTY COMPILE_DEFINITIONS PLAYER_VERSION="${PLAYER_VERSION_FULL}"
-		)
+			PROPERTY COMPILE_DEFINITIONS PLAYER_VERSION="${PLAYER_VERSION_FULL}")
 	endif()
 	if(AMIGAOS4)
 		# FIXME: needed?
@@ -963,7 +964,7 @@ if(APPLE)
 		src/platform/macos/macos_utils.h)
 
 	if(MACOS)
-		find_Library(MACOSAUDIOUNIT AudioUnit REQUIRED)
+		find_library(MACOSAUDIOUNIT AudioUnit REQUIRED)
 		target_sources(${PROJECT_NAME} PRIVATE
 			src/platform/macos/midiout_device_coreaudio.cpp
 			src/platform/macos/midiout_device_coreaudio.h)
@@ -979,16 +980,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
 endif()
 
 # Endianess check
-if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.20)
-	if (CMAKE_CXX_BYTE_ORDER STREQUAL "BIG_ENDIAN")
-		target_compile_definitions(${PROJECT_NAME} PRIVATE WORDS_BIGENDIAN=1)
-	endif()
-else()
-	include(TestBigEndian)
-	test_big_endian(WORDS_BIGENDIAN)
-	if(WORDS_BIGENDIAN)
-		target_compile_definitions(${PROJECT_NAME} PRIVATE WORDS_BIGENDIAN=1)
-	endif()
+if(CMAKE_CXX_BYTE_ORDER STREQUAL "BIG_ENDIAN")
+	target_compile_definitions(${PROJECT_NAME} PRIVATE WORDS_BIGENDIAN)
 endif()
 
 # App Icon (for macOS)
@@ -1019,7 +1012,7 @@ if(PLAYER_BUILD_LIBLCF)
 	target_link_libraries(${PROJECT_NAME} lcf)
 else()
 	# Use system package
-	player_find_package(NAME liblcf VERSION 0.8.1
+	player_find_package(NAME liblcf VERSION 0.8.2
 		TARGET liblcf::liblcf
 		REQUIRED)
 endif()
@@ -1029,7 +1022,7 @@ endif()
 player_find_package(NAME PNG TARGET PNG::PNG REQUIRED CONFIG_BROKEN)
 player_find_package(NAME fmt TARGET fmt::fmt VERSION 5.2 REQUIRED)
 
-# Do not use player_find_package. enable_language used by pixman on Android does not work properly inside function calls
+# Do not use player_find_package. enable_language used by pixman on Android does not work properly inside functions
 find_package(Pixman REQUIRED)
 target_link_libraries(${PROJECT_NAME} PIXMAN::PIXMAN)
 
@@ -1041,7 +1034,9 @@ endif()
 
 # freetype and harfbuzz
 option(PLAYER_WITH_FREETYPE "Support FreeType font rendering" ON)
-CMAKE_DEPENDENT_OPTION(PLAYER_WITH_HARFBUZZ "Enable HarfBuzz text shaping (Requires FreeType)" ON "PLAYER_WITH_FREETYPE" OFF)
+cmake_dependent_option(PLAYER_WITH_HARFBUZZ
+	"Enable HarfBuzz text shaping (Requires FreeType)" ON
+	"PLAYER_WITH_FREETYPE" OFF)
 
 # Freetype is not really broken however only using FT config without HB config causes problems
 player_find_package(NAME freetype
@@ -1075,8 +1070,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
 		VERSION 3.9.1
 		DEFINITION HAVE_NLOHMANN_JSON
 		TARGET nlohmann_json::nlohmann_json
-		REQUIRED
-	)
+		REQUIRED)
 else()
 	option(PLAYER_WITH_NLOHMANN_JSON "Support processing of JSON files" ON)
 	player_find_package(NAME nlohmann_json
@@ -1084,8 +1078,7 @@ else()
 		CONDITION PLAYER_WITH_NLOHMANN_JSON
 		DEFINITION HAVE_NLOHMANN_JSON
 		TARGET nlohmann_json::nlohmann_json
-		ONLY_CONFIG
-	)
+		ONLY_CONFIG)
 endif()
 
 # Configure Audio backends
@@ -1093,7 +1086,7 @@ if(PLAYER_HAS_AUDIO)
 	target_compile_definitions(${PROJECT_NAME} PUBLIC SUPPORT_AUDIO=1)
 
 	if(PLAYER_TARGET_PLATFORM STREQUAL "libretro")
-		if (WIN32 OR UNIX OR APPLE)
+		if(WIN32 OR UNIX OR APPLE)
 			set(SUPPORT_NATIVE_MIDI ON)
 		endif()
 	elseif(WIN32 OR MACOS)
@@ -1105,7 +1098,9 @@ if(PLAYER_HAS_AUDIO)
 		endif()
 	endif()
 
-	CMAKE_DEPENDENT_OPTION(PLAYER_WITH_NATIVE_MIDI "Play MIDI audio using the API of the operating system" ON "SUPPORT_NATIVE_MIDI" OFF)
+	cmake_dependent_option(PLAYER_WITH_NATIVE_MIDI
+		"Play MIDI audio using the API of the operating system" ON
+		"SUPPORT_NATIVE_MIDI" OFF)
 	if(PLAYER_WITH_NATIVE_MIDI)
 		target_compile_definitions(${PROJECT_NAME} PUBLIC HAVE_NATIVE_MIDI=1)
 		if(WIN32)
@@ -1114,9 +1109,9 @@ if(PLAYER_HAS_AUDIO)
 			target_compile_definitions(${PROJECT_NAME} PUBLIC HAVE_ALSA=1)
 			target_sources(${PROJECT_NAME} PRIVATE
 				src/platform/linux/midiout_device_alsa.cpp
-				src/platform/linux/midiout_device_alsa.h
-			)
+				src/platform/linux/midiout_device_alsa.h)
 			target_link_libraries(${PROJECT_NAME} ALSA::ALSA)
+			set(THREADS_PREFER_PTHREAD_FLAG ON)
 			find_package(Threads)
 			if(Threads_FOUND)
 				target_link_libraries(${PROJECT_NAME} Threads::Threads)
@@ -1131,28 +1126,46 @@ if(PLAYER_HAS_AUDIO)
 	endif()
 endif()
 
-CMAKE_DEPENDENT_OPTION(PLAYER_WITH_MPG123 "Play MP3 audio with libmpg123" ON "PLAYER_HAS_AUDIO" OFF)
-CMAKE_DEPENDENT_OPTION(PLAYER_WITH_LIBSNDFILE "Play WAV audio with libsndfile" ON "PLAYER_HAS_AUDIO" OFF)
-CMAKE_DEPENDENT_OPTION(PLAYER_WITH_OGGVORBIS "Play Ogg Vorbis audio with libvorbis" ON "PLAYER_HAS_AUDIO" OFF)
-CMAKE_DEPENDENT_OPTION(PLAYER_WITH_OPUS "Play Opus audio with opusfile" ON "PLAYER_HAS_AUDIO" OFF)
-CMAKE_DEPENDENT_OPTION(PLAYER_WITH_WILDMIDI "Play MIDI audio with wildmidi" ON "PLAYER_HAS_AUDIO" OFF)
-CMAKE_DEPENDENT_OPTION(PLAYER_WITH_FLUIDSYNTH "Play MIDI audio with fluidsynth" ON "PLAYER_HAS_AUDIO" OFF)
-CMAKE_DEPENDENT_OPTION(PLAYER_WITH_FLUIDLITE "Play MIDI audio with fluidlite" ON "PLAYER_HAS_AUDIO" OFF)
-CMAKE_DEPENDENT_OPTION(PLAYER_WITH_XMP "Play MOD audio with libxmp" ON "PLAYER_HAS_AUDIO" OFF)
-CMAKE_DEPENDENT_OPTION(PLAYER_ENABLE_DRWAV "Play WAV audio with dr_wav (built-in). Unsupported files are played by libsndfile." ON "PLAYER_HAS_AUDIO" OFF)
+cmake_dependent_option(PLAYER_WITH_MPG123
+	"Play MP3 audio with libmpg123" ON
+	"PLAYER_HAS_AUDIO;NOT PLAYER_NONFREE" OFF)
+cmake_dependent_option(PLAYER_WITH_LIBSNDFILE
+	"Play WAV audio with libsndfile" ON
+	"PLAYER_HAS_AUDIO;NOT PLAYER_NONFREE" OFF)
+cmake_dependent_option(PLAYER_WITH_OGGVORBIS
+	"Play Ogg Vorbis audio with libvorbis" ON
+	"PLAYER_HAS_AUDIO" OFF)
+cmake_dependent_option(PLAYER_WITH_OPUS
+	"Play Opus audio with opusfile" ON
+	"PLAYER_HAS_AUDIO" OFF)
+cmake_dependent_option(PLAYER_WITH_WILDMIDI
+	"Play MIDI audio with wildmidi" ON
+	"PLAYER_HAS_AUDIO;NOT PLAYER_NONFREE" OFF)
+cmake_dependent_option(PLAYER_WITH_FLUIDSYNTH
+	"Play MIDI audio with fluidsynth" ON
+	"PLAYER_HAS_AUDIO;NOT PLAYER_NONFREE" OFF)
+cmake_dependent_option(PLAYER_WITH_FLUIDLITE
+	"Play MIDI audio with fluidlite" ON
+	"PLAYER_HAS_AUDIO;NOT PLAYER_NONFREE" OFF)
+cmake_dependent_option(PLAYER_WITH_XMP
+	"Play MOD audio with libxmp" ON
+	"PLAYER_HAS_AUDIO" OFF)
+cmake_dependent_option(PLAYER_ENABLE_DRWAV
+	"Play WAV audio with dr_wav (built-in). Unsupported files are played by libsndfile." ON
+	"PLAYER_HAS_AUDIO" OFF)
 
 if(PLAYER_HAS_AUDIO)
 	set(PLAYER_AUDIO_RESAMPLER "Auto" CACHE STRING "Audio resampler to use. Options: Auto speexdsp samplerate OFF")
 	set_property(CACHE PLAYER_AUDIO_RESAMPLER PROPERTY STRINGS Auto speexdsp samplerate OFF)
 
+	cmake_dependent_option(PLAYER_WITH_SPEEXDSP
+		"Use speexdsp as resampler when available." ON
+		[[PLAYER_AUDIO_RESAMPLER STREQUAL "Auto"]] OFF)
+	cmake_dependent_option(PLAYER_WITH_SAMPLERATE
+		"Use libsamplerate as resampler when available." ON
+		[[PLAYER_AUDIO_RESAMPLER STREQUAL "Auto"]] OFF)
+
 	if(PLAYER_AUDIO_RESAMPLER STREQUAL "Auto")
-		set(PLAYER_AUDIO_RESAMPLER_IS_AUTO ON)
-	endif()
-
-	CMAKE_DEPENDENT_OPTION(PLAYER_WITH_SPEEXDSP "Use speexdsp as resampler when available." ON "PLAYER_HAS_AUDIO;PLAYER_AUDIO_RESAMPLER_IS_AUTO" OFF)
-	CMAKE_DEPENDENT_OPTION(PLAYER_WITH_SAMPLERATE "Use libsamplerate as resampler when available." ON "PLAYER_HAS_AUDIO;PLAYER_AUDIO_RESAMPLER_IS_AUTO" OFF)
-
-	if(PLAYER_AUDIO_RESAMPLER_IS_AUTO)
 		player_find_package(NAME speexdsp
 			CONDITION PLAYER_WITH_SPEEXDSP
 			DEFINITION HAVE_LIBSPEEXDSP
@@ -1256,6 +1269,20 @@ if(PLAYER_HAS_AUDIO)
 	endif()
 endif()
 
+# Fonts
+option(PLAYER_WITH_BAEKMUK "Enable built-in Baekmuk font (Korean)" ON)
+cmake_dependent_option(PLAYER_WITH_WQY
+	"Enable built-in WenQuanYi font (Chinese)" ON
+	"NOT PLAYER_NONFREE" OFF)
+
+if(PLAYER_WITH_BAEKMUK)
+	target_compile_definitions(${PROJECT_NAME} PUBLIC WANT_FONT_BAEKMUK=1)
+endif()
+
+if(PLAYER_WITH_WQY)
+	target_compile_definitions(${PROJECT_NAME} PUBLIC WANT_FONT_WQY=1)
+endif()
+
 # Executable
 if(PLAYER_BUILD_EXECUTABLE AND (PLAYER_TARGET_PLATFORM MATCHES "^SDL.*$" OR PLAYER_TARGET_PLATFORM STREQUAL "Web") AND NOT PLAYER_CONSOLE_PORT)
 	if(PLAYER_TARGET_PLATFORM STREQUAL "Web")
@@ -1266,7 +1293,8 @@ if(PLAYER_BUILD_EXECUTABLE AND (PLAYER_TARGET_PLATFORM MATCHES "^SDL.*$" OR PLAY
 		set_source_files_properties(${${PROJECT_NAME}_BUNDLE_ICON} PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
 		add_executable(${EXE_NAME} MACOSX_BUNDLE "src/platform/sdl/main.cpp" ${${PROJECT_NAME}_BUNDLE_ICON})
 		configure_file(resources/macos/Info.plist.in resources/macos/Info.plist @ONLY)
-		set_target_properties(${EXE_NAME} PROPERTIES MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_BINARY_DIR}/resources/macos/Info.plist")
+		set_target_properties(${EXE_NAME} PROPERTIES
+			MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_BINARY_DIR}/resources/macos/Info.plist")
 		set_target_properties(${EXE_NAME} PROPERTIES OUTPUT_NAME "EasyRPG Player")
 	else()
 		set(EXE_NAME ${PROJECT_NAME}_exe)
@@ -1384,11 +1412,16 @@ if(PLAYER_BUILD_EXECUTABLE AND (PLAYER_TARGET_PLATFORM MATCHES "^SDL.*$" OR PLAY
 
 	if(UNIX)
 		# Install desktop entry, icons and metainfo
-		install(FILES resources/unix/easyrpg-player.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
-		install(FILES resources/unix/icon-48.png RENAME easyrpg-player.png DESTINATION ${CMAKE_INSTALL_DATADIR}/pixmaps) # legacy
-		install(FILES resources/unix/icon-48.png RENAME easyrpg-player.png DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/48x48/apps)
-		install(FILES resources/unix/easyrpg-player.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
-		install(FILES resources/unix/easyrpg-player.metainfo.xml DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
+		install(FILES resources/unix/easyrpg-player.desktop
+			DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
+		install(FILES resources/unix/icon-48.png RENAME easyrpg-player.png
+			DESTINATION ${CMAKE_INSTALL_DATADIR}/pixmaps) # legacy
+		install(FILES resources/unix/icon-48.png RENAME easyrpg-player.png
+			DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/48x48/apps)
+		install(FILES resources/unix/easyrpg-player.svg
+			DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
+		install(FILES resources/unix/easyrpg-player.metainfo.xml
+			DESTINATION ${CMAKE_INSTALL_DATADIR}/metainfo)
 	endif()
 
 	if(MSVC)
@@ -1514,6 +1547,25 @@ elseif(PLAYER_CONSOLE_PORT AND NOT PLAYER_TARGET_PLATFORM STREQUAL "libretro")
 			FILE "${CMAKE_CURRENT_SOURCE_DIR}/resources/psvita/touch_ui.png" touch_ui.png)
 		install(FILES ${CMAKE_CURRENT_BINARY_DIR}/EasyRPG-Player.vpk
 			DESTINATION . COMPONENT psvita)
+	elseif(PS4)
+
+		add_executable(easyrpg-player "src/platform/ps4/main.cpp")
+		target_link_libraries(easyrpg-player ${PROJECT_NAME}
+			bz2 SceSysmodule ScePigletv2VSH SceUserService SceAudioOut SceSystemService ScePad)
+
+		configure_file(${OPENORBIS}/samples/piglet/sce_module/libc.prx
+			${CMAKE_CURRENT_SOURCE_DIR}/resources/ps4/sce_module/libc.prx COPYONLY)
+		configure_file(
+			${OPENORBIS}/samples/piglet/sce_module/libSceFios2.prx
+			${CMAKE_CURRENT_SOURCE_DIR}/resources/ps4/sce_module/libSceFios2.prx COPYONLY)
+		configure_file(
+			${OPENORBIS}/samples/piglet/sce_sys/about/right.sprx
+			${CMAKE_CURRENT_SOURCE_DIR}/resources/ps4/sce_sys/about/right.sprx COPYONLY)
+
+
+		add_self(easyrpg-player)
+		add_pkg(easyrpg-player ${CMAKE_SOURCE_DIR}/resources/ps4
+			"ERPG00001" "easyRPG" "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}")
 	endif()
 	install(TARGETS easyrpg-player RUNTIME DESTINATION . COMPONENT debug)
 	# debug information
@@ -1541,15 +1593,15 @@ else() # library
 			src/platform/libretro/audio.h
 			src/platform/libretro/clock.cpp
 			src/platform/libretro/clock.h
+			src/platform/libretro/filesystem_libretro.cpp
+			src/platform/libretro/filesystem_libretro.h
 			src/platform/libretro/input_buttons.cpp
 			src/platform/libretro/ui.cpp
 			src/platform/libretro/ui.h
 			src/platform/libretro/midiout_device.cpp
-			src/platform/libretro/midiout_device.h
-		)
+			src/platform/libretro/midiout_device.h)
 		set_property(SOURCE src/platform/libretro/ui.cpp
-			PROPERTY COMPILE_DEFINITIONS PLAYER_VERSION_FULL="${PLAYER_VERSION_FULL}"
-		)
+			PROPERTY COMPILE_DEFINITIONS PLAYER_VERSION_FULL="${PLAYER_VERSION_FULL}")
 		target_link_libraries(easyrpg_libretro ${PROJECT_NAME})
 		set_target_properties(easyrpg_libretro PROPERTIES PREFIX "")
 		set(PLAYER_TEST_LIBRARIES "easyrpg_libretro")
@@ -1616,7 +1668,8 @@ set(BASHCOMPLETION_STATUS "Unavailable")
 find_package(bash-completion QUIET)
 if(BASH_COMPLETION_FOUND OR (UNIX AND NOT APPLE))
 	set(BASHCOMPLETION_STATUS "Available")
-	install(FILES resources/unix/bash-completion/easyrpg-player DESTINATION "${CMAKE_INSTALL_DATADIR}/bash-completion/completions")
+	install(FILES resources/unix/bash-completion/easyrpg-player
+		DESTINATION "${CMAKE_INSTALL_DATADIR}/bash-completion/completions")
 endif()
 
 # Doxygen
@@ -1625,14 +1678,7 @@ find_package(Doxygen)
 set(DOXYGEN_STATUS "Unavailable")
 if(DOXYGEN_FOUND)
 	set(DOXYGEN_STATUS "Available (target \"doc\")")
-	# fake autotools variables
-	set(PACKAGE_VERSION ${PLAYER_VERSION})
-	set(DX_DOCDIR ${CMAKE_CURRENT_BINARY_DIR}/doc)
-	set(srcdir ${CMAKE_CURRENT_SOURCE_DIR})
 	configure_file(resources/Doxyfile.in resources/Doxyfile @ONLY)
-	unset(PACKAGE_VERSION)
-	unset(DX_DOCDIR)
-	unset(srcdir)
 
 	add_custom_target(player_doc
 		${DOXYGEN_EXECUTABLE} ${CMAKE_CURRENT_BINARY_DIR}/resources/Doxyfile
@@ -1665,14 +1711,18 @@ if(PLAYER_ENABLE_TESTS)
 	endif()
 
 	if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
-		target_compile_definitions(test_runner_player PUBLIC EP_NATIVE_TEST_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/tests/assets\")
-		target_compile_definitions(test_runner_player PUBLIC EP_TEST_PATH=\"/assets\")
-		target_compile_definitions(test_runner_player PUBLIC DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS=1)
+		target_compile_definitions(test_runner_player
+			PUBLIC EP_NATIVE_TEST_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/tests/assets\")
+		target_compile_definitions(test_runner_player
+			PUBLIC EP_TEST_PATH=\"/assets\")
+		target_compile_definitions(test_runner_player
+			PUBLIC DOCTEST_CONFIG_NO_EXCEPTIONS_BUT_WITH_ALL_ASSERTS=1)
 
 		target_link_libraries(test_runner_player "nodefs.js")
 		set_property(TARGET test_runner_player PROPERTY LINK_FLAGS "-sALLOW_MEMORY_GROWTH --bind")
 	else()
-		target_compile_definitions(test_runner_player PUBLIC EP_TEST_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/tests/assets\")
+		target_compile_definitions(test_runner_player
+			PUBLIC EP_TEST_PATH=\"${CMAKE_CURRENT_SOURCE_DIR}/tests/assets\")
 	endif()
 	target_link_libraries(test_runner_player ${PLAYER_TEST_LIBRARIES})
 	if(CMAKE_COLOR_DIAGNOSTICS)
@@ -1689,9 +1739,9 @@ endif()
 # Instrumentation framework
 set(PLAYER_ENABLE_INSTRUMENTATION "OFF" CACHE STRING "Build performance instrumentation hooks")
 set_property(CACHE PLAYER_ENABLE_INSTRUMENTATION PROPERTY STRINGS OFF VTune)
-if (NOT ${PLAYER_ENABLE_INSTRUMENTATION} STREQUAL "OFF")
+if(NOT ${PLAYER_ENABLE_INSTRUMENTATION} STREQUAL "OFF")
 	target_compile_definitions(${PROJECT_NAME} PUBLIC PLAYER_INSTRUMENTATION=${PLAYER_ENABLE_INSTRUMENTATION})
-	if (${PLAYER_ENABLE_INSTRUMENTATION} STREQUAL "VTune")
+	if(${PLAYER_ENABLE_INSTRUMENTATION} STREQUAL "VTune")
 		player_find_package(NAME VTune TARGET VTune::ITT REQUIRED)
 	endif()
 endif()
@@ -1713,6 +1763,9 @@ endif()
 
 # Print summary
 message(STATUS "")
+message(STATUS "EasyRPG Player version ${PLAYER_VERSION} has been configured --")
+message(STATUS "Git info: ${GIT_STATUS}")
+message(STATUS "Build type: ${CMAKE_BUILD_TYPE}")
 set(TARGET_STATUS "${PLAYER_TARGET_PLATFORM}")
 if(NINTENDO_WIIU)
 	set(TARGET_STATUS "Wii U (SDL2)")
@@ -1836,7 +1889,7 @@ message(STATUS "Doxygen: ${DOXYGEN_STATUS}")
 
 message(STATUS "")
 
-if (${PLAYER_TARGET_PLATFORM} STREQUAL "SDL1")
+if(${PLAYER_TARGET_PLATFORM} STREQUAL "SDL1")
 	message(WARNING "SDL1 is deprecated!")
 	message(WARNING "Please migrate to SDL2 or SDL3!")
 endif()

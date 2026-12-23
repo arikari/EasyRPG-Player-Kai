@@ -1,6 +1,6 @@
 # EasyRPG Player - Kai
 
-EasyRPG Player 的苍旻白轮个人魔改造版。基于 EasyRPG Player 0.8.1.1。
+EasyRPG Player 的苍旻白轮个人魔改造版。基于 EasyRPG Player 0.8.2。
 
 当前维护 Windows 11 x64、Web/Emscripten 和 Android 版。
 软件本身的功能请参阅[官方项目](https://easyrpg.org/)说明。

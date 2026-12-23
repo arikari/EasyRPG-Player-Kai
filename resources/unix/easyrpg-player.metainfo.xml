@@ -6,7 +6,7 @@
 	<developer_name>EasyRPG Team</developer_name>
 	<update_contact>easyrpg_AT_easyrpg.org</update_contact>
 
-	<!-- Copyright 2022-2025 EasyRPG team -->
+	<!-- Copyright 2022-2026 EasyRPG team -->
 	<metadata_license>FSFAP</metadata_license>
 	<project_license>GPL-3.0-or-later</project_license>
 
@@ -67,7 +67,17 @@
 	</content_rating>
 
 	<releases>
-		<release version="0.8.1.1" date="2025-06-01">
+		<release version="0.8.2" date="2026-12-23">
+			<description>
+				<p>
+					"Haste"
+				</p>
+				<p>
+					https://blog.easyrpg.org/2026/12/easyrpg-player-0-8-2-haste/
+				</p>
+			</description>
+		</release>
+		<release version="0.8.1.1" date="2025-06-02">
 			<description>
 				<p>
 					"Stun - Patch 1"
