@@ -71,26 +71,31 @@ uses on the platform you are targeting.
 
 ## Android APK
 
-Building requirements:
+Use a Git checkout of Kai. The source distribution omits the Android project.
+Install SDK platform 36, NDK 28.2.13676358, CMake 3.22.1 and a JDK compatible
+with Gradle 8.13. Build the dependencies with the Android scripts in
+[buildscripts]. The toolchain directory must contain one `<ABI>-toolchain`
+subdirectory per selected ABI.
 
-- Android SDK with NDK r21
+From `builds/android`, build an unsigned release for ARM64 with
 
-Step-by-step instructions:
+    ./gradlew -PtoolchainDirs=/path/to/android -PABI_FILTERS_RELEASE=arm64-v8a \
+        -PandroidUnsignedRelease=true -PcmakeOptions="-DPLAYER_BUILD_LIBLCF=ON" assembleRelease
 
-    tar xf easyrpg-player-0.8.2.tar.xz     # unpack the tarball
-    cd easyrpg-player-0.8.2/builds/android # enter in the android directory
-    ./gradlew -PtoolchainDirs="DIR1;DIR2" assembleRelease # create the APK
+The output is `app/build/outputs/apk/release/app-release-unsigned.apk`.
+Omit the ABI filter to build all configured release ABIs.
 
-Replace ``DIR1`` etc. with the path to the player dependencies. You can use
-the scripts in the ``android`` folder of our [buildscripts] to compile them.
+The default build compiles the movie decoder with Bash and Make. If the host
+cannot run the shell script with the selected NDK, run
+`builds/android/build-movie-decoder.sh` on Linux with the same NDK version,
+target ABI and API level. Pass the resulting install directory containing
+`include` and `lib` to a single-ABI Gradle build, for example
 
-To pass additional CMake arguments use ``-PcmakeOptions``:
+    -PcmakeOptions="-DPLAYER_BUILD_LIBLCF=ON -DPLAYER_ANDROID_MOVIE_PREFIX=C:/build/ffmpeg-arm64/install"
 
-    -PcmakeOptions="-DSOME_OPTION1=ON -DSOME_OPTION2=OFF"
-
-The unsigned APK is stored in:
-
-    app/build/outputs/apk/release/app-release-unsigned.apk
+On Windows, keep the CMake installation, SDK, Gradle cache, temporary directory
+and checkout on ASCII paths. A junction to CMake may still resolve to a
+non-ASCII path in Ninja compiler checks.
 
 
 ## Nintendo and Sony Homebrew ports (Wii (U), 3DS, Switch, PSVita/PSTV)

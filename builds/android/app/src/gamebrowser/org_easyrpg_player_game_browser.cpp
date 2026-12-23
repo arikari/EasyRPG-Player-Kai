@@ -308,34 +308,48 @@ Java_org_easyrpg_player_game_1browser_GameScanner_findGames(JNIEnv *env, jclass,
 			}
 		}
 
+		/* Setting the game title */
+		// By default it is just the name of the directory
+		std::string title = game_dir_name;
+		bool title_from_ini = false;
+
+		// Try to grab a title from the INI file
+		if (auto ini_is = fs.OpenFile("RPG_RT.ini"); ini_is) {
+			if (lcf::INIReader ini(ini_is); !ini.ParseError()) {
+				if (std::string_view ini_title = ini.GetString("RPG_RT", "GameTitle", ""); !ini_title.empty()) {
+					title = std::string(ini_title);
+					title_from_ini = true;
+				}
+			}
+		}
+
+		// A short INI title alone is often ambiguous. Keep UTF-8 as-is and
+		// use the database's larger text sample for legacy encodings.
+		std::string title_encoding;
+		if (title_from_ini && !Utils::StringIsAscii(title) && Utils::EncodeUTF(Utils::DecodeUTF32(title)) == title) {
+			title_encoding = "UTF-8";
+		}
+		const bool need_encoding = title_from_ini && title_encoding.empty() && !Utils::StringIsAscii(title);
+
 		// 2. Attempt to fetch it from the database
-		if (!title_image) {
+		if (!title_image || need_encoding) {
 			std::string db_file = fs.FindFile("RPG_RT.ldb");
 			if (!db_file.empty()) {
 				// This can fail when the database file is renamed, is not an error condition
 				auto is = fs.OpenInputStream(db_file);
-				if (!is) {
-					// When opening of the db fails it is in an unsupported archive format
-					// Skip this game
-					continue;
-				} else {
-					auto db = lcf::LDB_Reader::Load(is);
-					if (!db) {
-						// Database corrupted? Skip
-						continue;
-					}
-
-					if (!db->system.title_name.empty()) {
-						auto encodings = lcf::ReaderUtil::DetectEncodings(*db);
-						for (auto &enc: encodings) {
-							if (lcf::Encoder encoder(enc); encoder.IsOk()) {
-								std::string title_name = lcf::ToString(db->system.title_name);
-								encoder.Encode(title_name);
-								auto title_is = fs.OpenFile("Title", title_name, FileFinder::IMG_TYPES);
-								// Title image was found -> Load it
-								load_image(title_is);
-							}
-						}
+				auto db = is ? lcf::LDB_Reader::Load(is) : nullptr;
+				if (!db && !title_image) continue;
+				if (db) {
+					auto encodings = lcf::ReaderUtil::DetectEncodings(*db);
+					for (const auto& enc : encodings) {
+						lcf::Encoder encoder(enc);
+						if (!encoder.IsOk()) continue;
+						if (need_encoding && title_encoding.empty()) title_encoding = enc;
+						if (title_image || db->system.title_name.empty()) break;
+						std::string title_name = lcf::ToString(db->system.title_name);
+						encoder.Encode(title_name);
+						auto title_is = fs.OpenFile("Title", title_name, FileFinder::IMG_TYPES);
+						load_image(title_is);
 					}
 				}
 			}
@@ -357,21 +371,6 @@ Java_org_easyrpg_player_game_1browser_GameScanner_findGames(JNIEnv *env, jclass,
 			}
 		}
 
-		/* Setting the game title */
-		// By default it is just the name of the directory
-		std::string title = game_dir_name;
-		bool title_from_ini = false;
-
-		// Try to grab a title from the INI file
-		if (auto ini_is = fs.OpenFile("RPG_RT.ini"); ini_is) {
-			if (lcf::INIReader ini(ini_is); !ini.ParseError()) {
-				if (std::string_view ini_title = ini.GetString("RPG_RT", "GameTitle", ""); !ini_title.empty()) {
-					title = std::string(ini_title);
-					title_from_ini = true;
-				}
-			}
-		}
-
 		/* Create an instance of "Game" */
 		jstring jgame_path = env->NewStringUTF(("content://" + full_path).c_str());
 		jstring jsave_path = env->NewStringUTF(save_path.c_str());
@@ -383,6 +382,12 @@ Java_org_easyrpg_player_game_1browser_GameScanner_findGames(JNIEnv *env, jclass,
 			env->SetByteArrayRegion(jtitle_raw, 0, title.size(), reinterpret_cast<jbyte*>(title.data()));
 			jfieldID jtitle_raw_field = env->GetFieldID(jgame_class, "titleRaw", "[B");
 			env->SetObjectField(jgame_object, jtitle_raw_field, jtitle_raw);
+			if (!title_encoding.empty()) {
+				auto field = env->GetFieldID(jgame_class, "titleEncoding", "Ljava/lang/String;");
+				auto hint = env->NewStringUTF(title_encoding.c_str());
+				env->SetObjectField(jgame_object, field, hint);
+				env->DeleteLocalRef(hint);
+			}
 			Java_org_easyrpg_player_game_1browser_Game_reencodeTitle(env, jgame_object);
 		} else {
 			// Use the folder name as the title
