@@ -65,6 +65,13 @@ try {
 			}
 		}
 	}
+
+	# CMake uses git diff-index for the version suffix. Refresh the cached
+	# file times without staging changes so a clean build stays clean.
+	git update-index -q --refresh
+	if ($LASTEXITCODE -ne 0) {
+		throw "Failed to refresh the Git index after restoring timestamps."
+	}
 } finally {
 	Pop-Location
 }
