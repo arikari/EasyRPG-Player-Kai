@@ -17,22 +17,22 @@ it so players that ignore these comments follow the offline event path.
 ## Game-owned session data
 
 Vendor a release of `resources/netplay/session.js` in the game repository
-(current SDK 2.1.0, session wire version 2). Load that copy before the project adapter in the game
-bootstrap. `KaiSession(adapter)` shares the recording, spectator input,
-terminal verification and rollback-state helpers. Each adapter supplies a
+(current SDK 2.1.0, session wire version 2). Load that copy before the project
+adapter at startup. `KaiSession(adapter)` provides helpers for recording,
+spectator input, terminal checks and rollback. Each adapter supplies a
 stable `id`, `valid(initialState)`, `projected(start)`, `legacy(start)`,
 `result(observed)` and `winner(result)`. Keep the transport independent of
 character IDs, maps, menu layout, loadouts, versions and scoring rules.
 
-* Before the live start, call `begin(initialState)`. Both seats must serialize
+- Before the live start, call `begin(initialState)`. Both seats must serialize
   the same JSON in the same order. The optional `start.session` string holds
   `{version:2, game, initialState}` in at most 4096 UTF-8 bytes. The enclosing
   recording remains v1. Seed, map and random state still belong to the engine.
-* In the final simulation frame call `finish(result)` before `@netplay stop`.
+- In the final simulation frame call `finish(result)` before `@netplay stop`.
   The frame owns the outcome through rollback. Its optional string is
   `{version:2, winner, result}` in at most 512 UTF-8 bytes. Winner 0 means a
   draw, 1 and 2 refer to the seats. `terminal[0]` remains the last frame.
-* A new title can use `@netplay start ID SEED continue_rng BUFFER stall_exit finish_sync`
+- A new title can use `@netplay start ID SEED continue_rng BUFFER stall_exit finish_sync`
   and `@netplay stop` without score or loadout variables. To keep older builds
   playable, existing titles still supply their original start arguments and
   two result variables. Treat a missing extension as legacy data and reject
@@ -45,7 +45,7 @@ character IDs, maps, menu layout, loadouts, versions and scoring rules.
   from the result. The WebSocket finish message limit is 2048 bytes including
   its prefix and JSON escaping. The host relays a bounded envelope and never
   evaluates game scripts. The same adapter handles live viewing and replays.
-* For mutable simulation data, initialize `save(value)` before frame zero of
+- For mutable simulation data, initialize `save(value)` before frame zero of
   each live, viewer or replay run. `load()` reads a fresh JSON value. The
   underlying `rm2k3.netplayState([text])` stores at most 65536 UTF-8 bytes,
   including in worker seek checkpoints. On older engines use RPG variables
