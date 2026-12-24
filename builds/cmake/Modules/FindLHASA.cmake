@@ -1,5 +1,5 @@
 #.rst:
-# Findlhasa
+# FindLHASA
 # -----------
 #
 # Find the lhasa Library
@@ -60,7 +60,7 @@ if(NOT LHASA_LIBRARY)
 endif()
 
 include(FindPackageHandleStandardArgs)
-find_package_handle_standard_args(lhasa
+find_package_handle_standard_args(LHASA
 	REQUIRED_VARS LHASA_LIBRARY LHASA_INCLUDE_DIR)
 
 if(LHASA_FOUND)

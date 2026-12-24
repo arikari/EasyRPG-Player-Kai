@@ -571,9 +571,19 @@ add_library(${PROJECT_NAME} OBJECT
 target_link_libraries(${PROJECT_NAME} maniac_quickjs)
 # These contracts depend on the original double operation order, without FMA.
 if(MSVC)
-	set_source_files_properties(src/maniac_picture_renderer.cpp src/game_interpreter_maniac_text_picture.cpp src/game_interpreter_control_variables.cpp src/game_pictures.cpp PROPERTIES COMPILE_OPTIONS "/fp:strict")
+	set_source_files_properties(
+		src/maniac_picture_renderer.cpp
+		src/game_interpreter_maniac_text_picture.cpp
+		src/game_interpreter_control_variables.cpp
+		src/game_pictures.cpp
+		PROPERTIES COMPILE_OPTIONS "/fp:strict")
 else()
-	set_source_files_properties(src/maniac_picture_renderer.cpp src/game_interpreter_maniac_text_picture.cpp src/game_interpreter_control_variables.cpp src/game_pictures.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
+	set_source_files_properties(
+		src/maniac_picture_renderer.cpp
+		src/game_interpreter_maniac_text_picture.cpp
+		src/game_interpreter_control_variables.cpp
+		src/game_pictures.cpp
+		PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
 	target_link_options(${PROJECT_NAME} INTERFACE "-sSTACK_SIZE=2097152")
@@ -993,7 +1003,7 @@ set(CMAKE_XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "")
 set(CMAKE_XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER "org.easyrpg.player")
 
 # liblcf
-option(PLAYER_BUILD_LIBLCF "Build the pinned Maniac liblcf dependency, or an existing lib/liblcf checkout, along with Player." OFF)
+option(PLAYER_BUILD_LIBLCF "Build the local or pinned Maniac-compatible liblcf with Player." OFF)
 
 if(PLAYER_BUILD_LIBLCF)
 	# liblcf is built as part of this cmake file
@@ -1058,7 +1068,7 @@ endif()
 # lzh archive support
 option(PLAYER_WITH_LHASA "Support running games in lzh archives" ON)
 
-player_find_package(NAME lhasa
+player_find_package(NAME LHASA
 	CONDITION PLAYER_WITH_LHASA
 	DEFINITION HAVE_LHASA
 	TARGET LHASA::liblhasa
@@ -1284,7 +1294,8 @@ if(PLAYER_WITH_WQY)
 endif()
 
 # Executable
-if(PLAYER_BUILD_EXECUTABLE AND (PLAYER_TARGET_PLATFORM MATCHES "^SDL.*$" OR PLAYER_TARGET_PLATFORM STREQUAL "Web") AND NOT PLAYER_CONSOLE_PORT)
+if(PLAYER_BUILD_EXECUTABLE AND (PLAYER_TARGET_PLATFORM MATCHES "^SDL.*$"
+		OR PLAYER_TARGET_PLATFORM STREQUAL "Web") AND NOT PLAYER_CONSOLE_PORT)
 	if(PLAYER_TARGET_PLATFORM STREQUAL "Web")
 		set(EXE_NAME "easyrpg-player")
 		add_executable(${EXE_NAME} src/platform/emscripten/main.cpp)
@@ -1366,7 +1377,8 @@ if(PLAYER_BUILD_EXECUTABLE AND (PLAYER_TARGET_PLATFORM MATCHES "^SDL.*$" OR PLAY
 			"${PLAYER_JS_PREJS}" "${PLAYER_JS_POSTJS}"
 			"${PLAYER_RECOMMENDED_SOUNDFONT_FILE}")
 
-		set_property(TARGET ${EXE_NAME} APPEND_STRING PROPERTY LINK_FLAGS " --preload-file ${PLAYER_RECOMMENDED_SOUNDFONT_FILE}@/builtin/recommended.sf2")
+		set_property(TARGET ${EXE_NAME} APPEND_STRING PROPERTY LINK_FLAGS
+			" --preload-file ${PLAYER_RECOMMENDED_SOUNDFONT_FILE}@/builtin/recommended.sf2")
 
 		# Shared STL container instantiations must all preserve allocation errors.
 		# Mixing exception modes can select a weak resize implementation that aborts.
@@ -1376,7 +1388,9 @@ if(PLAYER_BUILD_EXECUTABLE AND (PLAYER_TARGET_PLATFORM MATCHES "^SDL.*$" OR PLAY
 			target_compile_options(lcf PRIVATE -fwasm-exceptions)
 		endif()
 		set_property(TARGET ${EXE_NAME} APPEND_STRING PROPERTY LINK_FLAGS
-			" -fwasm-exceptions -sWASM_LEGACY_EXCEPTIONS=1 -sABORTING_MALLOC=0 -sBINARYEN_EXTRA_PASSES=one-caller-inline-max-function-size=200")
+			" -fwasm-exceptions -sWASM_LEGACY_EXCEPTIONS=1 -sABORTING_MALLOC=0")
+		set_property(TARGET ${EXE_NAME} APPEND_STRING PROPERTY LINK_FLAGS
+			" -sBINARYEN_EXTRA_PASSES=one-caller-inline-max-function-size=200")
 		# Keep the hot dispatcher separate from its large, uncommon command switch.
 		if(PLAYER_WEB_JSPI)
 			target_compile_definitions(${EXE_NAME} PRIVATE PLAYER_WEB_JSPI=1)
@@ -1395,7 +1409,10 @@ if(PLAYER_BUILD_EXECUTABLE AND (PLAYER_TARGET_PLATFORM MATCHES "^SDL.*$" OR PLAY
 
 		target_link_libraries(${EXE_NAME} "idbfs.js" "workerfs.js")
 		include(builds/cmake/Modules/PlayerWebMovie.cmake)
-		foreach(web_file player-host.js player-worker.js player-audio.js player-audio-worker.js player-files.js player-movie.js player-movie-worker.js player-video-export.js mp4-muxer.js mp4-muxer.LICENSE.txt)
+		foreach(web_file
+				player-host.js player-worker.js player-audio.js player-audio-worker.js
+				player-files.js player-movie.js player-movie-worker.js player-video-export.js
+				mp4-muxer.js mp4-muxer.LICENSE.txt)
 			configure_file(resources/emscripten/${web_file} ${CMAKE_CURRENT_BINARY_DIR}/${web_file} COPYONLY)
 		endforeach()
 
@@ -1700,8 +1717,7 @@ if(PLAYER_ENABLE_TESTS)
 	add_executable(test_runner_player EXCLUDE_FROM_ALL ${TEST_FILES})
 	set_target_properties(test_runner_player PROPERTIES
 		OUTPUT_NAME "test_runner"
-		WIN32_EXECUTABLE FALSE
-	)
+		WIN32_EXECUTABLE FALSE)
 	if(NOT CMAKE_SYSTEM_NAME STREQUAL "Emscripten")
 		find_package(Threads)
 		if(Threads_FOUND)

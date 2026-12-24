@@ -29,10 +29,13 @@ must be installed with [vcpkg].
 
 For local Windows builds, use the repository's PowerShell entry point:
 
-```powershell
-& ./builds/cmake/build-windows.ps1 -BuildDirectory C:/build/player `
-    -ConfigureArguments @('-DCMAKE_TOOLCHAIN_FILE=C:/buildscripts/windows/vcpkg/scripts/buildsystems/vcpkg.cmake', '-DVCPKG_TARGET_TRIPLET=x64-windows-static', '-DPLAYER_BUILD_LIBLCF=ON')
-```
+    $vcpkg = 'C:/buildscripts/windows/vcpkg'
+    & ./builds/cmake/build-windows.ps1 -BuildDirectory C:/build/player `
+        -ConfigureArguments @(
+            "-DCMAKE_TOOLCHAIN_FILE=$vcpkg/scripts/buildsystems/vcpkg.cmake",
+            '-DVCPKG_TARGET_TRIPLET=x64-windows-static',
+            '-DPLAYER_BUILD_LIBLCF=ON'
+        )
 
 Kai requires liblcf 0.8.2 with the save-field changes in
 `builds/patches/liblcf-maniac-250921.patch`. With `PLAYER_BUILD_LIBLCF=ON`
@@ -80,7 +83,8 @@ subdirectory per selected ABI.
 From `builds/android`, build an unsigned release for ARM64 with
 
     ./gradlew -PtoolchainDirs=/path/to/android -PABI_FILTERS_RELEASE=arm64-v8a \
-        -PandroidUnsignedRelease=true -PcmakeOptions="-DPLAYER_BUILD_LIBLCF=ON" assembleRelease
+        -PandroidUnsignedRelease=true \
+        -PcmakeOptions="-DPLAYER_BUILD_LIBLCF=ON" assembleRelease
 
 The output is `app/build/outputs/apk/release/app-release-unsigned.apk`.
 Omit the ABI filter to build all configured release ABIs.
