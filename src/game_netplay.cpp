@@ -1651,11 +1651,11 @@ bool Game_Netplay::UpdateMap() {
 			std::ostringstream rng;
 			rng << Rand::GetRNG();
 			const auto state = rng.str();
-			const auto& rules = match->legacy.values;
+			const auto& projection = match->legacy.values;
 			EM_ASM({
 				Module.netplay.recordStart($0, $1, $2, $3, $4, $5, $6, UTF8ToString($7),
 					$8 < 0 ? undefined : Boolean($8), UTF8ToString($9));
-			}, match->id, match->seed, match->map_id, rules[0], rules[1], rules[2],
+			}, match->id, match->seed, match->map_id, projection[0], projection[1], projection[2],
 				Main_Data::maniac_random_seed, state.c_str(),
 				match->legacy.flag ? static_cast<int>(*match->legacy.flag) : -1, match->session.c_str());
 		}

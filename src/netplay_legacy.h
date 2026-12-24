@@ -9,6 +9,7 @@
 // Positional v1 projection, kept solely for old clients and recordings.
 namespace NetplayLegacy {
 	struct Start {
+		bool present = false;
 		std::array<int, 3> values{};
 		std::optional<bool> flag;
 	};
@@ -19,7 +20,10 @@ namespace NetplayLegacy {
 		if (args.peek() != 'f') {
 			for (int& value : legacy.values) {
 				int id;
-				if (args >> id && vars.IsValid(id)) value = vars.Get(id);
+				if (args >> id && vars.IsValid(id)) {
+					value = vars.Get(id);
+					legacy.present = true;
+				}
 			}
 		}
 		std::string mode;
@@ -31,6 +35,7 @@ namespace NetplayLegacy {
 
 	template<class Json>
 	void Project(Json& start, const Start& legacy) {
+		if (!legacy.present) return;
 		start["fighters"] = {legacy.values[0], legacy.values[1]};
 		start["rounds"] = legacy.values[2];
 		start["blind"] = legacy.flag.value_or(false);
