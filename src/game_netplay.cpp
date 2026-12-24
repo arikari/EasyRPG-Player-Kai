@@ -1329,7 +1329,8 @@ void Game_Netplay::Command(std::string_view comment) {
 			match->session = Game_ManiacJs::TakeSession();
 			const bool finish_sync = NetplayLegacy::ReadStart(args, vars, match->legacy);
 #ifdef PLAYER_WEB
-			EM_ASM({ Module.netplay?.setFinishSync?.(Boolean($0)); }, finish_sync);
+			EM_ASM({ Module.netplay?.setFinishSync?.(Boolean($0), Boolean($1)); },
+				finish_sync, !match->legacy.present && !match->session.empty());
 #else
 			(void)finish_sync;
 #endif

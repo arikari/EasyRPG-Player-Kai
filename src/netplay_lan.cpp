@@ -120,6 +120,7 @@ struct Session {
 	bool locked = false, settings_dirty = false, route_ended = false;
 	bool guest = false, connecting = false, reject = false;
 	bool has_terminal = false, has_peer_terminal = false, peer_v2 = false;
+	bool custom_result = false;
 	std::string outcome, peer_outcome;
 
 	json Capabilities() const {
@@ -530,6 +531,7 @@ void NetplayLan::StartRecording(int match, int seed, int map, const NetplayLegac
 		{"start", {{"seed", seed}, {"map", map}, {"maniacSeed", maniac_seed},
 			{"rng", rng}, {"variables", std::move(saved)}}}};
 	auto& start = lan.recording["start"];
+	lan.custom_result = !legacy.present && !session.empty();
 	NetplayLegacy::Project(start, legacy);
 	if (!session.empty()) start["session"] = session;
 }
@@ -553,7 +555,23 @@ int NetplayLan::Finish() {
 	if (State() < 3) return -1;
 	if (!lan.has_terminal || !lan.has_peer_terminal) return 0;
 	if (lan.terminal != lan.peer_terminal) return -1;
+	// Custom wins require two identical reports. A mixed pair can only
+	// confirm the score projection supported by both peers.
+	if (lan.custom_result && (lan.outcome.empty() || !lan.peer_v2 || lan.outcome != lan.peer_outcome)) return -1;
 	if (lan.peer_v2 && !lan.outcome.empty() && !lan.peer_outcome.empty() && lan.outcome != lan.peer_outcome) return -1;
+	const auto& report = lan.outcome.empty() ? lan.peer_outcome : lan.outcome;
+	if (!report.empty()) {
+		const auto result = Json_Helper::Parse(report);
+		if (!result || !result->is_object() || !result->contains("version") || result->at("version") != 2 ||
+				!result->contains("winner") || !result->at("winner").is_number_integer()) return -1;
+		const auto& winner = result->at("winner");
+		if (winner < 0 || winner > 2) return -1;
+		if (!lan.custom_result) {
+			if (winner != NetplayLegacy::Winner(lan.terminal[1], lan.terminal[2])) return -1;
+			if (result->contains("result") && result->at("result").is_array() &&
+					result->at("result") != json::array({lan.terminal[1], lan.terminal[2]})) return -1;
+		}
+	}
 	if (!lan.recording.is_null()) {
 		lan.recording["terminal"] = lan.terminal;
 		if (!lan.outcome.empty()) lan.recording["outcome"] = lan.outcome;

@@ -8,6 +8,10 @@
 
 // Positional v1 projection, kept solely for old clients and recordings.
 namespace NetplayLegacy {
+	inline int Winner(int first, int second) {
+		return first == second ? 0 : first > second ? 1 : 2;
+	}
+
 	struct Start {
 		bool present = false;
 		std::array<int, 3> values{};

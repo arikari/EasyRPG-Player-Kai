@@ -16,7 +16,8 @@ it so players that ignore these comments follow the offline event path.
 
 ## Game-owned session data
 
-Embed `resources/netplay/session.js` before the project adapter in the game
+Vendor a release of `resources/netplay/session.js` in the game repository
+(current SDK 2.1.0, session wire version 2). Load that copy before the project adapter in the game
 bootstrap. `KaiSession(adapter)` shares the recording, spectator input,
 terminal verification and rollback-state helpers. Each adapter supplies a
 stable `id`, `valid(initialState)`, `projected(start)`, `legacy(start)`,
@@ -35,7 +36,14 @@ character IDs, maps, menu layout, loadouts, versions and scoring rules.
   and `@netplay stop` without score or loadout variables. To keep older builds
   playable, existing titles still supply their original start arguments and
   two result variables. Treat a missing extension as legacy data and reject
-  conflicting projections. The host relays a bounded envelope and never
+  conflicting projections. Only the decoded value `undefined` marks failure,
+  so `false`, `0` and `null` are available when allowed by the adapter.
+  With no positional projection, both peers must opt into game-defined results.
+  Compare those results with `matches(data, {frame, result})`. With a legacy
+  projection, both peers confirm the same two scores, higher wins, equal draws,
+  and the result array is the two scores. Keep the input repair payload separate
+  from the result. The WebSocket finish message limit is 2048 bytes including
+  its prefix and JSON escaping. The host relays a bounded envelope and never
   evaluates game scripts. The same adapter handles live viewing and replays.
 * For mutable simulation data, initialize `save(value)` before frame zero of
   each live, viewer or replay run. `load()` reads a fresh JSON value. The
