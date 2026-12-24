@@ -17,7 +17,10 @@
 #include "maniac_picture_renderer.h"
 #include "maniac_string_storage.h"
 #include "netplay_rollback.h"
+#include "netplay_legacy.h"
 #include "player.h"
+#include "scene_map.h"
+#include "spriteset_map.h"
 #include "rand.h"
 #include "transition.h"
 
@@ -70,6 +73,7 @@ struct Effects {
 	bool stop = false;
 	bool result = false;
 	std::optional<std::array<int, 2>> score;
+	std::string outcome;
 	std::optional<uint32_t> checkpoint;
 };
 
@@ -130,6 +134,19 @@ struct CheckpointBytes {
 		offset += size;
 		return true;
 	}
+	template<class T>
+	void WriteItems(const std::vector<T>& items) {
+		Write(static_cast<uint32_t>(items.size()));
+		for (const auto& item : items) Write(item);
+	}
+	template<class T>
+	bool ReadItems(std::vector<T>& items, size_t limit) {
+		uint32_t count;
+		if (!Read(count) || count > limit || count > (bytes.size() - offset) / sizeof(T)) return false;
+		items.resize(count);
+		for (auto& item : items) if (!Read(item)) return false;
+		return true;
+	}
 	template<class V>
 	void WriteMap(const std::map<int, V>& values) {
 		Write(static_cast<uint32_t>(values.size()));
@@ -188,6 +205,14 @@ struct MapWorld {
 		int shown_y;
 	};
 
+	// Layers are shared by all frames until a tile (including an autotile
+	// neighbour) is written. The revision also catches uncheckpointed writes.
+	struct Terrain {
+		std::vector<short> lower, upper;
+	};
+	mutable std::shared_ptr<const Terrain> terrain;
+	mutable uint64_t revision = 0;
+
 	struct Snapshot {
 		lcf::rpg::Save map;
 		Game_Pictures::NetplaySnapshot pictures;
@@ -205,6 +230,9 @@ struct MapWorld {
 		int32_t variable_zero;
 		bool need_refresh;
 		Game_Player::PanSnapshot pan;
+		std::shared_ptr<const Terrain> terrain;
+		std::vector<Game_Screen::Particle> particles;
+		std::string script;
 	};
 
 	struct Effects : ::Effects {
@@ -214,6 +242,10 @@ struct MapWorld {
 
 	Snapshot Capture() const {
 		auto& strings = *Main_Data::game_strings;
+		if (!terrain || revision != Game_Map::TileRevision()) {
+			terrain = std::make_shared<Terrain>(Terrain{Game_Map::GetMapDataDown(), Game_Map::GetMapDataUp()});
+			revision = Game_Map::TileRevision();
+		}
 		Snapshot state{{}, Main_Data::game_pictures->CaptureNetplay(),
 			Main_Data::game_switches->GetManiacRawSaveData(), strings.GetData(), strings.GetManiacZeroSaveData(),
 			strings.GetManiacVectorSize(),
@@ -221,7 +253,8 @@ struct MapWorld {
 				: Game_ManiacSelfVariables::Banks{},
 			captured_pictures, picture_transforms, picture_births, continued_pictures, Rand::GetRNG(),
 			Main_Data::maniac_random_seed, Main_Data::game_variables->GetManiacRawSlot(0), Game_Map::GetNeedRefresh(),
-			Main_Data::game_player->CapturePan()};
+			Main_Data::game_player->CapturePan(), terrain, Main_Data::game_screen->GetParticles(),
+			Game_ManiacJs::CaptureNetplayState()};
 		Game_Map::CaptureNetplay(state.map);
 		state.map.screen = Main_Data::game_screen->GetSaveData();
 		state.map.system.variables = Main_Data::game_variables->GetData();
@@ -249,6 +282,16 @@ struct MapWorld {
 		Main_Data::game_screen->SetSaveData(std::move(state.map.screen));
 		Main_Data::game_pictures->RestoreNetplay(std::move(state.pictures));
 		Game_Map::RestoreNetplay(state.map);
+		if (terrain != state.terrain || revision != Game_Map::TileRevision()) {
+			terrain = std::move(state.terrain);
+			Game_Map::GetMapDataDown() = terrain->lower;
+			Game_Map::GetMapDataUp() = terrain->upper;
+			revision = Game_Map::TileRevision();
+			auto* scene = static_cast<Scene_Map*>(Scene::Find(Scene::Map).get());
+			if (scene && scene->spriteset) scene->spriteset->RefreshTerrain();
+		}
+		Main_Data::game_screen->RestoreNetplayWeather(std::move(state.particles));
+		Game_ManiacJs::RestoreNetplayState(std::move(state.script));
 		Main_Data::game_player->RestorePan(state.pan);
 		Game_Map::SetNeedRefresh(state.need_refresh);
 		Rand::GetRNG() = state.rng;
@@ -400,12 +443,12 @@ struct MapWorld {
 		}
 		if (record && effects.stop) {
 			const auto score = effects.score.value_or(std::array<int, 2>{-1, -1});
-			EM_ASM({ Module.netplay?.recordTerminal?.($0, $1, $2); }, index, score[0], score[1]);
+			EM_ASM({ Module.netplay?.recordTerminal?.($0, $1, $2, UTF8ToString($3)); }, index, score[0], score[1], effects.outcome.c_str());
 		}
 #else
 		if (record) {
 			NetplayLan::RecordFrame(index, effects.inputs);
-			if (effects.stop && effects.score) NetplayLan::Terminal(index, (*effects.score)[0], (*effects.score)[1]);
+			if (effects.stop) NetplayLan::Terminal(index, effects.score.value_or(std::array<int, 2>{-1, -1}), effects.outcome);
 		}
 #endif
 		stopping = effects.stop;
@@ -629,6 +672,10 @@ struct Match {
 			out.WriteString(rng.str());
 			out.Write(state.need_refresh);
 			out.Write(state.pan);
+			out.WriteItems(state.terrain->lower);
+			out.WriteItems(state.terrain->upper);
+			out.WriteItems(state.particles);
+			out.WriteString(state.script);
 			out.Write(state.pictures.frame_counter);
 			out.Write(static_cast<uint32_t>(state.string_size));
 			out.Write(static_cast<uint32_t>(state.strings.size()));
@@ -683,8 +730,14 @@ struct Match {
 			auto& state = checkpoint.state;
 			std::string lsd, rng;
 			uint32_t count, size;
+			auto terrain = std::make_shared<MapWorld::Terrain>();
+			const size_t cells = Game_Map::GetMapDataDown().size();
 			if (!in.ReadString(lsd) || !in.ReadString(rng) || !in.Read(state.need_refresh) || !in.Read(state.pan) ||
+					!in.ReadItems(terrain->lower, cells) || terrain->lower.size() != cells ||
+					!in.ReadItems(terrain->upper, cells) || terrain->upper.size() != cells ||
+					!in.ReadItems(state.particles, 4096) || !in.ReadString(state.script) ||
 					!in.Read(state.pictures.frame_counter) || !in.Read(size) || !in.Read(count) || count > 100000) return {};
+			state.terrain = std::move(terrain);
 			std::istringstream save_input(lsd), rng_input(rng);
 			auto save = lcf::LSD_Reader::Load(save_input, "UTF-8", true);
 			if (!save || !(rng_input >> state.rng)) return {};
@@ -827,8 +880,8 @@ struct Match {
 	bool terminal_presentation_pending = false;
 	bool stall_exit = false;
 	int peer_ahead_ticks = 0;
-	std::array<int, 3> rules{};
-	std::optional<bool> blind_selection;
+	std::string session;
+	NetplayLegacy::Start legacy;
 	std::optional<InputStream> input_stream;
 #ifdef PLAYER_WEB
 	// Only completed calls hand back command lists. The executing frames
@@ -873,6 +926,10 @@ int ReadTransportState() {
 
 }
 
+void Game_Netplay::SetOutcome(std::string outcome) {
+	if (frame) frame->effects.outcome = std::move(outcome);
+}
+
 void Game_Netplay::Command(std::string_view comment) {
 	std::istringstream args{std::string(comment)};
 	std::string prefix, command;
@@ -894,6 +951,7 @@ void Game_Netplay::Command(std::string_view comment) {
 #endif
 	if (command == "stop" && frame) {
 		frame->effects.stop = true;
+		if (!frame->effects.outcome.empty()) frame->effects.score = std::array{0, 0};
 		int first, second;
 		if (args >> first >> second) {
 			auto& vars = *Main_Data::game_variables;
@@ -1268,19 +1326,13 @@ void Game_Netplay::Command(std::string_view comment) {
 		if (state >= 3 && vars.Get(variable) > 0) {
 			match = std::make_unique<Match>(vars.Get(variable), vars.Get(seed), state - 3, rng_mode == "continue_rng", buffer);
 			match->stall_exit = stall_mode == "stall_exit";
-			for (int& rule : match->rules) {
-				int id;
-				if (args >> id && vars.IsValid(id)) rule = vars.Get(id);
-			}
-			std::string finish_mode;
-			args >> finish_mode;
+			match->session = Game_ManiacJs::TakeSession();
+			const bool finish_sync = NetplayLegacy::ReadStart(args, vars, match->legacy);
 #ifdef PLAYER_WEB
-			EM_ASM({ Module.netplay?.setFinishSync?.(Boolean($0)); }, finish_mode == "finish_sync");
+			EM_ASM({ Module.netplay?.setFinishSync?.(Boolean($0)); }, finish_sync);
+#else
+			(void)finish_sync;
 #endif
-			int blind_variable;
-			if (args >> blind_variable && vars.IsValid(blind_variable)) {
-				match->blind_selection = vars.Get(blind_variable) != 0;
-			}
 			if (PreparesMap(match->map_id)) match->world.picture_transforms = std::move(prepare_picture_transforms);
 			ClearPreparation();
 		}
@@ -1289,6 +1341,7 @@ void Game_Netplay::Command(std::string_view comment) {
 }
 
 void Game_Netplay::Close() {
+	Game_ManiacJs::TakeSession();
 #ifdef PLAYER_NETPLAY
 	const bool local = prepare_local || (match && match->input_stream);
 #ifdef PLAYER_WEB
@@ -1598,19 +1651,19 @@ bool Game_Netplay::UpdateMap() {
 			std::ostringstream rng;
 			rng << Rand::GetRNG();
 			const auto state = rng.str();
-			const auto& rules = match->rules;
+			const auto& rules = match->legacy.values;
 			EM_ASM({
 				Module.netplay.recordStart($0, $1, $2, $3, $4, $5, $6, UTF8ToString($7),
-					$8 < 0 ? undefined : Boolean($8));
+					$8 < 0 ? undefined : Boolean($8), UTF8ToString($9));
 			}, match->id, match->seed, match->map_id, rules[0], rules[1], rules[2],
 				Main_Data::maniac_random_seed, state.c_str(),
-				match->blind_selection ? static_cast<int>(*match->blind_selection) : -1);
+				match->legacy.flag ? static_cast<int>(*match->legacy.flag) : -1, match->session.c_str());
 		}
 #else
 		std::ostringstream rng;
 		rng << Rand::GetRNG();
-		NetplayLan::StartRecording(match->id, match->seed, match->map_id, match->rules,
-			Main_Data::maniac_random_seed, rng.str(), match->blind_selection.value_or(false),
+		NetplayLan::StartRecording(match->id, match->seed, match->map_id, match->legacy,
+			Main_Data::maniac_random_seed, rng.str(), match->session,
 			Main_Data::game_variables->GetData());
 #endif
 	}

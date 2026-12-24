@@ -31,6 +31,9 @@ namespace Game_ManiacJs {
 	bool HasInputFrameDriver();
 	InputFramePlan ReadInputFramePlan(int next, bool stopped, bool precompute = false);
 	int TakeNumberInputInitialValue();
+	std::string CaptureNetplayState();
+	void RestoreNetplayState(std::string state);
+	std::string TakeSession();
 	void Reset();
 }
 

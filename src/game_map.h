@@ -645,6 +645,7 @@ namespace Game_Map {
 	Game_Vehicle* GetVehicle(Game_Vehicle::Type which);
 	int SubstituteDown(int old_id, int new_id);
 	int SubstituteUp(int old_id, int new_id);
+	uint64_t TileRevision();
 	void ReplaceTileAt(int x, int y, int new_id, int layer);
 
 	int GetTileIdAt(int x, int y, int layer, bool chip_id_or_index = false);

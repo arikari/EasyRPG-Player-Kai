@@ -119,7 +119,14 @@ struct Session {
 	int state = 0, room = 0, result = 0, latency = -1;
 	bool locked = false, settings_dirty = false, route_ended = false;
 	bool guest = false, connecting = false, reject = false;
-	bool has_terminal = false, has_peer_terminal = false;
+	bool has_terminal = false, has_peer_terminal = false, peer_v2 = false;
+	std::string outcome, peer_outcome;
+
+	json Capabilities() const {
+		auto result = profile;
+		result["sessionVersion"] = 2;
+		return result;
+	}
 	std::string completed;
 
 	static json ReadProfile(const json& value) {
@@ -178,7 +185,8 @@ struct Session {
 				reject = true;
 			} else {
 				opponent = std::move(player);
-				Send({"accept", profile, locked});
+				peer_v2 = value[5].contains("sessionVersion") && value[5]["sessionVersion"] == 2;
+				Send({"accept", Capabilities(), locked});
 				state = 3;
 			}
 			return true;
@@ -192,6 +200,7 @@ struct Session {
 			locked = value[2].get<bool>();
 			opponent = ReadProfile(value[1]);
 			if (opponent.is_null()) return false;
+			peer_v2 = value[1].contains("sessionVersion") && value[1]["sessionVersion"] == 2;
 			state = 4;
 			return true;
 		}
@@ -204,11 +213,14 @@ struct Session {
 			locked = value[1].get<bool>();
 		} else if (kind == "message" && value.size() == 2 && value[1].is_number_integer() && messages.size() < 256) {
 			messages.push_back(value[1].get<int>());
-		} else if ((kind == "input" || kind == "terminal") && value.size() == 4 &&
+		} else if ((kind == "input" || kind == "terminal") &&
+				(value.size() == 4 || (kind == "terminal" && peer_v2 && value.size() == 5 &&
+					value[4].is_string() && value[4].get_ref<const std::string&>().size() <= 512)) &&
 				value[1].is_number_integer() && value[2].is_number_integer() && value[3].is_number_integer()) {
 			const std::array<int, 3> packet{value[1].get<int>(), value[2].get<int>(), value[3].get<int>()};
 			if (kind == "terminal") {
 				peer_terminal = packet;
+				peer_outcome = value.size() == 5 ? value[4].get<std::string>() : std::string{};
 				has_peer_terminal = true;
 			} else {
 				if (frames.size() >= 128) return false;
@@ -247,7 +259,7 @@ struct Session {
 			}
 			if (!FD_ISSET(peer, &writable)) return;
 			connecting = false;
-			Send({"join", protocol, version, room, join_password, profile});
+			Send({"join", protocol, version, room, join_password, Capabilities()});
 		}
 		if (state >= 3 && now >= ping_at) {
 			ping_at = now + 1s;
@@ -471,7 +483,7 @@ void NetplayLan::Open(int room, bool join, std::string_view password) {
 	lan.deadline = Clock::now() + 5s;
 	lan.join_password = password;
 	lan.connecting = status != 0;
-	if (!lan.connecting) lan.Send({"join", protocol, lan.version, lan.room, lan.join_password, lan.profile});
+	if (!lan.connecting) lan.Send({"join", protocol, lan.version, lan.room, lan.join_password, lan.Capabilities()});
 }
 
 void NetplayLan::SetPassword(bool enabled, std::string_view password) {
@@ -505,8 +517,8 @@ bool NetplayLan::ReceiveFrame(std::array<int, 3>& frame) {
 	return true;
 }
 
-void NetplayLan::StartRecording(int match, int seed, int map, const std::array<int, 3>& rules,
-		unsigned maniac_seed, std::string_view rng, bool blind, const std::vector<int32_t>& variables) {
+void NetplayLan::StartRecording(int match, int seed, int map, const NetplayLegacy::Start& legacy,
+		unsigned maniac_seed, std::string_view rng, std::string_view session, const std::vector<int32_t>& variables) {
 	auto saved = json::array();
 	for (size_t i = 0; i < variables.size(); ++i) {
 		if (variables[i] != 0) saved.push_back({i + 1, variables[i]});
@@ -515,8 +527,11 @@ void NetplayLan::StartRecording(int match, int seed, int map, const std::array<i
 		{"startedAt", std::chrono::duration_cast<std::chrono::milliseconds>(
 			std::chrono::system_clock::now().time_since_epoch()).count()},
 		{"players", lan.Summary(true)["players"]}, {"frames", json::array()},
-		{"start", {{"seed", seed}, {"map", map}, {"fighters", {rules[0], rules[1]}}, {"rounds", rules[2]},
-			{"maniacSeed", maniac_seed}, {"rng", rng}, {"blind", blind}, {"variables", std::move(saved)}}}};
+		{"start", {{"seed", seed}, {"map", map}, {"maniacSeed", maniac_seed},
+			{"rng", rng}, {"variables", std::move(saved)}}}};
+	auto& start = lan.recording["start"];
+	NetplayLegacy::Project(start, legacy);
+	if (!session.empty()) start["session"] = session;
 }
 
 void NetplayLan::RecordFrame(int index, const std::array<int, 2>& inputs) {
@@ -524,19 +539,24 @@ void NetplayLan::RecordFrame(int index, const std::array<int, 2>& inputs) {
 		lan.recording["frames"].push_back(inputs);
 }
 
-void NetplayLan::Terminal(int frame, int first, int second) {
+void NetplayLan::Terminal(int frame, const std::array<int, 2>& values, std::string_view outcome) {
 	if (lan.state < 3) return;
-	lan.terminal = {frame, first, second};
+	lan.terminal = {frame, values[0], values[1]};
+	lan.outcome = outcome;
 	lan.has_terminal = true;
-	lan.Send({"terminal", frame, first, second});
+	json report = {"terminal", frame, values[0], values[1]};
+	if (lan.peer_v2 && !outcome.empty()) report.push_back(lan.outcome);
+	lan.Send(report);
 }
 
 int NetplayLan::Finish() {
 	if (State() < 3) return -1;
 	if (!lan.has_terminal || !lan.has_peer_terminal) return 0;
 	if (lan.terminal != lan.peer_terminal) return -1;
+	if (lan.peer_v2 && !lan.outcome.empty() && !lan.peer_outcome.empty() && lan.outcome != lan.peer_outcome) return -1;
 	if (!lan.recording.is_null()) {
 		lan.recording["terminal"] = lan.terminal;
+		if (!lan.outcome.empty()) lan.recording["outcome"] = lan.outcome;
 		lan.completed = lan.recording.dump();
 		lan.recording = nullptr;
 	}

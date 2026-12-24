@@ -110,6 +110,7 @@ public:
 	};
 
 	const std::vector<Particle>& GetParticles();
+	void RestoreNetplayWeather(std::vector<Particle> saved);
 
 	enum WeatherType {
 		Weather_None,

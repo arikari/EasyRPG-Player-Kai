@@ -368,6 +368,11 @@ void Spriteset_Map::CreateAirshipShadowSprite(bool create_x_clone, bool create_y
 	}
 }
 
+void Spriteset_Map::RefreshTerrain() {
+	tilemap->SetMapDataDown(Game_Map::GetMapDataDown());
+	tilemap->SetMapDataUp(Game_Map::GetMapDataUp());
+}
+
 void Spriteset_Map::OnTilemapSpriteReady(FileRequestResult*) {
 	if (!Game_Map::GetChipsetName().empty()) {
 		tilemap->SetChipset(Cache::Chipset(Game_Map::GetChipsetName()));
@@ -376,8 +381,7 @@ void Spriteset_Map::OnTilemapSpriteReady(FileRequestResult*) {
 		tilemap->SetChipset(Bitmap::Create(480, 256));
 	}
 
-	tilemap->SetMapDataDown(Game_Map::GetMapDataDown());
-	tilemap->SetMapDataUp(Game_Map::GetMapDataUp());
+	RefreshTerrain();
 	tilemap->SetPassableDown(Game_Map::GetPassagesDown());
 	tilemap->SetPassableUp(Game_Map::GetPassagesUp());
 	tilemap->SetAnimationType(Game_Map::GetAnimationType());

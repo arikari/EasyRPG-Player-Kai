@@ -367,6 +367,12 @@ void Game_Screen::StopWeather() {
 	OnWeatherChanged();
 }
 
+void Game_Screen::RestoreNetplayWeather(std::vector<Particle> saved) {
+	particles = std::move(saved);
+	// Do not initialise new particles or advance either random stream on restore.
+	if (weather) weather->OnWeatherChanged();
+}
+
 void Game_Screen::OnWeatherChanged() {
 	int num_particles = Weather::GetMaxNumParticles(data.weather);
 

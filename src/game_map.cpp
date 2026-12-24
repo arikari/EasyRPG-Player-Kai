@@ -2075,7 +2075,14 @@ int Game_Map::SubstituteUp(int old_id, int new_id) {
 	return DoSubstitute(map_info.upper_tiles, old_id, new_id);
 }
 
+static uint64_t tile_revision = 0;
+
+uint64_t Game_Map::TileRevision() {
+	return tile_revision;
+}
+
 void Game_Map::ReplaceTileAt(int x, int y, int new_id, int layer) {
+	++tile_revision;
 	auto pos = x + y * map->width;
 	auto& layer_vec = layer >= 1 ? map->upper_layer : map->lower_layer;
 	layer_vec[pos] = static_cast<int16_t>(new_id);
