@@ -112,7 +112,7 @@ Bitmap::Bitmap(int width, int height, bool transparent) {
 Bitmap::Bitmap(void *pixels, int width, int height, int pitch, const DynamicFormat& _format) {
 	format = _format;
 	pixman_format = find_format(format);
-	Init(width, height, pixels, pitch, false);
+	Init(width, height, pixels, pitch, pixels == nullptr);
 }
 
 Bitmap::Bitmap(Filesystem_Stream::InputStream stream, bool transparent, uint32_t flags) {
@@ -156,7 +156,7 @@ Bitmap::Bitmap(Filesystem_Stream::InputStream stream, bool transparent, uint32_t
 		}
 	}
 
-	ConvertImage(image_out.width, image_out.height, image_out.pixels, transparent);
+	ConvertImage(image_out.width, image_out.height, image_out.pixels, transparent, flags);
 
 	CheckPixels(flags);
 
@@ -197,7 +197,7 @@ Bitmap::Bitmap(const uint8_t* data, unsigned bytes, bool transparent, uint32_t f
 		}
 	}
 
-	ConvertImage(image_out.width, image_out.height, image_out.pixels, transparent);
+	ConvertImage(image_out.width, image_out.height, image_out.pixels, transparent, flags);
 
 	original_bpp = image_out.bpp;
 
@@ -225,25 +225,31 @@ Bitmap::Bitmap(Bitmap const& source, Rect const& src_rect, bool transparent) {
 }
 
 bool Bitmap::WritePNG(std::ostream& os, bool include_alpha, bool force_opaque) const {
+	if (!include_alpha) return WritePNG(os, GetRect());
 	size_t const width = GetWidth(), height = GetHeight();
-	size_t const stride = width * 4;
 	if (width == 0 || height == 0) return false;
 
 	std::vector<uint32_t> data(width * height);
-	if (include_alpha) {
-		// Preserve raw channels, including RGB under transparent pixels, on either endian.
-		auto* bytes = reinterpret_cast<uint8_t*>(data.data());
-		for (size_t y = 0; y < height; ++y) {
-			for (size_t x = 0; x < width; ++x) {
-				const Color color = GetManiacColorAt(x, y);
-				*bytes++ = color.red;
-				*bytes++ = color.green;
-				*bytes++ = color.blue;
-				*bytes++ = force_opaque ? 255 : color.alpha;
-			}
+	// Preserve raw channels, including RGB under transparent pixels, on either endian.
+	auto* bytes = reinterpret_cast<uint8_t*>(data.data());
+	for (size_t y = 0; y < height; ++y) {
+		for (size_t x = 0; x < width; ++x) {
+			const Color color = GetManiacColorAt(x, y);
+			*bytes++ = color.red;
+			*bytes++ = color.green;
+			*bytes++ = color.blue;
+			*bytes++ = force_opaque ? 255 : color.alpha;
 		}
-		return ImagePNG::Write(os, width, height, data.data(), true);
 	}
+	return ImagePNG::Write(os, width, height, data.data(), true);
+}
+
+bool Bitmap::WritePNG(std::ostream& os, Rect const& src_rect) const {
+	if (src_rect.width <= 0 || src_rect.height <= 0) return false;
+	size_t const width = src_rect.width, height = src_rect.height;
+	size_t const stride = width * 4;
+
+	std::vector<uint32_t> data(width * height);
 
 #ifdef WORDS_BIGENDIAN
 	auto format = PIXMAN_r8g8b8;
@@ -251,11 +257,19 @@ bool Bitmap::WritePNG(std::ostream& os, bool include_alpha, bool force_opaque) c
 	auto format = PIXMAN_b8g8r8;
 #endif
 
+	if (GetTransparent()) {
+#ifdef WORDS_BIGENDIAN
+		format = PIXMAN_r8g8b8a8;
+#else
+		format = PIXMAN_a8b8g8r8;
+#endif
+	}
+
 	auto dst = PixmanImagePtr{pixman_image_create_bits(format, width, height, &data.front(), stride)};
 	pixman_image_composite32(PIXMAN_OP_SRC, bitmap.get(), NULL, dst.get(),
-							 0, 0, 0, 0, 0, 0, width, height);
+							 src_rect.x, src_rect.y, 0, 0, 0, 0, width, height);
 
-	return ImagePNG::Write(os, width, height, &data.front());
+	return ImagePNG::Write(os, width, height, &data.front(), GetTransparent());
 }
 
 size_t Bitmap::GetSize() const {
@@ -267,12 +281,16 @@ size_t Bitmap::GetSize() const {
 }
 
 ImageOpacity Bitmap::ComputeImageOpacity() const {
+	if (!GetTransparent()) {
+		return ImageOpacity::Opaque;
+	}
+
 	bool all_opaque = true;
 	bool all_transp = true;
 	bool alpha_1bit = true;
 
 	auto* p = reinterpret_cast<const uint32_t*>(pixels());
-	const auto mask = pixel_format.rgba_to_uint32_t(0, 0, 0, 0xFF);
+	const auto mask = format.rgba_to_uint32_t(0, 0, 0, 0xFF);
 
 	int n = static_cast<size_t>(pitch()) * height() / sizeof(uint32_t);
 	for (int i = 0; i < n; ++i ) {
@@ -292,6 +310,10 @@ ImageOpacity Bitmap::ComputeImageOpacity() const {
 }
 
 ImageOpacity Bitmap::ComputeImageOpacity(Rect rect) const {
+	if (!GetTransparent()) {
+		return ImageOpacity::Opaque;
+	}
+
 	bool all_opaque = true;
 	bool all_transp = true;
 	bool alpha_1bit = true;
@@ -301,7 +323,7 @@ ImageOpacity Bitmap::ComputeImageOpacity(Rect rect) const {
 
 	auto* p = reinterpret_cast<const uint32_t*>(pixels());
 	const int stride = pitch() / sizeof(uint32_t);
-	const auto mask = pixel_format.rgba_to_uint32_t(0, 0, 0, 0xFF);
+	const auto mask = format.rgba_to_uint32_t(0, 0, 0, 0xFF);
 
 	int xend = (rect.x + rect.width);
 	int yend = (rect.y + rect.height);
@@ -1425,18 +1447,37 @@ void Bitmap::Init(int width, int height, void* data, int pitch, bool destroy) {
 		pixman_image_set_destroy_function(bitmap.get(), destroy_func, data);
 }
 
-void Bitmap::ConvertImage(int& width, int& height, void*& pixels, bool transparent) {
+void Bitmap::ConvertImage(int& width, int& height, void*& pixels, bool transparent, uint32_t flags) {
 	const DynamicFormat& img_format = transparent ? image_format : opaque_image_format;
 
 	// premultiply alpha
-	for (int y = 0; y < height; y++) {
-		uint8_t* dst = (uint8_t*) pixels + y * width * 4;
-		for (int x = 0; x < width; x++) {
-			uint8_t &r = *dst++;
-			uint8_t &g = *dst++;
-			uint8_t &b = *dst++;
-			uint8_t &a = *dst++;
-			MultiplyAlpha(r, g, b, a);
+	if ((flags & Flag_SystemBgPreserveColor) == 0) {
+		for (int y = 0; y < height; y++) {
+			uint8_t* dst = (uint8_t*) pixels + y * width * 4;
+			for (int x = 0; x < width; x++) {
+				uint8_t &r = *dst++;
+				uint8_t &g = *dst++;
+				uint8_t &b = *dst++;
+				uint8_t &a = *dst++;
+				MultiplyAlpha(r, g, b, a);
+			}
+		}
+	} else {
+		for (int y = 0; y < height; y++) {
+			uint8_t* dst = (uint8_t*) pixels + y * width * 4;
+			for (int x = 0; x < width; x++) {
+				uint8_t &r = *dst++;
+				uint8_t &g = *dst++;
+				uint8_t &b = *dst++;
+				uint8_t &a = *dst++;
+
+				// Skip alpha calculation for 32x32 system background graphic
+				if (x < 32 && y < 32) {
+					continue;
+				}
+
+				MultiplyAlpha(r, g, b, a);
+			}
 		}
 	}
 
@@ -1716,6 +1757,17 @@ void Bitmap::Clear() {
 		std::fill(maniac_pixels.begin(), maniac_pixels.end(), Color{});
 		++maniac_revision;
 	}
+}
+
+void Bitmap::SetClipRect(Rect const& rect) {
+	pixman_region32_t region;
+	pixman_region32_init_rect(&region, rect.x, rect.y, rect.width, rect.height);
+	pixman_image_set_clip_region32(bitmap.get(), &region);
+	pixman_region32_fini(&region);
+}
+
+void Bitmap::ResetClipRect() {
+	pixman_image_set_clip_region32(bitmap.get(), nullptr);
 }
 
 void Bitmap::ClearRect(Rect const& dst_rect) {

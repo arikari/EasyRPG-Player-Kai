@@ -24,7 +24,9 @@
 #include "string_view.h"
 #include <cstdint>
 #include <limits>
+#include <lcf/span.h>
 #include <string>
+#include <utility>
 
 /**
  * Game_Variables class.
@@ -34,11 +36,14 @@ public:
 	using Var_t = int32_t;
 	using Variables_t = std::vector<Var_t>;
 
+	/** Called with the ID and the new value before a variable is written: false keeps the old value */
+	using WriteHook = bool (*)(int, Var_t);
+
 	static constexpr int max_warnings = 10;
-	static constexpr Var_t min_2k = -999999;
-	static constexpr Var_t max_2k = 999999;
-	static constexpr Var_t min_2k3 = -9999999;
-	static constexpr Var_t max_2k3 = 9999999;
+	static constexpr Var_t min_2k = -999'999;
+	static constexpr Var_t max_2k = 999'999;
+	static constexpr Var_t min_2k3 = -9'999'999;
+	static constexpr Var_t max_2k3 = 9'999'999;
 
 	Game_Variables(Var_t minval, Var_t maxval);
 
@@ -47,10 +52,21 @@ public:
 
 	void SetLowerLimit(size_t limit);
 
+	/**
+	 * Sets a function that is called before a variable is changed (DynRPG onSetVariable).
+	 * Not called by SetData, GetWritableRange and operations that reorder or copy
+	 * variables (e.g. sort, shuffle and swap of the Maniac Patch).
+	 *
+	 * @return the previous hook
+	 */
+	WriteHook SetWriteHook(WriteHook hook);
+
 	Var_t Get(int variable_id) const;
 	Var_t GetIndirect(int variable_id) const;
 	Var_t GetWithMode(int id, int mode) const;
 	std::vector<Var_t> GetRange(int variable_id, int length);
+	lcf::Span<const Var_t> GetRangeView(int variable_id, int length);
+	lcf::Span<Var_t> GetWritableRange(int variable_id, int length);
 
 	Var_t Set(int variable_id, Var_t value);
 	/** Writable raw slot for Maniac commands whose assignment bypasses the configured value bounds. */
@@ -132,6 +148,10 @@ public:
 	void BitShiftLeftArray(int first_id_a, int last_id_a, int first_id_b);
 	void BitShiftRightArray(int first_id_a, int last_id_a, int first_id_b);
 	void SwapArray(int first_id_a, int last_id_a, int first_id_b);
+	void DerefArray(int first_id_a, int last_id_a, int first_id_b);
+	void SortSyncRange(int first_id, int last_id, int sync_id, bool asc);
+	void ShuffleSyncRange(int first_id, int last_id, int sync_id);
+	void ReverseRange(int first_id, int last_id);
 
 	std::string_view GetName(int _id) const;
 
@@ -161,9 +181,18 @@ private:
 		void WriteRangeVariable(const int first_id, const int last_id, int var_id, F&& op);
 	template <typename F>
 		void WriteArray(const int first_id_a, const int last_id_a, const int first_id_b, F&& op);
+	// Variants of WriteRange and WriteArray with a write hook: out of line,
+	// so that the loops without a hook stay small enough to be inlined
+	template <typename V, typename F>
+		EP_NOINLINE void WriteRangeHook(const int first_id, const int last_id, V&& value, F&& op);
+	template <typename F>
+		EP_NOINLINE void WriteArrayHook(const int first_id_a, const int last_id_a, const int first_id_b, F&& op);
+
+	EP_ALWAYS_INLINE void Write(int index, Var_t value);
 
 	Variables_t _variables;
 	Var_t _maniac_zero_variable = 0;
+	WriteHook write_hook = nullptr;
 	Var_t _min = 0;
 	Var_t _max = 0;
 	size_t lower_limit = 0;
@@ -189,6 +218,18 @@ inline const Game_Variables::Variables_t& Game_Variables::GetData() const {
 
 inline void Game_Variables::SetLowerLimit(size_t limit) {
 	lower_limit = limit;
+}
+
+inline Game_Variables::WriteHook Game_Variables::SetWriteHook(WriteHook hook) {
+	return std::exchange(write_hook, hook);
+}
+
+EP_ALWAYS_INLINE void Game_Variables::Write(int index, Var_t value) {
+	// The hook may write variables too: index the vector after it
+	if (EP_UNLIKELY(write_hook) && !write_hook(index + 1, value)) {
+		return;
+	}
+	_variables[index] = value;
 }
 
 inline int Game_Variables::GetSize() const {

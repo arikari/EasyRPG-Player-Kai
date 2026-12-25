@@ -32,6 +32,7 @@
 #include "game_pictures.h"
 #include "battle_animation.h"
 #include "game_battle.h"
+#include "game_dynrpg.h"
 #include <lcf/reader_util.h>
 #include "spriteset_battle.h"
 #include "output.h"
@@ -182,8 +183,12 @@ AsyncOp Game_Battle::UpdateManiacCommonEvents() {
 	const auto update = [](BattleCommonEvent& entry, bool once) {
 		if (!entry.interpreter) {
 			entry.interpreter = std::make_shared<Game_Interpreter_Battle>(once);
-			Game_CommonEvent event(entry.id);
-			entry.interpreter->Push(&event);
+			const auto& event = *lcf::ReaderUtil::GetElement(lcf::Data::commonevents, entry.id);
+			if (once) {
+				entry.interpreter->Push<InterpreterExecutionType::BattleStart, InterpreterEventType::CommonEvent>(event.event_commands, entry.id);
+			} else {
+				entry.interpreter->Push<InterpreterExecutionType::BattleParallel, InterpreterEventType::CommonEvent>(event.event_commands, entry.id);
+			}
 		}
 		// A nested hook can retire the scene; keep this invocation alive until it returns.
 		auto current = entry.interpreter;
@@ -323,6 +328,9 @@ void Game_Battle::UpdateAtbGauges() {
 	const int max_atb = Game_Battler::GetMaxAtbGauge();
 	const bool native_maniac = Player::IsPatchManiac();
 
+	// RPG::battleSpeed of the DynRPG patch (ApplyBattleSpeedSetting)
+	const int battle_speed = Player::IsPatchDynRpg() ? Main_Data::game_dynrpg->GetBattleSpeed() : 100;
+
 	for (auto* bat: battlers) {
 		// RPG_RT always updates atb for non-hidden enemies, even if they can't act.
 		// We don't update ATB for battlers with a pending battle algo
@@ -341,6 +349,10 @@ void Game_Battle::UpdateAtbGauges() {
 					: 275000 - cur_atb;
 				const auto multiplier = std::max(1.0, static_cast<double>(distance) / 55000.0);
 				increment = Utils::RoundTo<int>(multiplier * increment);
+			}
+
+			if (battle_speed != 100) {
+				increment = increment * battle_speed / 100;
 			}
 
 			ManiacBattleHook(

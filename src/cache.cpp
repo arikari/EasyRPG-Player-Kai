@@ -36,14 +36,15 @@
 #include "map_data.h"
 #include <lcf/data.h>
 #include "game_clock.h"
+#include "game_dynrpg.h"
 #include "translation.h"
 #include "image_png.h"
 
 using namespace std::chrono_literals;
 
 namespace {
-	std::string MakeHashKey(std::string_view folder_name, std::string_view filename, bool transparent) {
-		return ToString(folder_name) + ":" + ToString(filename) + ":" + (transparent ? "T" : " ");
+	std::string MakeHashKey(std::string_view folder_name, std::string_view filename, bool transparent, uint32_t extra_flags = 0) {
+		return fmt::format("{}:{}:{}:{}", folder_name, filename, transparent, extra_flags);
 	}
 
 	std::string MakeTileHashKey(std::string_view chipset_name, int id) {
@@ -166,6 +167,7 @@ namespace {
 			Battlecharset,
 			Battleweapon,
 			Frame,
+			DynRpgAsset,
 			END
 		};
 
@@ -174,6 +176,7 @@ namespace {
 	using DummyRenderer = BitmapRef(*)();
 
 	template<Material::Type T> BitmapRef DrawCheckerboard();
+	template<Material::Type T> BitmapRef CreateEmpty();
 
 	BitmapRef DummySystem() {
 		return Bitmap::Create(system_h, sizeof(system_h), true, Bitmap::Flag_System | Bitmap::Flag_ReadOnly);
@@ -205,6 +208,8 @@ namespace {
 		{ "BattleCharSet", DrawCheckerboard<Material::Battlecharset>, true, 144, 144, 384, 384, true, false },
 		{ "BattleWeapon", DrawCheckerboard<Material::Battleweapon>, true, 192, 192, 512, 512, true, false },
 		{ "Frame", DrawCheckerboard<Material::Frame>, true, 320, 320, 240, 240, true, true },
+		// No directory: the path starts at the game folder. A missing image is empty, not a checkerboard over the screen
+		{ "", CreateEmpty<Material::DynRpgAsset>, true, 1, 640, 1, 480, false, true },
 	};
 
 	template<Material::Type T>
@@ -243,7 +248,7 @@ namespace {
 	}
 
 	template<Material::Type T>
-	BitmapRef LoadBitmap(std::string_view filename, bool transparent) {
+	BitmapRef LoadBitmap(std::string_view filename, bool transparent, uint32_t extra_flags = 0) {
 		static_assert(Material::REND < T && T < Material::END, "Invalid material.");
 		const Spec& s = spec[T];
 
@@ -254,7 +259,8 @@ namespace {
 
 		BitmapRef bmp;
 
-		const auto key = MakeHashKey(s.directory, filename, transparent);
+		const auto key = MakeHashKey(s.directory, filename, transparent, extra_flags);
+
 		auto it = cache.find(key);
 		if (it == cache.end()) {
 			if (filename == CACHE_DEFAULT_BITMAP) {
@@ -277,6 +283,7 @@ namespace {
 					auto flags = Bitmap::Flag_ReadOnly | (
 							T == Material::Chipset ? Bitmap::Flag_Chipset :
 							T == Material::System ? Bitmap::Flag_System : 0);
+					flags |= extra_flags;
 					if ((T == Material::Picture || T == Material::Chipset) && Player::IsPatchManiac()) flags |= Bitmap::Flag_ManiacPicture;
 					std::unique_ptr<ImagePNG::PictureLoader> loader;
 					if constexpr (T == Material::Picture) {
@@ -330,8 +337,14 @@ namespace {
 
 			// EasyRPG extensions add support for large charsets; size is spoofed to ignore the error
 			if (!filename.empty() && filename.front() == '$' && T == Material::Charset && Player::HasEasyRpgExtensions()) {
-				w = 288;
-				h = 256;
+				w = min_w;
+				h = min_h;
+			}
+
+			// Maniac Patch adds support for more colors; size is spoofed to ignore the error
+			if (T == Material::System && Player::IsPatchManiac()) {
+				w = min_w;
+				h = min_h;
 			}
 
 			if (w < min_w || max_w < w || h < min_h || max_h < h) {
@@ -344,10 +357,10 @@ namespace {
 	}
 
 	template<Material::Type T>
-	BitmapRef LoadBitmap(std::string_view f) {
+	BitmapRef LoadBitmap(std::string_view f, uint32_t extra_flags = 0) {
 		static_assert(Material::REND < T && T < Material::END, "Invalid material.");
 		const Spec& s = spec[T];
-		return LoadBitmap<T>(f, s.transparent);
+		return LoadBitmap<T>(f, s.transparent, extra_flags);
 	}
 }
 
@@ -379,6 +392,11 @@ BitmapRef Cache::Charset(std::string_view file) {
 
 BitmapRef Cache::Chipset(std::string_view file) {
 	return LoadBitmap<Material::Chipset>(file);
+}
+
+BitmapRef Cache::DynRpgAsset(std::string_view file, bool transparent) {
+	// Plugins differ in whether they pass the extension
+	return LoadBitmap<Material::DynRpgAsset>(DynRpg::StripImageExtension(ToString(file)), transparent);
 }
 
 BitmapRef Cache::Faceset(std::string_view file) {
@@ -467,8 +485,13 @@ BitmapRef Cache::Title(std::string_view file) {
 	return LoadBitmap<Material::Title>(file);
 }
 
-BitmapRef Cache::System(std::string_view file) {
-	return LoadBitmap<Material::System>(file);
+BitmapRef Cache::System(std::string_view file, bool bg_preserve_transparent_color) {
+	uint32_t flags = 0;
+	if (bg_preserve_transparent_color || Player::IsRPG2k()) {
+		flags = Bitmap::Flag_SystemBgPreserveColor;
+	}
+
+	return LoadBitmap<Material::System>(file, flags);
 }
 
 BitmapRef Cache::Exfont() {
@@ -543,7 +566,7 @@ BitmapRef Cache::Tile(std::string_view filename, int tile_id) {
 	} else { return it->second.lock(); }
 }
 
-BitmapRef Cache::SpriteEffect(const BitmapRef& src_bitmap, const Rect& rect, bool flip_x, bool flip_y, const Tone& tone, const Color& blend) {
+BitmapRef Cache::SpriteEffect(const BitmapRef& src_bitmap, const Rect& rect, bool flip_x, bool flip_y, const Tone& tone, const Color& blend, bool invalidate) {
 	std::string id = ToString(src_bitmap->GetId());
 
 	if (id.empty()) {
@@ -565,7 +588,7 @@ BitmapRef Cache::SpriteEffect(const BitmapRef& src_bitmap, const Rect& rect, boo
 
 	const auto it = cache_effects.find(key);
 
-	if (it == cache_effects.end() || it->second.expired()) {
+	if (it == cache_effects.end() || it->second.expired() || invalidate) {
 		BitmapRef bitmap_effects;
 
 		auto create = [&rect] () -> BitmapRef {
@@ -603,6 +626,16 @@ BitmapRef Cache::SpriteEffect(const BitmapRef& src_bitmap, const Rect& rect, boo
 	} else { return it->second.lock(); }
 }
 
+void Cache::Invalidate(std::string_view section) {
+	for (auto it = cache.begin(); it != cache.end(); ) {
+		if (StartsWith(it->first, section)) {
+			it = cache.erase(it);
+		} else {
+			++it;
+		}
+	}
+}
+
 void Cache::Clear() {
 	picture_preload.reset();
 	picture_preload_key.clear();
@@ -637,9 +670,9 @@ void Cache::SetSystem2Name(std::string filename) {
 	system2_name = std::move(filename);
 }
 
-BitmapRef Cache::System() {
+BitmapRef Cache::System(bool bg_preserve_transparent_color) {
 	if (!system_name.empty()) {
-		return Cache::System(system_name);
+		return Cache::System(system_name, bg_preserve_transparent_color);
 	} else {
 		return nullptr;
 	}
@@ -650,8 +683,8 @@ BitmapRef Cache::SysBlack() {
 	return system_black;
 }
 
-BitmapRef Cache::SystemOrBlack() {
-	auto system = Cache::System();
+BitmapRef Cache::SystemOrBlack(bool bg_preserve_transparent_color) {
+	auto system = Cache::System(bg_preserve_transparent_color);
 	if (system) {
 		return system;
 	}

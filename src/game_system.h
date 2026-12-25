@@ -28,6 +28,7 @@
 #include <lcf/rpg/savesystem.h>
 #include "color.h"
 #include "point.h"
+#include "player.h"
 #include "transition.h"
 #include "string_view.h"
 #include "async_handler.h"
@@ -122,6 +123,13 @@ public:
 	 * @return Whether Bgm played once
 	 */
 	bool BgmPlayedOnce();
+
+	/**
+	 * Returns the playback position of the BGM in the unit the game expects.
+	 *
+	 * @return position of the BGM
+	 */
+	int BgmGetTicks();
 
 	/**
 	 * Plays a Sound.
@@ -468,6 +476,17 @@ public:
 	bool HasManiacMapStartup() const { return maniac_loaded && !maniac_startup_complete; }
 	bool AdvanceManiacMapStartup();
 
+	void SetFastForwardText(bool enabled);
+	bool IsFastForwardText() const;
+
+	void SetMessageMouseEnabled(bool disabled);
+	bool IsMessageMouseEnabled() const;
+
+	void SetBattleOrigin(int origin);
+	int GetBattleOrigin() const;
+
+
+
 private:
 	std::string InelukiReadLink(Filesystem_Stream::InputStream& stream);
 	void ResetManiacFaceInterval();
@@ -497,6 +516,10 @@ private:
 	int maniac_face_frame_elapsed = 0;
 	int maniac_face_frame_limit = 0;
 	bool maniac_face_return_leg = false;
+
+	// Game options that are not saved
+	bool maniac_fast_forward_text = false;
+	bool message_mouse = false;
 };
 
 inline bool Game_System::HasSystemGraphic() {
@@ -591,10 +614,16 @@ inline bool Game_System::GetMessageEventMessageActive() {
 }
 
 inline bool Game_System::IsLoadedThisFrame() const {
-	return loaded_frame_count + 1 == data.frame_count;
+	return loaded_frame_count != 0 && loaded_frame_count + 1 == data.frame_count;
 }
 
 inline Game_System::AtbMode Game_System::GetAtbMode() {
+	if (data.atb_mode == lcf::rpg::SaveSystem::AtbMode_atb_unspecified) {
+		return Player::IsEnglish() ?
+			lcf::rpg::SaveSystem::AtbMode_atb_wait :
+			lcf::rpg::SaveSystem::AtbMode_atb_active;
+	}
+
 	return static_cast<Game_System::AtbMode>(data.atb_mode);
 }
 
@@ -603,7 +632,8 @@ inline void Game_System::SetAtbMode(AtbMode m) {
 }
 
 inline void Game_System::ToggleAtbMode() {
-	data.atb_mode = !data.atb_mode;
+	data.atb_mode = (GetAtbMode() == lcf::rpg::SaveSystem::AtbMode_atb_active ?
+		lcf::rpg::SaveSystem::AtbMode_atb_wait : lcf::rpg::SaveSystem::AtbMode_atb_active);
 }
 
 inline const lcf::rpg::Music& Game_System::GetBeforeBattleMusic() {
@@ -698,5 +728,28 @@ inline bool Game_System::GetAllowMenu() {
 	return data.menu_allowed;
 }
 
+inline void Game_System::SetFastForwardText(bool enabled) {
+	maniac_fast_forward_text = enabled;
+}
+
+inline bool Game_System::IsFastForwardText() const {
+	return maniac_fast_forward_text;
+}
+
+inline void Game_System::SetMessageMouseEnabled(bool enabled) {
+	message_mouse = enabled;
+}
+
+inline bool Game_System::IsMessageMouseEnabled() const {
+	return message_mouse;
+}
+
+inline void Game_System::SetBattleOrigin(int origin) {
+	data.maniac_battle_origin = origin;
+}
+
+inline int Game_System::GetBattleOrigin() const {
+	return data.maniac_battle_origin;
+}
 
 #endif

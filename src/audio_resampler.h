@@ -21,6 +21,7 @@
 // Headers
 // Don't remove the system.h include, prevents heap corruption for automake (preprocessor defines)
 #include "audio_decoder.h"
+#include "audio_decoder_base.h"
 #include "system.h"
 #include <string>
 #include <memory>
@@ -87,9 +88,9 @@ public:
 	/**
 	 * Obtains the volume of the wrapped decoder.
 	 *
-	 * @return current volume (from 0 - 100)
+	 * @return pair of current left-right volume (from 0 - 100)
 	 */
-	int GetVolume() const override;
+	StereoVolume GetVolume() const override;
 
 	/**
 	 * Sets the current volume of the wrapped decoder.
@@ -144,6 +145,17 @@ public:
 	int GetLoopCount() const override;
 
 	/**
+	 * Gets the current pan/balance of the underlying decoder.
+	 * 0 = full left, 50 = center, 100 = full right
+	 */
+	int GetBalance() const override;
+
+	/**
+	 * Sets the pan/balance of the underlying decoder.
+	 */
+	void SetBalance(int new_balance) override;
+
+	/**
 	 * Wraps the tell function of the contained decoder
 	 *
 	 * @return Position in the stream
@@ -153,7 +165,7 @@ public:
 	/**
 	 * Wraps the GetTicks Function of the contained decoder
 	 *
-	 * @return Amount of MIDI ticks.
+	 * @return Amount of MIDI ticks or sample frames.
 	 */
 	int GetTicks() const override;
 
@@ -172,13 +184,24 @@ public:
 	void Update(std::chrono::microseconds delta) override;
 
 	/**
-	 * Retrieves the format of the audio decoder.
+	 * Retrieves the format of the resampler. Use GetSourceFormat for the
+	 * format of the original decoder.
 	 *
 	 * @param frequency Filled with the audio frequency
 	 * @param format Filled with the audio format
 	 * @param channels Filled with the amount of channels
 	 */
 	void GetFormat(int& frequency, AudioDecoder::Format& format, int& channels) const override;
+
+	/**
+	 * Like GetFormat but reports the format of the source file, ignoring the
+	 * resampler.
+	 *
+	 * @param frequency Filled with the audio frequency
+	 * @param format Filled with the audio format
+	 * @param channels Filled with the amount of channels
+	 */
+	void GetSourceFormat(int& frequency, AudioDecoder::Format& format, int& channels) const override;
 
 	/**
 	 * Requests a certain frame format from the resampler.

@@ -279,8 +279,8 @@ void Spriteset_Map::ReplaceDownTileAt(int x, int y, int tile_id, bool disable_au
 }
 
 void Spriteset_Map::ReplaceUpAt(int x, int y, int tile_index) {
+	if (tile_index < 0 || tile_index >= NUM_UPPER_TILES) tile_index = 0;
 	tile_index += BLOCK_F_INDEX;
-	if (tile_index >= NUM_UPPER_TILES + BLOCK_F_INDEX) tile_index = BLOCK_F_INDEX;
 
 	auto tile_id = IndexToChipId(tile_index);
 	tilemap->SetMapTileDataUpAt(x, y, tile_id);
@@ -368,6 +368,11 @@ void Spriteset_Map::CreateAirshipShadowSprite(bool create_x_clone, bool create_y
 	}
 }
 
+void Spriteset_Map::RefreshTerrain() {
+	tilemap->SetMapDataDown(Game_Map::GetMapDataDown());
+	tilemap->SetMapDataUp(Game_Map::GetMapDataUp());
+}
+
 void Spriteset_Map::OnTilemapSpriteReady(FileRequestResult*) {
 	if (!Game_Map::GetChipsetName().empty()) {
 		tilemap->SetChipset(Cache::Chipset(Game_Map::GetChipsetName()));
@@ -376,8 +381,7 @@ void Spriteset_Map::OnTilemapSpriteReady(FileRequestResult*) {
 		tilemap->SetChipset(Bitmap::Create(480, 256));
 	}
 
-	tilemap->SetMapDataDown(Game_Map::GetMapDataDown());
-	tilemap->SetMapDataUp(Game_Map::GetMapDataUp());
+	RefreshTerrain();
 	tilemap->SetPassableDown(Game_Map::GetPassagesDown());
 	tilemap->SetPassableUp(Game_Map::GetPassagesUp());
 	tilemap->SetAnimationType(Game_Map::GetAnimationType());
@@ -423,12 +427,16 @@ void Spriteset_Map::CalculateMapRenderOffset() {
 
 void Spriteset_Map::CalculatePanoramaRenderOffset() {
 	// Resolution hack for Panorama
+	// If the map is too small to fit in the screen, add an offset corresponding to the black border's size
 	if (Player::game_config.fake_resolution.Get()) {
-		if (Game_Map::Parallax::FakeXPosition()) {
-			panorama->SetRenderOx((Player::screen_width - SCREEN_TARGET_WIDTH) / 2);
+		int map_width_in_pixels = Game_Map::GetTilesX() * TILE_SIZE;
+		if (map_width_in_pixels < Player::screen_width) {
+			panorama->SetRenderOx((Player::screen_width - map_width_in_pixels) / 2);
 		}
-		if (Game_Map::Parallax::FakeYPosition()) {
-			panorama->SetRenderOy((Player::screen_height - SCREEN_TARGET_HEIGHT) / 2);
+
+		int map_height_in_pixels = Game_Map::GetTilesY() * TILE_SIZE;
+		if (map_height_in_pixels < Player::screen_height) {
+			panorama->SetRenderOy((Player::screen_height - map_height_in_pixels) / 2);
 		}
 	}
 }

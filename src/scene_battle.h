@@ -85,6 +85,9 @@ public:
 	void SetManiacBattleCommands(bool row_disabled, int options);
 	bool IsManiacRowDisabled() const { return maniac_row_disabled; }
 
+	/** @return whether the battle allows escape, as set by the Enemy Encounter command */
+	bool IsEscapeAllowed() const;
+
 	void UpdateScreen();
 	void UpdateBattlers();
 	void UpdateUi();
@@ -148,7 +151,6 @@ protected:
 	virtual void SetState(Scene_Battle::State new_state) = 0;
 
 	bool IsWindowMoving();
-	bool IsEscapeAllowed() const;
 	virtual bool IsEscapeAllowedFromOptionWindow() const { return IsEscapeAllowed(); }
 	bool IsManiacPartyCancelSuppressed() const;
 

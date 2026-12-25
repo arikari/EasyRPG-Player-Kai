@@ -131,7 +131,7 @@ android {
 allprojects {
     repositories {
         maven {
-            url 'https://maven.google.com'
+            url = 'https://maven.google.com'
         }
     }
 }

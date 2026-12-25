@@ -21,6 +21,7 @@ public class Game implements Comparable<Game> {
     private String title = "";
     /** Bytes of the title string in an unspecified encoding */
     private byte[] titleRaw = null;
+    private String titleEncoding = "auto";
     /** Human readable version of the game directory. Shown in the game browser
      *  when the specific setting is enabled.
      */
@@ -168,7 +169,8 @@ public class Game implements Comparable<Game> {
      * @return The encoding number or "auto" when not configured (for use via JNI)
      */
     public String getEncodingCode() {
-        return getEncoding().getRegionCode();
+        Encoding encoding = getEncoding();
+        return encoding == Encoding.AUTO ? titleEncoding : encoding.getRegionCode();
     }
 
     public Bitmap getTitleScreen() {
@@ -206,7 +208,7 @@ public class Game implements Comparable<Game> {
     public static Game fromCacheEntry(Context context, String cache) {
         String[] entries = cache.split(String.valueOf(escapeCode));
 
-        if (entries.length != 7) {
+        if (entries.length != 8) {
             return null;
         }
 
@@ -219,7 +221,13 @@ public class Game implements Comparable<Game> {
         }
 
         String savePath = entries[0];
-        DocumentFile gameFolder = DocumentFile.fromTreeUri(context, Uri.parse(entries[1]));
+        DocumentFile gameFolder = null;
+        try {
+            gameFolder = DocumentFile.fromTreeUri(context, Uri.parse(entries[1]));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+
         if (gameFolder == null) {
             return null;
         }
@@ -241,6 +249,7 @@ public class Game implements Comparable<Game> {
         Game g = new Game(entries[1], savePath, titleScreen, parsedProjectType);
         g.setTitle(title);
         g.titleRaw = titleRaw;
+        g.titleEncoding = entries[7];
 
         if (g.titleRaw != null) {
             g.reencodeTitle();
@@ -254,7 +263,7 @@ public class Game implements Comparable<Game> {
     public String toCacheEntry() {
         StringBuilder sb = new StringBuilder();
 
-        // Cache structure: savePath | gameFolderPath | gameFolderName | title | titleRaw | titleScreen | projectType
+        // Cache structure: savePath | gameFolderPath | gameFolderName | title | titleRaw | titleScreen | projectType | titleEncoding
         sb.append(savePath); // 0
         sb.append(escapeCode);
         sb.append(gameFolderPath); // 1
@@ -279,6 +288,8 @@ public class Game implements Comparable<Game> {
         }
         sb.append(escapeCode);
         sb.append(projectType.ordinal()); // 6
+        sb.append(escapeCode);
+        sb.append(titleEncoding); // 7
 
         return sb.toString();
     }

@@ -17,8 +17,8 @@
 
 // Headers
 #include <cstdint>
+#include <limits>
 #include <map>
-#include <type_traits>
 #include <vector>
 #include <iterator>
 
@@ -28,11 +28,16 @@
 #include "main_data.h"
 
 #ifdef HAVE_FREETYPE
+#ifndef __PS4__
 #  include <ft2build.h>
+#else
+#  include <proto-include.h>
+#endif
 #  include FT_FREETYPE_H
 #  include FT_BITMAP_H
 #  include FT_MODULE_H
 #  include FT_TRUETYPE_TABLES_H
+#  include FT_FONT_FORMATS_H
 #endif
 
 #ifdef HAVE_HARFBUZZ
@@ -45,6 +50,7 @@
 #include "bitmapfont.h"
 #include "generated/bitmapfont_small.h"
 
+#include "bitmapfont.h"
 #include "filefinder.h"
 #include "output.h"
 #include "font.h"
@@ -53,6 +59,7 @@
 #include "cache.h"
 #include "player.h"
 #include "compiler.h"
+#include "game_clock.h"
 
 #if defined(_WIN32) && defined(HAVE_FREETYPE)
 #  ifndef NOMINMAX
@@ -81,9 +88,8 @@ namespace {
 			return wqy;
 		}
 		else {
-			static BitmapFontGlyph const replacement_glyph = { 65533, true, { 96, 240, 504, 924, 1902, 3967, 4031, 1982, 1020, 440, 240, 96 } };
 			Output::Debug("glyph not found: {:#x}", uint32_t(code));
-			return &replacement_glyph;
+			return &BITMAPFONT_REPLACEMENT_GLYPH;
 		}
 	}
 
@@ -99,6 +105,12 @@ namespace {
 		return Player::IsCJK() ? BitmapLocale::Cjk : BitmapLocale::Western;
 	}
 
+	BitmapFontGlyph const* find_baekmuk_glyph(char32_t code) {
+		// Korean
+		auto* baekmuk = find_glyph(BITMAPFONT_BAEKMUK, code);
+		return baekmuk != NULL ? baekmuk : find_fallback_glyph(code);
+	}
+
 	BitmapFontGlyph const* find_gothic_glyph(char32_t code) {
 		if (GetBitmapLocale() == BitmapLocale::SimplifiedChinese) {
 			if (auto* symbol = find_glyph(BITMAPFONT_WQY_SYMBOLS, code)) return symbol;
@@ -107,8 +119,9 @@ namespace {
 				return wqy;
 			}
 		}
+		// Shinonome Gothic -> Baekmuk (Korean) -> Fallback (WQY)
 		auto* gothic = find_glyph(SHINONOME_GOTHIC, code);
-		return gothic != NULL ? gothic : find_fallback_glyph(code);
+		return gothic != NULL ? gothic : find_baekmuk_glyph(code);
 	}
 
 	BitmapFontGlyph const* find_mincho_glyph(char32_t code) {
@@ -119,11 +132,13 @@ namespace {
 				return wqy;
 			}
 		}
+		// Shinonome Mincho -> Shinonome Gothic (see above)
 		auto* mincho = find_glyph(SHINONOME_MINCHO, code);
 		return mincho == NULL ? find_gothic_glyph(code) : mincho;
 	}
 
 	BitmapFontGlyph const* find_rmg2000_glyph(char32_t code) {
+		// rmg2000 -> ttyp0 -> Shinonome Mincho (see above)
 		auto* rmg2000 = find_glyph(BITMAPFONT_RMG2000, code);
 		if (rmg2000 != NULL) {
 			return rmg2000;
@@ -141,6 +156,7 @@ namespace {
 	}
 
 	BitmapFontGlyph const* find_ttyp0_glyph(char32_t code) {
+		// ttyp0 -> Shinonome Gothic (see above)
 		auto* ttyp0 = find_glyph(BITMAPFONT_TTYP0, code);
 		if (ttyp0 != NULL) {
 			return ttyp0;
@@ -169,6 +185,27 @@ namespace {
 
 #ifdef HAVE_FREETYPE
 	FT_Library library = nullptr;
+
+	static bool IsBetterFontSize(int candidate, int current_best, int target_size) {
+		// When the font is not scalable, this helper function is used to find
+
+		// the closest smaller font height. When there is no smaller height,
+
+		// it picks the minimum.
+		if (current_best < 0) {
+			return true;
+		}
+		bool cand_fits = (candidate <= target_size);
+		bool best_fits = (current_best <= target_size);
+
+		if (cand_fits != best_fits) {
+			return cand_fits;
+		}
+		if (cand_fits) {
+			return candidate > current_best;
+		}
+		return candidate < current_best;
+	}
 
 	struct FTFont final : public Font  {
 		FTFont(Filesystem_Stream::InputStream is, int size, bool bold, bool italic);
@@ -382,6 +419,55 @@ FTFont::FTFont(Filesystem_Stream::InputStream is, int size, bool bold, bool ital
 		return;
 	}
 
+	if (face->num_faces > 1) {
+		// When there are multiple faces and the font is not scalable try to load the face where the size is closest
+		// (required for BitmapFonts)
+		if (!FT_HAS_COLOR(face) && !FT_IS_SCALABLE(face)) {
+			auto num_faces = face->num_faces;
+			FT_Done_Face(face);
+			face = nullptr;
+
+			// Find a predefined height that is as close as possible to the requested height
+			int best_height = -1;
+
+			// Stores the best match
+			FT_Face best_face = nullptr;
+
+			for (FT_Long i = 0; i < num_faces; ++i) {
+				if (FT_New_Memory_Face(library, ft_buffer.data(), ft_buffer.size(), i, &face) != 0) {
+					continue;
+				}
+
+				for (int j = 0; j < face->num_fixed_sizes; ++j) {
+					int face_height = face->available_sizes[j].height;
+
+					if (IsBetterFontSize(face_height, best_height, size)) {
+						best_height = face_height;
+
+						// Throw away previous best_face
+						if (best_face && face != best_face) {
+							FT_Done_Face(best_face);
+						}
+
+						best_face = face;
+					}
+				}
+
+				// If this face is not the new best throw it away
+				if (face != best_face) {
+					FT_Done_Face(face);
+					face = nullptr;
+				}
+			}
+
+			face = best_face;
+
+			if (face == nullptr) {
+				return;
+			}
+		}
+	}
+
 	if (face->num_charmaps > 0) {
 		// Force unicode charmap
 		if (FT_Select_Charmap(face, FT_ENCODING_UNICODE) != 0) {
@@ -395,6 +481,32 @@ FTFont::FTFont(Filesystem_Stream::InputStream is, int size, bool bold, bool ital
 	if (!strcmp(face->family_name, "RM2000") || !strcmp(face->family_name, "RMG2000")) {
 		// Workaround for bad kerning in RM2000 and RMG2000 fonts
 		rm2000_workaround = true;
+	} else if (!FT_HAS_COLOR(face) && FT_HAS_FIXED_SIZES(face)) {
+		auto font_format = FT_Get_Font_Format(face);
+		if (!strcmp(font_format, "Windows FNT")) {
+			static constexpr std::array<std::pair<char32_t, int>, 4> glyphs = {{
+				{ 'h', 6},
+				{ 'l', 4},
+				{ 'I', 15},
+				{ ' ', 15}
+			}};
+			// Check some metrics to identify custom fonts which were based
+			// on the broken RM2000 font & thus also need the same workaround
+			rm2000_workaround = true;
+			for (size_t i = 0; i < glyphs.size(); ++i) {
+				auto glyph_index = FT_Get_Char_Index(face, std::get<0>(glyphs[i]));
+
+				if (glyph_index == 0 || FT_Load_Glyph(face, glyph_index, FT_LOAD_MONOCHROME | FT_LOAD_TARGET_MONO) != FT_Err_Ok) {
+					rm2000_workaround = false;
+					break;
+				}
+				auto advance_x = Utils::RoundTo<int>(face->glyph->advance.x / 64.0);
+				if (advance_x != std::get<1>(glyphs[i])) {
+					rm2000_workaround = false;
+					break;
+				}
+			}
+		}
 	}
 }
 
@@ -451,10 +563,10 @@ Rect FTFont::vGetSize(char32_t glyph) const {
 		// When it is a color font check if the glyph is a color glyph
 		// If it is not then reload the glyph monochrome
 		if (face->glyph->bitmap.pixel_mode != FT_PIXEL_MODE_BGRA) {
-			load_glyph(FT_LOAD_MONOCHROME | FT_LOAD_TARGET_MONO);
+			load_glyph(FT_LOAD_MONOCHROME | FT_LOAD_TARGET_MONO | FT_LOAD_NO_AUTOHINT);
 		}
 	} else {
-		if (!load_glyph(FT_LOAD_MONOCHROME | FT_LOAD_TARGET_MONO)) {
+		if (!load_glyph(FT_LOAD_MONOCHROME | FT_LOAD_TARGET_MONO | FT_LOAD_NO_AUTOHINT)) {
 			if (fallback_font) {
 				auto guard = fallback_font->ApplyStyle(current_style);
 				return fallback_font->vGetSize(glyph);
@@ -467,8 +579,10 @@ Rect FTFont::vGetSize(char32_t glyph) const {
 	FT_GlyphSlot slot = face->glyph;
 
 	Point advance;
-	advance.x = Utils::RoundTo<int>(slot->advance.x / 64.0);
-	advance.y = Utils::RoundTo<int>(slot->advance.y / 64.0);
+	// TrueType default rounding is "Round to Grid" (RTG) which matches the
+	// behaviour of std::round
+	advance.x = std::round(slot->advance.x / 64.0);
+	advance.y = std::round(slot->advance.y / 64.0);
 
 	if (EP_UNLIKELY(rm2000_workaround)) {
 		advance.x = 6;
@@ -525,10 +639,10 @@ Font::GlyphRet FTFont::vRenderShaped(char32_t glyph) const {
 		// If it is not then rerender the glyph monochrome
 		// FIXME: This is inefficient
 		if (face->glyph->bitmap.pixel_mode != FT_PIXEL_MODE_BGRA) {
-			render_glyph(FT_LOAD_MONOCHROME | FT_LOAD_TARGET_MONO, FT_RENDER_MODE_MONO);
+			render_glyph(FT_LOAD_MONOCHROME | FT_LOAD_TARGET_MONO | FT_LOAD_NO_AUTOHINT, FT_RENDER_MODE_MONO);
 		}
 	} else {
-		if (!render_glyph(FT_LOAD_MONOCHROME | FT_LOAD_TARGET_MONO, FT_RENDER_MODE_MONO)) {
+		if (!render_glyph(FT_LOAD_MONOCHROME | FT_LOAD_TARGET_MONO | FT_LOAD_NO_AUTOHINT, FT_RENDER_MODE_MONO)) {
 			if (fallback_font) {
 				auto guard = fallback_font->ApplyStyle(current_style);
 				return fallback_font->vRender(glyph);
@@ -570,8 +684,8 @@ Font::GlyphRet FTFont::vRenderShaped(char32_t glyph) const {
 	Point advance;
 	Point offset;
 
-	advance.x = Utils::RoundTo<int>(slot->advance.x / 64.0);
-	advance.y = Utils::RoundTo<int>(slot->advance.y / 64.0);
+	advance.x = std::round(slot->advance.x / 64.0);
+	advance.y = std::round(slot->advance.y / 64.0);
 	offset.x = slot->bitmap_left;
 	offset.y = slot->bitmap_top - baseline_offset;
 
@@ -617,10 +731,10 @@ std::vector<Font::ShapeRet> FTFont::vShape(std::u32string_view txt) const {
 			advance.y = s.height;
 			ret.push_back({txt[info.cluster], advance, offset, true});
 		} else {
-			advance.x = Utils::RoundTo<int>(pos.x_advance / 64.0);
-			advance.y = Utils::RoundTo<int>(pos.y_advance / 64.0);
-			offset.x = Utils::RoundTo<int>(pos.x_offset / 64.0);
-			offset.y = Utils::RoundTo<int>(pos.y_offset / 64.0);
+			advance.x = std::round(pos.x_advance / 64.0);
+			advance.y = std::round(pos.y_advance / 64.0);
+			offset.x = std::round(pos.x_offset / 64.0);
+			offset.y = std::round(pos.y_offset / 64.0);
 			ret.push_back({static_cast<char32_t>(info.codepoint), advance, offset, false});
 		}
 	}
@@ -638,9 +752,46 @@ void FTFont::vApplyStyle(const Style& style) {
 }
 
 void FTFont::SetSize(int height, bool create) {
+	// FreeType only supports exact bitmap strike matching, it never picks the
+	// closest strike on its own. For bitmap fonts we therefore select the
+	// strike whose height is closest to the requested height ourselves.
+	auto select_closest = [&]() {
+		FT_Error err;
+		if (face->num_fixed_sizes > 0) {
+			int best = 0;
+			int best_height = -1;
+			for (int j = 0; j < face->num_fixed_sizes; ++j) {
+				int face_height = static_cast<int>(face->available_sizes[j].height);
+				if (IsBetterFontSize(face_height, best_height, height)) {
+					best_height = face_height;
+					best = j;
+				}
+			}
+			err = FT_Select_Size(face, best);
+		} else {
+			err = FT_Set_Pixel_Sizes(face, 0, height);
+		}
+
+		if (err != FT_Err_Ok) {
+			Output::Debug("Couldn't select size {} for font {}", height, ToString(GetName()));
+		}
+	};
+
+	// Ascender (in font units) used for the size normalization. Used to
+	// compute the baseline so it matches the Windows GDI metrics.
+	int baseline_units = 0;
+
 	if (FT_HAS_COLOR(face)) {
-		// FIXME: Find the best size
-		FT_Select_Size(face, 0);
+		if (FT_HAS_FIXED_SIZES(face)) {
+			// Color bitmap font (CBDT/CBLC): use the strike closest to the requested size
+			select_closest();
+		} else {
+			// Scalable color font (COLR/CPAL): scale like a normal outline font
+			auto err = FT_Set_Pixel_Sizes(face, 0, height);
+			if (err != FT_Err_Ok) {
+				Output::Debug("Couldn't set pixel size {} for font {}", height, ToString(GetName()));
+			}
+		}
 	} else if (FT_IS_SCALABLE(face)) {
 		// Calculate the pt size from px
 		auto table_os2 = static_cast<TT_OS2*>(FT_Get_Sfnt_Table(face, ft_sfnt_os2));
@@ -650,8 +801,10 @@ void FTFont::SetSize(int height, bool create) {
 			int units;
 			if (table_os2->usWinAscent + table_os2->usWinDescent == 0) {
 				units = table_hori->Ascender - table_hori->Descender;
+				baseline_units = table_hori->Ascender;
 			} else {
 				units = table_os2->usWinAscent + table_os2->usWinDescent;
+				baseline_units = table_os2->usWinAscent;
 			}
 
 			int pt = FT_MulDiv(face->units_per_EM, height, units);
@@ -662,9 +815,13 @@ void FTFont::SetSize(int height, bool create) {
 			height = std::max<int>(1, pt);
 		}
 
-		FT_Set_Pixel_Sizes(face, 0, height);
+		auto err = FT_Set_Pixel_Sizes(face, 0, height);
+		if (err != FT_Err_Ok) {
+			Output::Debug("Couldn't set pixel size {} for font {}", height, ToString(GetName()));
+		}
 	} else {
-		FT_Set_Pixel_Sizes(face, 0, face->available_sizes->height);
+		// Non-scalable bitmap font (FON, BDF, etc.): use the closest to the requested size
+		select_closest();
 	}
 
 #ifdef HAVE_HARFBUZZ
@@ -675,12 +832,21 @@ void FTFont::SetSize(int height, bool create) {
 		hb_font_destroy(hb_font);
 	}
 	hb_font = hb_ft_font_create_referenced(face);
+	// Match load flags so the shaping picks the Bitmap Font
+	hb_ft_font_set_load_flags(hb_font, FT_LOAD_MONOCHROME | FT_LOAD_TARGET_MONO | FT_LOAD_NO_AUTOHINT);
 	hb_ft_font_set_funcs(hb_font);
 #endif
 
-	baseline_offset = static_cast<int>(FT_MulFix(face->ascender, face->size->metrics.y_scale) / 64);
+	// For scalable fonts the baseline picked matching the Windows GDI metric
+	// For bitmap fonts (FON, BDF, etc.) use ascender from the metrics.
+	if (baseline_units > 0) {
+		baseline_offset = static_cast<int>(FT_MulFix(baseline_units, face->size->metrics.y_scale) / 64);
+	} else {
+		baseline_offset = static_cast<int>(face->size->metrics.ascender / 64);
+	}
+
 	if (baseline_offset == 0) {
-		// FIXME: Becomes 0 for FON files. How is the baseline calculated for them?
+		// Fallback when metrics are broken
 		baseline_offset = static_cast<int>(height * (10.0 / 12.0));
 	}
 }
@@ -1128,7 +1294,7 @@ bool Font::RenderImpl(Bitmap& dest, int const x, int const y, const Bitmap& sys,
 		if (current_style.draw_gradient) {
 			// When the glyph is large the system graphic color mask will be outside the rectangle
 			// Move the mask slightly up to avoid this
- 			if (glyph_height > 12) {
+			if (glyph_height > 12) {
 				// Slightly too large -> Apply an offset
 				src_y -= glyph_height - 12;
 			}
@@ -1209,26 +1375,25 @@ FontRef Font::exfont = std::make_shared<ExFont>();
 Font::GlyphRet ExFont::vRender(char32_t glyph) const {
 	if (EP_UNLIKELY(!bm)) { bm = Bitmap::Create(WIDTH, HEIGHT, true); }
 	auto exfont = Cache::Exfont();
+	bm->Clear();
 
-	bool is_lower = (glyph >= 'a' && glyph <= 'z');
-	bool is_upper = (glyph >= 'A' && glyph <= 'Z');
+	// Glyph contains two packed coordinates (YX, 8 bits each)
+	int x = glyph & 0xFF;
+	int y = (glyph >> 8) & 0xFF;
+	Rect rect = Rect(x * WIDTH, y * HEIGHT, WIDTH, HEIGHT);
 
-	if (!is_lower && !is_upper) {
-		// Invalid ExFont
+	if (rect.x + rect.width > exfont->GetWidth() || rect.y + rect.height > exfont->GetHeight()) {
+		// Coordinates are out of bounds for the ExFont sheet
 		return { bm, {WIDTH, 0}, {0, 0}, false };
 	}
 
-	glyph = is_lower ? (glyph - 'a' + 26) : (glyph - 'A');
-
-	Rect const rect((glyph % 13) * WIDTH, (glyph / 13) * HEIGHT, WIDTH, HEIGHT);
-	bm->Clear();
 	bm->Blit(0, 0, *exfont, rect, Opacity::Opaque());
 
 	// EasyRPG Extension: Support for colored ExFont
 	bool has_color = false;
 	const auto* pixels = reinterpret_cast<uint8_t*>(bm->pixels());
-	// For performance reasons only check the red channel of every 4th pixel (16 = 4 * 4 RGBA pixel) for color
-	for (int i = 0; i < bm->pitch() * bm->height(); i += 16) {
+	// For performance reasons only check the red channel of every pixel for color
+	for (int i = 0; i < bm->pitch() * bm->height(); i += 4) {
 		auto pixel = pixels[i];
 		if (pixel != 0 && pixel != 255) {
 			has_color = true;

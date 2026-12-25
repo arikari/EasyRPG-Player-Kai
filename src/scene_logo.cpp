@@ -217,7 +217,7 @@ std::vector<std::vector<uint8_t>> Scene_Logo::LoadLogos() {
 		}
 	}
 
-#ifndef EMSCRIPTEN
+#ifndef __EMSCRIPTEN__
 	if (logos.empty()) {
 		// Attempt reading Logos from RPG_RT.exe (not supported on Emscripten)
 		auto exeis = FileFinder::Game().OpenFile(EXE_NAME);

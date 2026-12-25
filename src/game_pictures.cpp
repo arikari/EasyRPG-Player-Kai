@@ -21,6 +21,7 @@
 #include <cstring>
 #include <zlib.h>
 #include "bitmap.h"
+#include "lcf/rpg/savepicture.h"
 #include "options.h"
 #include "cache.h"
 #include "output.h"
@@ -34,6 +35,7 @@
 #include "scene.h"
 #include "drawable_mgr.h"
 #include "sprite_picture.h"
+#include "game_runtime_patches.h"
 #include "maniac_picture_renderer.h"
 
 static int32_t SignedPictureBits(uint32_t bits) {
@@ -193,12 +195,12 @@ std::vector<lcf::rpg::SavePicture> Game_Pictures::GetSaveData() const {
 	save.reserve(data_size);
 
 	for (auto& pic: pictures) {
-		auto data = pic->data;
+		auto data = pic->OnSave();
 		if (Player::IsPatchManiac()) {
 			data.time_left = std::max(0, data.time_left);
 			data.maniac_picture_active = true;
 		}
-		if (Player::IsPatchManiac() && pic->bitmap_modified && pic->sprite && pic->sprite->GetBitmap()) {
+		if (Player::IsPatchManiac() && !pic->IsCanvas() && pic->bitmap_modified && pic->sprite && pic->sprite->GetBitmap()) {
 			const auto& bitmap = *pic->sprite->GetBitmap();
 			const int64_t bytes = static_cast<int64_t>(bitmap.GetWidth()) * bitmap.GetHeight() * 4;
 			if (bytes <= 0 || bytes > INT32_MAX) Output::Error("Mutable picture {} exceeds save image dimensions", data.ID);
@@ -320,6 +322,10 @@ int Game_Pictures::GetDefaultNumberOfPictures() {
 		return 20;
 	}
 	return 0;
+}
+
+int Game_Pictures::GetPictureCount() const {
+	return static_cast<int>(pictures.size());
 }
 
 Game_Pictures::Picture& Game_Pictures::GetPicture(int id) {
@@ -545,11 +551,6 @@ bool Game_Pictures::Show(int id, const ShowParams& params) {
 			pic.sprite->UpdateManiacPixels();
 			return true;
 		}
-		if (pic.sprite && !pic.data.name.empty()) {
-			// When the name is empty the current image buffer is reused by ShowPicture command (Used by Yume2kki)
-			// In all other cases hide the current image until replaced while doing an Async load
-			pic.sprite->SetVisible(false);
-		}
 		RequestPictureSprite(pic);
 		return true;
 	}
@@ -739,9 +740,9 @@ void Game_Pictures::Picture::Erase() {
 		sprite->ResetManiacPixels();
 	}
 	if (IsWindowAttached()) {
-		data.easyrpg_type = lcf::rpg::SavePicture::EasyRpgType_default;
 		Main_Data::game_windows->Erase(data.ID);
 	}
+	data.easyrpg_type = lcf::rpg::SavePicture::EasyRpgType_default;
 }
 
 void Game_Pictures::Erase(int id) {
@@ -767,7 +768,7 @@ void Game_Pictures::EraseAll() {
 
 bool Game_Pictures::Picture::Exists() const {
 	// Incompatible with the Yume2kki edge-case that uses empty filenames
-	return !data.name.empty() || (bitmap_modified && sprite && sprite->GetBitmap());
+	return !data.name.empty() || !IsNormalPicture() || (bitmap_modified && sprite && sprite->GetBitmap());
 }
 
 void Game_Pictures::Picture::CreateSprite() {
@@ -796,6 +797,7 @@ void Game_Pictures::RequestPictureSprite(Picture& pic, bool apply_origin) {
 	if (name.empty()) {
 		if (Player::IsPatchManiac() && pic.data.maniac_image_flags >> 24 == 2 && !pic.bitmap_modified)
 			pic.RestoreModifiedBitmap();
+		else if (Player::IsPatchManiac() && !pic.bitmap_modified) pic.LoadCanvas();
 		return;
 	}
 
@@ -1144,6 +1146,9 @@ void Game_Pictures::Picture::ApplyOrigin(bool is_move) {
 	}
 	}
 
+	x = std::floor(x);
+	y = std::floor(y);
+
 	if (!is_move) {
 		data.current_x = x;
 		data.current_y = y;
@@ -1152,6 +1157,9 @@ void Game_Pictures::Picture::ApplyOrigin(bool is_move) {
 	}
 	data.finish_x = x;
 	data.finish_y = y;
+
+	// Origin was applied, prevent applying again in later calls
+	origin = 0;
 }
 
 void Game_Pictures::Picture::OnMapScrolled(int dx16, int dy16) {
@@ -1198,6 +1206,126 @@ void Game_Pictures::Picture::AttachWindow(const Window_Base& window) {
 	ApplyOrigin(false);
 }
 
+void Game_Pictures::Picture::LoadCanvas() {
+	if (data.maniac_image_data.empty()) {
+		return;
+	}
+
+	// Size is stored in the (unused in later 2k3) current_bot_trans, wtf?
+	std::array<uint32_t, 2> dim;
+	std::memcpy(dim.data(), &data.current_bot_trans, 8);
+
+	// Image data is a compressed buffer (deflate)
+	auto& compressed = data.maniac_image_data;
+	z_stream strm{};
+	strm.next_in = const_cast<Bytef*>(compressed.data());
+	strm.avail_in = static_cast<uInt>(compressed.size());
+
+	if (inflateInit(&strm) != Z_OK) {
+		Output::Warning("LoadCanvas (Pic {}}: inflateInit failed", data.ID);
+		return;
+	}
+
+	std::vector<unsigned char> output;
+	const size_t CHUNK_SIZE = 16384;
+	unsigned char temp[CHUNK_SIZE];
+
+	int ret;
+	do {
+		strm.next_out = temp;
+		strm.avail_out = CHUNK_SIZE;
+
+		ret = inflate(&strm, Z_NO_FLUSH);
+
+		if (ret != Z_OK && ret != Z_STREAM_END) {
+			inflateEnd(&strm);
+			Output::Warning("LoadCanvas (Pic {}}: inflate failed (err={})", data.ID, ret);
+			return;
+		}
+
+		size_t bytes_produced = CHUNK_SIZE - strm.avail_out;
+		output.insert(output.end(), temp, temp + bytes_produced);
+	} while (ret != Z_STREAM_END);
+
+	inflateEnd(&strm);
+
+	if (output.size() != dim[0] * dim[1] * 4) {
+		Output::Warning("LoadCanvas (Pic {}): Wrong buffer size", data.ID);
+		return;
+	}
+
+	// Convert from Maniac Patch format to our screen format
+	auto format = format_B8G8R8A8_a().format();
+	auto bmp = Bitmap::Create(output.data(), dim[0], dim[1], dim[0] * 4, format);
+	CreateSprite();
+	sprite->SetBitmap(Bitmap::Create(*bmp, bmp->GetRect()));
+	data.maniac_image_data = {}; // Save memory
+	data.easyrpg_type = lcf::rpg::SavePicture::EasyRpgType_canvas;
+	sprite->OnPictureShow();
+	sprite->SetVisible(true);
+}
+
+lcf::rpg::SavePicture Game_Pictures::Picture::OnSave() const {
+	auto save_data = data;
+
+	if (IsCanvas()) {
+		// Write compressed image data into the savefile
+		auto& bitmap = *sprite->GetBitmap();
+
+		// Convert from our screen format to Maniac Patch format
+		auto format = format_B8G8R8A8_a().format();
+		auto bmp_out = Bitmap::Create(nullptr, bitmap.width(), bitmap.height(), bitmap.width() * 4, format);
+		bmp_out->Blit(0, 0, bitmap, bitmap.GetRect(), Opacity::Opaque());
+
+		// Compress
+		z_stream strm{};
+		strm.next_in = reinterpret_cast<Bytef*>(bmp_out->pixels());
+		strm.avail_in = static_cast<uInt>(bmp_out->pitch() * bmp_out->height());
+
+		if (deflateInit(&strm, Z_DEFAULT_COMPRESSION) != Z_OK) {
+			Output::Warning("LoadCanvas (Pic {}}: deflateInit failed", data.ID);
+			return {};
+		}
+
+		std::vector<unsigned char> output;
+		const size_t CHUNK_SIZE = 16384;
+		unsigned char temp[CHUNK_SIZE];
+
+		int ret;
+		do {
+			strm.next_out = temp;
+			strm.avail_out = CHUNK_SIZE;
+
+			ret = deflate(&strm, Z_FINISH);
+
+			if (ret != Z_OK && ret != Z_STREAM_END) {
+				deflateEnd(&strm);
+				Output::Warning("LoadCanvas (Pic {}}: deflate failed", data.ID);
+				return {};
+			}
+
+			size_t bytes_produced = CHUNK_SIZE - strm.avail_out;
+			output.insert(output.end(), temp, temp + bytes_produced);
+		} while (ret != Z_STREAM_END);
+
+		deflateEnd(&strm);
+
+		// Save the data
+		save_data.maniac_image_data = output;
+
+		std::array<uint32_t, 2> dim;
+		dim[0] = bitmap.width();
+		dim[1] = bitmap.height();
+		std::memcpy(&save_data.current_bot_trans, dim.data(), 8);
+	}
+
+	return save_data;
+}
+
+bool Game_Pictures::Picture::IsNormalPicture() const {
+	return data.easyrpg_type == lcf::rpg::SavePicture::EasyRpgType_default;
+}
+
 void Game_Pictures::Picture::AttachManiacTextBitmap(const BitmapRef& bitmap) {
 	if (!bitmap) return;
 	request_id = {};
@@ -1216,6 +1344,10 @@ void Game_Pictures::Picture::AttachManiacTextBitmap(const BitmapRef& bitmap) {
 
 bool Game_Pictures::Picture::IsWindowAttached() const {
 	return data.easyrpg_type == lcf::rpg::SavePicture::EasyRpgType_window;
+}
+
+bool Game_Pictures::Picture::IsCanvas() const {
+	return data.easyrpg_type == lcf::rpg::SavePicture::EasyRpgType_canvas;
 }
 
 void Game_Pictures::Picture::Update(bool is_battle, bool prepare_pixels) {
@@ -1329,7 +1461,9 @@ void Game_Pictures::Picture::Update(bool is_battle, bool prepare_pixels) {
 
 	// Update rotation
 	if (data.effect_mode == lcf::rpg::SavePicture::Effect_rotation) {
-		data.current_rotation += data.current_effect_power;
+		if (!RuntimePatches::PowerMode2003::ApplyPictureRotation(data)) {
+			data.current_rotation += data.current_effect_power;
+		}
 	}
 
 	// Update waver phase
@@ -1433,4 +1567,66 @@ void Game_Pictures::Picture::SetNonEffectParams(const Params& params, bool set_p
 
 int Game_Pictures::Picture::NumSpriteSheetFrames() const {
 	return static_cast<int32_t>(static_cast<uint32_t>(data.spritesheet_cols) * static_cast<uint32_t>(data.spritesheet_rows));
+}
+
+void Game_Pictures::MovePicture(int src_id, int dst_id) {
+	if (src_id == dst_id) {
+		return;
+	}
+
+	// Delete the destination, then swap
+	if (dst_id > 0) {
+		auto& dst_pic = GetPicture(dst_id);
+		dst_pic.Erase();
+	}
+
+	SwapPicture(src_id, dst_id);
+}
+
+void Game_Pictures::SwapPicture(int id1, int id2) {
+	if (id1 == id2 || (id1 <= 0 && id2 <= 0)) {
+		return;
+	}
+
+	auto max_id = std::max(id1, id2);
+	GetPicture(max_id); // Preallocate to ensure references are stable
+
+	Picture bad_pic{0}; // Sentinel when one of the pictures is invalid
+
+	auto* src_pic = &bad_pic;
+	auto* dst_pic = &bad_pic;
+
+	if (id1 > 0) {
+		src_pic = &GetPicture(id1);
+	} else {
+		bad_pic = Picture(id1);
+	}
+
+	if (id2 > 0) {
+		dst_pic = &GetPicture(id2);
+	} else {
+		bad_pic = Picture(id2);
+	}
+
+	// Handle Window Data (String Pictures)
+	if (src_pic->IsWindowAttached() || dst_pic->IsWindowAttached()) {
+		Main_Data::game_windows->SwapWindow(id1, id2);
+	}
+
+	std::swap(src_pic->data.ID, dst_pic->data.ID);
+	if (id2 <= 0) src_pic->sprite.reset();
+	if (id1 <= 0) dst_pic->sprite.reset();
+
+	// Cancel pending requests and restart them
+	if (src_pic->IsRequestPending()) {
+		RequestPictureSprite(*src_pic);
+	}
+
+	if (dst_pic->IsRequestPending()) {
+		RequestPictureSprite(*dst_pic);
+	}
+
+	std::swap(*src_pic, *dst_pic);
+	if (id1 > 0 && src_pic->sprite) src_pic->sprite->SetPictureId(id1);
+	if (id2 > 0 && dst_pic->sprite) dst_pic->sprite->SetPictureId(id2);
 }

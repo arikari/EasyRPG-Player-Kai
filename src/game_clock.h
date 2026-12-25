@@ -45,15 +45,25 @@ public:
 	template <typename R, typename P>
 	static void SleepFor(std::chrono::duration<R,P> dt);
 
-	/** Get the target frames per second for the game simulation */
+	/**
+	 * Get the target frames per second for the game simulation.
+	 * Use this for everything that must run at the speed of the game.
+	 * Use DEFAULT_FPS for framerate independent behaviours such as global
+	 * timers.
+	 */
 	static int GetTargetGameFps();
+
+	/**
+	 * Set the target frames per second for the game simulation
+	 * @param fps new game fps
+	 */
 	static void SetTargetGameFps(int fps);
 
 	/** Get the amount of time each logical frame should take */
 	static duration GetTargetGameTimeStep();
 
 	/** Get the timestep for a given frames per second value */
-	static constexpr duration TimeStepFromFps(int fps);
+	static duration TimeStepFromFps(int fps);
 
 	/** Get the name of the underlying clock type */
 	static constexpr const char* Name();
@@ -139,7 +149,7 @@ inline Game_Clock::duration Game_Clock::GetTargetGameTimeStep() {
 	return std::max(duration(1), TimeStepFromFps(GetTargetGameFps()));
 }
 
-constexpr Game_Clock::duration Game_Clock::TimeStepFromFps(int fps) {
+inline Game_Clock::duration Game_Clock::TimeStepFromFps(int fps) {
 	auto ns = std::chrono::nanoseconds(std::chrono::seconds(1)) / fps;
 	return std::chrono::duration_cast<Game_Clock::duration>(ns);
 }

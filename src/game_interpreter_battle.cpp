@@ -45,6 +45,8 @@
 #include <emscripten.h>
 #endif
 
+using namespace Game_Interpreter_Shared;
+
 enum BranchBattleSubcommand {
 	eOptionBranchBattleElse = 1
 };
@@ -270,7 +272,7 @@ int Game_Interpreter_Battle::ScheduleNextPage(lcf::rpg::TroopPageCondition::Flag
 			continue;
 		}
 		Clear();
-		Push(page.event_commands, 0, false, Player::IsPatchManiac() ? page.ID : 0);
+		Push<ExecutionType::Action, EventType::BattleEvent>(page.event_commands, 0, Player::IsPatchManiac() ? page.ID : 0);
 		if (Player::IsPatchManiac()) {
 			auto& frame = GetFrame();
 			frame.maniac_event_info = 0x40;
@@ -342,7 +344,7 @@ bool Game_Interpreter_Battle::CommandCallCommonEvent(lcf::rpg::EventCommand cons
 		return true;
 	}
 
-	Push(common_event);
+	Push<ExecutionType::Call>(common_event);
 
 	return true;
 }
@@ -353,16 +355,25 @@ bool Game_Interpreter_Battle::CommandForceFlee(lcf::rpg::EventCommand const& com
 	}
 
 	const bool maniac = Player::IsPatchManiac();
-	const bool check = maniac ? (com.parameters[2] & 1) != 0 : com.parameters[2] == 0;
+	// RPG_RT: Does nothing when the battle does not allow escape
+	auto* scene_battle = static_cast<Scene_Battle*>(Scene::Find(Scene::Battle).get());
+	if (!maniac && scene_battle && !scene_battle->IsEscapeAllowed()) {
+		return true;
+	}
+
+	// "Ignore if the target is surrounded": The party does not flee in a pincer attack
+	// and the enemies do not flee in a surround attack
+	bool ignore_surrounded = (com.parameters[2] & (maniac ? 1 : -1)) != 0;
+	const auto cond = Game_Battle::GetBattleCondition();
 
 	switch (com.parameters[0]) {
 	case 0:
-		if (!check || Game_Battle::GetBattleCondition() != lcf::rpg::System::BattleCondition_pincers) {
+		if (!ignore_surrounded || cond != lcf::rpg::System::BattleCondition_pincers) {
 			if (!maniac || Game_Battle::RequestManiacForceFlee()) this->force_flee_enabled = true;
 		}
 		break;
 	case 1:
-		if (!check || Game_Battle::GetBattleCondition() != lcf::rpg::System::BattleCondition_surround) {
+		if (!ignore_surrounded || cond != lcf::rpg::System::BattleCondition_surround) {
 			int num_escaped = 0;
 			for (auto* enemy: Main_Data::game_enemyparty->GetEnemies()) {
 				if (enemy->Exists()) {
@@ -377,7 +388,8 @@ bool Game_Interpreter_Battle::CommandForceFlee(lcf::rpg::EventCommand const& com
 		}
 		break;
 	case 2:
-		if ((!maniac && !check) || Game_Battle::GetBattleCondition() != lcf::rpg::System::BattleCondition_surround) {
+		// RPG_RT: A single enemy never flees in a surround attack, the box is not read
+		if (cond != lcf::rpg::System::BattleCondition_surround) {
 			const int target = BattleOperand(*this, com, 1, 3);
 			auto* enemy = Main_Data::game_enemyparty->GetEnemy(target);
 			if (!enemy) {
@@ -573,16 +585,11 @@ bool Game_Interpreter_Battle::CommandShowBattleAnimation(lcf::rpg::EventCommand 
 		Game_Battler* battler_target = nullptr;
 
 		if (allies) {
-			if (Player::IsPatchManiac()) {
-				// Maniac selects a party member by actor ID, not party position.
-				if (Main_Data::game_party->IsActorInParty(target)) {
-					battler_target = Main_Data::game_actors->GetActor(target);
-				}
-			} else {
-				// Ordinary 2k3 allies are counted from 1.
-				target -= 1;
-				if (target >= 0 && target < Main_Data::game_party->GetBattlerCount()) {
-					battler_target = &(*Main_Data::game_party)[target];
+			// RPG_RT: The target is the ID of a hero (RPG Maker 2003 lists the heroes of the database),
+			// the animation is only shown when the hero is in the party
+			for (auto* actor: Main_Data::game_party->GetActors()) {
+				if (actor->GetId() == target) {
+					battler_target = actor;
 				}
 			}
 		}
@@ -815,7 +822,7 @@ bool Game_Interpreter_Battle::ManiacBattleHook(ManiacBattleHookType hook_type, i
 	}
 	// The native packet belongs to the calling interpreter before switching
 	// to the hook's independent SELF frame.
-	hook_interpreter->Push(common_event);
+	hook_interpreter->Push<ExecutionType::ManiacHook>(common_event);
 
 	// Necessary to start the sub-event.
 	const auto hook_scene = Scene::instance;

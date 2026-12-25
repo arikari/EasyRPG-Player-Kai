@@ -38,6 +38,15 @@ public:
 	 */
 	Sprite_Picture(int pic_id, Drawable::Flags flags = Drawable::Flags::Default);
 
+	/**
+	 * Synchronize the Picture state with the Sprite state.
+	 * Called by Draw automatically. Use this when an event command requires
+	 * the current state of a Picture without waiting for a repaint.
+	 *
+	 * @return true when the sprite will draw something, false when e.g. not used on the current map
+	 */
+	bool RefreshPictureState();
+
 	void Draw(Bitmap& dst) override;
 
 	struct NetplayPose {
@@ -69,7 +78,14 @@ public:
 	/** @return Height of a single spritesheet frame or the entire width if the picture has no spritesheet */
 	int GetFrameHeight() const;
 
+	int GetPictureId() const;
+
+
 private:
+	void PaintAttachedWindow(Bitmap& bitmap);
+	bool RefreshStandard(int target_width, const lcf::rpg::SavePicture& data, int frames,
+		const Tone& tone, const Color& flash, int shake_x, int shake_y,
+		int reflection, int offset_x, int offset_y);
 	void DrawStandard(Bitmap& dst, const lcf::rpg::SavePicture& data, int frames,
 		const Tone& screen_tone, const Color& flash, int shake_x, int shake_y, int reflection, int offset_x, int offset_y);
 	std::unique_ptr<NetplayPose> netplay_pose;
@@ -87,5 +103,9 @@ private:
 	const bool feature_priority_layers = false;
 	const bool feature_bottom_trans = false;
 };
+
+inline int Sprite_Picture::GetPictureId() const {
+	return pic_id;
+}
 
 #endif

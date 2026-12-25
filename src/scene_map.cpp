@@ -16,7 +16,6 @@
  */
 
 // Headers
-#include "scene_gameover.h"
 #include "scene_map.h"
 #include "scene_battle.h"
 #include "scene_menu.h"
@@ -42,9 +41,6 @@
 #include "transition.h"
 #include "audio.h"
 #include "input.h"
-#include "screen.h"
-#include "scene_load.h"
-#include "output.h"
 #include "game_dynrpg.h"
 
 using namespace std::chrono_literals;

@@ -645,6 +645,7 @@ namespace Game_Map {
 	Game_Vehicle* GetVehicle(Game_Vehicle::Type which);
 	int SubstituteDown(int old_id, int new_id);
 	int SubstituteUp(int old_id, int new_id);
+	uint64_t TileRevision();
 	void ReplaceTileAt(int x, int y, int new_id, int layer);
 
 	int GetTileIdAt(int x, int y, int layer, bool chip_id_or_index = false);
@@ -762,6 +763,14 @@ namespace Game_Map {
 	void SetNeedRefreshForSwitchChange(std::initializer_list<int> switch_ids);
 	void SetNeedRefreshForVarChange(std::initializer_list<int> var_ids);
 
+	/**
+	 * For switches and variables that are changed by DynRPG plugins.
+	 * RPG_RT doesn't notice these changes: The event pages are refreshed by the next
+	 * event command that changes any switch or variable.
+	 */
+	void SetNeedDelayedRefreshForSwitchChange(int switch_id);
+	void SetNeedDelayedRefreshForVarChange(int var_id);
+
 	namespace Parallax {
 		struct Params {
 			std::string name;
@@ -835,12 +844,6 @@ namespace Game_Map {
 		 * the map properties.
 		 */
 		void ClearChangedBG();
-
-		/** @return Whether ox adjustment is required for fake resolution mode */
-		bool FakeXPosition();
-
-		/** @return Whether oy adjustment is required for fake resolution mode */
-		bool FakeYPosition();
 	}
 }
 

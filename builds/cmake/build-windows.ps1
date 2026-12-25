@@ -38,14 +38,24 @@ if (-not (Test-Path -LiteralPath $CMakeExecutable -PathType Leaf)) {
 # option is enabled. Catch the known stale-checkout mismatch before compiling.
 $buildLcf = $cacheLines | Where-Object { $_ -match '^PLAYER_BUILD_LIBLCF:[^=]+=' } | Select-Object -First 1
 $buildLcf = if ($buildLcf) { $buildLcf.Split('=', 2)[1] } else { "OFF" }
+$lcfSource = $cacheLines | Where-Object { $_ -match '^PLAYER_LIBLCF_SOURCE:[^=]+=' } | Select-Object -First 1
+$lcfSource = if ($lcfSource) { $lcfSource.Split('=', 2)[1] } else { Join-Path $SourceDirectory "lib/liblcf" }
 foreach ($argument in $ConfigureArguments) {
+	if ($argument -match '^-DPLAYER_LIBLCF_SOURCE(?::PATH)?=(.+)$') { $lcfSource = $Matches[1] }
 	if ($argument -match '^-DPLAYER_BUILD_LIBLCF(?::BOOL)?=(.+)$') { $buildLcf = $Matches[1] }
 }
-$vendoredSaveSystem = Join-Path $SourceDirectory "lib/liblcf/src/generated/lcf/rpg/savesystem.h"
+$vendoredSaveSystem = Join-Path $lcfSource "src/generated/lcf/rpg/savesystem.h"
 if ($buildLcf -match '^(ON|TRUE|YES|1)$' -and (Test-Path -LiteralPath $vendoredSaveSystem)) {
-	if (-not (Select-String -LiteralPath $vendoredSaveSystem -SimpleMatch 'maniac_face_animation_flags' -Quiet)) {
-		throw "The existing lib/liblcf checkout lacks required Maniac fields. Inspect its local changes, check and apply builds/patches/liblcf-maniac-250921.patch without resetting the checkout, then keep PLAYER_BUILD_LIBLCF=ON. See the Windows build guide."
+	if (-not (Select-String -LiteralPath $vendoredSaveSystem -SimpleMatch 'maniac_options' -Quiet)) {
+		throw "This liblcf predates 0.8.2. Use -DPLAYER_LIBLCF_SOURCE with a separate patched 0.8.2 checkout. See docs/BUILDING.md."
 	}
+	if (-not (Select-String -LiteralPath $vendoredSaveSystem -SimpleMatch 'maniac_face_animation_flags' -Quiet)) {
+		throw "The selected liblcf checkout lacks required Maniac fields. Inspect its local changes, check and apply builds/patches/liblcf-maniac-250921.patch without resetting the checkout, then keep PLAYER_BUILD_LIBLCF=ON. See the Windows build guide."
+	}
+}
+# vcpkg uses CMAKE_BUILD_TYPE when choosing the search order for non-config packages.
+if (-not ($ConfigureArguments -match '^-DCMAKE_BUILD_TYPE[:=]')) {
+	$ConfigureArguments += "-DCMAKE_BUILD_TYPE=$Configuration"
 }
 New-Item -ItemType Directory -Path $BuildDirectory -Force | Out-Null
 

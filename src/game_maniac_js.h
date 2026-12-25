@@ -5,6 +5,7 @@
 #include "span.h"
 #include <cstdint>
 #include <array>
+#include <string>
 #include <vector>
 
 class Game_BaseInterpreterContext;
@@ -14,9 +15,12 @@ namespace Game_ManiacJs {
 	struct InputFramePlan {
 		bool restart = false;
 		bool silent = false;
+		bool live = false;
 		bool close = false;
 		bool precompute = false;
 		int seek = -1;
+		std::string initial_rng;
+		uint32_t maniac_seed = 0;
 		std::array<int, 3> transfer{};
 		std::vector<std::array<int, 2>> inputs;
 	};
@@ -27,6 +31,9 @@ namespace Game_ManiacJs {
 	bool HasInputFrameDriver();
 	InputFramePlan ReadInputFramePlan(int next, bool stopped, bool precompute = false);
 	int TakeNumberInputInitialValue();
+	std::string CaptureNetplayState();
+	void RestoreNetplayState(std::string state);
+	std::string TakeSession();
 	void Reset();
 }
 

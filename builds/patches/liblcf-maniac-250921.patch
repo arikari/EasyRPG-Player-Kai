@@ -1,8 +1,8 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 5ba56ac..c4c0007 100644
+index 4ddd4f1..eac1008 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -107,6 +107,7 @@ set(LCF_SOURCES
+@@ -113,6 +113,7 @@ set(LCF_SOURCES
  	src/generated/lsd_saveactor.cpp
  	src/generated/lsd_savecommonevent.cpp
  	src/generated/lsd_saveeasyrpgdata.cpp
@@ -10,7 +10,7 @@ index 5ba56ac..c4c0007 100644
  	src/generated/lsd_saveeasyrpgtext.cpp
  	src/generated/lsd_saveeasyrpgtext_flags.h
  	src/generated/lsd_saveeasyrpgwindow.cpp
-@@ -167,6 +168,7 @@ set(LCF_SOURCES
+@@ -173,6 +174,7 @@ set(LCF_SOURCES
  	src/generated/rpg_saveactor.cpp
  	src/generated/rpg_savecommonevent.cpp
  	src/generated/rpg_saveeasyrpgdata.cpp
@@ -18,7 +18,7 @@ index 5ba56ac..c4c0007 100644
  	src/generated/rpg_saveeasyrpgtext.cpp
  	src/generated/rpg_saveeasyrpgwindow.cpp
  	src/generated/rpg_saveeventexecframe.cpp
-@@ -266,6 +268,7 @@ set(LCF_HEADERS
+@@ -272,6 +274,7 @@ set(LCF_HEADERS
  	src/generated/lcf/rpg/saveactor.h
  	src/generated/lcf/rpg/savecommonevent.h
  	src/generated/lcf/rpg/saveeasyrpgdata.h
@@ -26,11 +26,17 @@ index 5ba56ac..c4c0007 100644
  	src/generated/lcf/rpg/saveeasyrpgtext.h
  	src/generated/lcf/rpg/saveeasyrpgwindow.h
  	src/generated/lcf/rpg/saveeventexecframe.h
+diff --git a/builds/release-helper.sh b/builds/release-helper.sh
+old mode 100755
+new mode 100644
+diff --git a/builds/sources2buildsystem.pl b/builds/sources2buildsystem.pl
+old mode 100755
+new mode 100644
 diff --git a/generator/csv/enums_easyrpg.csv b/generator/csv/enums_easyrpg.csv
-index c3f269f..a7382a5 100644
+index 7f883b9..2908637 100644
 --- a/generator/csv/enums_easyrpg.csv
 +++ b/generator/csv/enums_easyrpg.csv
-@@ -32,11 +32,23 @@ EventCommand,Code,Maniac_SetGameOption,3018
+@@ -32,12 +32,23 @@ EventCommand,Code,Maniac_SetGameOption,3018
  EventCommand,Code,Maniac_CallCommand,3019
  EventCommand,Code,Maniac_ControlStrings,3020
  EventCommand,Code,Maniac_GetGameInfo,3021
@@ -44,7 +50,7 @@ index c3f269f..a7382a5 100644
  EventCommand,Code,Maniac_ControlTextProcessing,3029
 +EventCommand,Code,Maniac_JavaScript,3030
 +EventCommand,Code,Maniac_JavaScriptContinuation,3031
-+EventCommand,Code,Maniac_ZoomScreen,3032
+ EventCommand,Code,Maniac_Zoom,3032
 +EventCommand,Code,Maniac_Console,3033
 +EventCommand,Code,Maniac_Reserved,3034
 +EventCommand,Code,Maniac_DrawShape,3035
@@ -55,10 +61,10 @@ index c3f269f..a7382a5 100644
  EventPage,ManiacEventInfo,touched,1
  EventPage,ManiacEventInfo,collision,2
 diff --git a/generator/csv/fields.csv b/generator/csv/fields.csv
-index 2e82eaf..ffaf91e 100644
+index 2b840de..db79a07 100644
 --- a/generator/csv/fields.csv
 +++ b/generator/csv/fields.csv
-@@ -725,7 +725,16 @@ SaveSystem,face_id,f,Int32,0x34,0,0,0,
+@@ -725,7 +725,14 @@ SaveSystem,face_id,f,Int32,0x34,0,0,0,
  SaveSystem,face_right,f,Boolean,0x35,False,0,0,bool
  SaveSystem,face_flip,f,Boolean,0x36,False,0,0,bool
  SaveSystem,event_message_active,f,Boolean,0x37,False,0,0,A flag set by RPG_RT when a message is spawned by ShowMessage; ShowChoices; or ShowNumberInput and cleared when message spawned for any other reason.
@@ -70,22 +76,18 @@ index 2e82eaf..ffaf91e 100644
  SaveSystem,music_stopping,f,Boolean,0x3D,False,0,0,Music is being faded out or had been stopped (Play music with the same music as currently playing will restart the music when this flag is set)
 +SaveSystem,maniac_face_frame_delay_range,f,Int32,0x3E,0,0,0,Maniac face animation frame delay random range
 +SaveSystem,maniac_face_animation_flags,f,Int32,0x3F,0,0,0,Maniac face animation flags
-+SaveSystem,maniac_face_width,f,Int32,0x40,0,0,0,Maniac message face cell width override
-+SaveSystem,maniac_face_height,f,Int32,0x41,0,0,0,Maniac message face cell height override
  SaveSystem,title_music,f,Music,0x47,"Music{ """" }",1,0,
  SaveSystem,battle_music,f,Music,0x48,"Music{ """" }",1,0,
  SaveSystem,battle_end_music,f,Music,0x49,"Music{ """" }",1,0,
-@@ -763,7 +772,8 @@ SaveSystem,menu_allowed,f,Boolean,0x7C,True,0,0,
+@@ -763,6 +770,7 @@ SaveSystem,menu_allowed,f,Boolean,0x7C,True,0,0,
  SaveSystem,background,f,String,0x7D,,0,0,string
  SaveSystem,save_count,f,Int32,0x83,0,0,0,
  SaveSystem,save_slot,f,Int32,0x84,1,0,0,
--SaveSystem,atb_mode,f,Enum<SaveSystem_AtbMode>,0x8C,0,0,1,ATB mode of RPG 2003 battle system.
 +SaveSystem,maniac_message_mouse_flags,f,UInt8,0x86,0,0,0,Maniac message mouse flags bit0 disables left and right mouse input
-+SaveSystem,atb_mode,f,Enum<SaveSystem_AtbMode>,0x8C,0,1,1,ATB mode of RPG 2003 battle system.
+ SaveSystem,atb_mode,f,Enum<SaveSystem_AtbMode>,0x8C,-1,0,1,"ATB mode of RPG 2003 battle system. 2k3e sets this to 1, otherwise 0"
  SaveScreen,tint_finish_red,f,Int32,0x01,100,0,0,int
  SaveScreen,tint_finish_green,f,Int32,0x02,100,0,0,int
- SaveScreen,tint_finish_blue,f,Int32,0x03,100,0,0,int
-@@ -794,6 +804,14 @@ SaveScreen,battleanim_active,f,Boolean,0x2E,False,0,0,There is currently a battl
+@@ -794,6 +802,14 @@ SaveScreen,battleanim_active,f,Boolean,0x2E,False,0,0,There is currently a battl
  SaveScreen,battleanim_global,f,Boolean,0x2F,False,0,0,int - battle animation global scope
  SaveScreen,weather,f,Int32,0x30,0,0,0,int
  SaveScreen,weather_strength,f,Int32,0x31,0,0,0,int
@@ -100,7 +102,7 @@ index 2e82eaf..ffaf91e 100644
  SavePicture,name,f,String,0x01,,0,0,string
  SavePicture,start_x,f,Double,0x02,0.0,0,0,X position where picture was originally shown
  SavePicture,start_y,f,Double,0x03,0.0,0,0,Y position where picture was originally shown
-@@ -922,7 +940,7 @@ SaveEventExecState,show_message,f,Boolean,0x04,False,0,0,Show Message command ha
+@@ -922,7 +938,7 @@ SaveEventExecState,show_message,f,Boolean,0x04,False,0,0,Show Message command ha
  SaveEventExecState,abort_on_escape,f,Boolean,0x0B,False,0,0,Flag which is set before a fight if the EnemyEncounter event command had battle_escape_mode set to 1 (abort event on escape). After the fight; the interpreter checks if the battle result was an escape and this flag was set and abort the event in that case.
  SaveEventExecState,wait_movement,f,Boolean,0x0D,False,0,0,Whether Wait for all movement is in effect
  SaveEventExecState,keyinput_wait,f,Boolean,0x15,False,0,0,
@@ -110,7 +112,7 @@ index 2e82eaf..ffaf91e 100644
  SaveEventExecState,keyinput_decision,f,Int32,0x18,0,0,0,Maniac: Mouse Left (Bit 1)
  SaveEventExecState,keyinput_cancel,f,Int32,0x19,0,0,0,Maniac: Mouse Right (Bit 1)
 diff --git a/generator/csv/fields_easyrpg.csv b/generator/csv/fields_easyrpg.csv
-index e59140f..bf5ce47 100644
+index d1bfd16..50f2bc9 100644
 --- a/generator/csv/fields_easyrpg.csv
 +++ b/generator/csv/fields_easyrpg.csv
 @@ -1,14 +1,42 @@
@@ -156,17 +158,16 @@ index e59140f..bf5ce47 100644
  SaveEventExecState,easyrpg_active,f,Boolean,0xC9,False,0,0,When true state of an event is preserved in easyrpg_string and easyrpg_parameters
  SaveEventExecState,easyrpg_string,f,DBString,0xCA,,0,0,Preserved string data of an event
  SaveEventExecState,easyrpg_parameters,f,Vector<Int32>,0xCB,,0,0,Preserved int parameter of an event
-@@ -18,6 +46,9 @@ SavePicture,easyrpg_blend_mode,f,Int32,0xC9,0,0,1,Blend mode to use for blit. Se
- SavePicture,easyrpg_type,f,Enum<EasyRpgPictureType>,0xCA,0,0,1,Type of this picture
+@@ -19,6 +47,8 @@ SavePicture,easyrpg_type,f,Enum<EasyRpgPictureType>,0xCA,0,0,1,Type of this pict
  SavePicture,maniac_current_magnify_height,f,Double,0x0A,100.0,0,0,Current zoom level of picture (y direction).
+ SavePicture,maniac_image_data,f,Vector<UInt8>,0x1C,,0,0,Deflate compressed image data of a picture modified with EditPicture command
  SavePicture,maniac_finish_magnify_height,f,Int32,0x24,100,0,0,Final zoom level to animate picture to (y direction).
-+SavePicture,maniac_image_data,f,Vector<UInt8>,0x1C,,0,0,Zlib compressed BGRA pixels of an original Maniac mutable picture
 +SavePicture,maniac_spritesheet_start,f,Int32,0x1D,0,0,0,Maniac automatic sheet start frame
 +SavePicture,maniac_spritesheet_end,f,Int32,0x1E,0,0,0,Maniac automatic sheet end frame
  SaveEasyRpgWindow,texts,f,Array<SaveEasyRpgText>,0x01,,0,0,Texts to render
  SaveEasyRpgWindow,width,f,Int32,0x02,0,0,0,Window width (px)
  SaveEasyRpgWindow,height,f,Int32,0x03,0,0,0,Window height (px)
-@@ -39,6 +70,7 @@ SaveMapEventBase,easyrpg_runtime_flags,f,EasyRpgEventRuntime_Flags,0xCC,0,0,0,Ru
+@@ -41,6 +71,7 @@ SaveMapEventBase,easyrpg_clone_event_name,f,DBString,0xCD,,0,0,Name of the clone
  SavePartyLocation,maniac_horizontal_pan_speed,f,Double,0x8D,0,0,0,horizontal speed in the scrolls of the screen
  SavePartyLocation,maniac_vertical_pan_speed,f,Double,0x8E,0,0,0,vertical speed in the scrolls of the screen
  SaveSystem,maniac_strings,f,Vector<DBString>,0x24,,0,0,rpg::Strings
@@ -174,30 +175,34 @@ index e59140f..bf5ce47 100644
  SaveSystem,maniac_message_window_width,f,Int32,0x2D,0,0,0,Width of the message window in pixels
  SaveSystem,maniac_message_window_height,f,Int32,0x2E,0,0,0,Height of the message window in pixels
  SaveSystem,maniac_message_font_name,f,DBString,0x2F,,0,0,Font to use in the message window
-@@ -49,9 +81,12 @@ SaveSystem,maniac_message_hook_callback_system_variable,f,Int32,0x43,0,0,0,Varia
+@@ -53,9 +84,11 @@ SaveSystem,maniac_message_hook_callback_system_variable,f,Int32,0x43,0,0,0,Varia
  SaveSystem,maniac_message_hook_callback_system_string_variable,f,Int32,0x44,0,0,0,String Variable populated when hook is invoked
  SaveSystem,maniac_message_hook_callback_user_variable,f,Int32,0x45,0,0,0,Variable (starting range) populated when hook is invoked
  SaveSystem,maniac_message_hook_callback_user_string_variable,f,Int32,0x46,0,0,0,String Variable populated when hook is invoked (TODO: Difference between System and User callback)
+-SaveSystem,maniac_battle_origin,f,Int32,0x85,0,0,0,Position of the Battle Screen
 -SaveSystem,maniac_frameskip,,Int32,0x88,0,0,0,"FatalMix Frameskip (0=None, 1=1/5, 2=1/3, 3=1/2)"
 -SaveSystem,maniac_picture_limit,,Int32,0x89,0,0,0,FatalMix Picture Limit
--SaveSystem,maniac_options,,Vector<UInt8>,0x8A,,0,0,"Various FatalMix options (XX XA XB XC). A: MsgSkip OFF/RShift (0/4) B: TestPlay Keep/ON/OFF (0/2/4), C: Pause focus lost Wait/Run (0/1)"
-+SaveSystem,maniac_battle_alignment,f,UInt8,0x85,0,0,0,Maniac battle alignment low byte (0=center; 1-8 corners/edges; otherwise zero offset)
++SaveSystem,maniac_battle_origin,f,UInt8,0x85,0,0,0,Maniac battle alignment low byte (0=center; 1-8 corners/edges; otherwise zero offset)
 +SaveSystem,maniac_disabled_features,,Int32,0x87,0,0,0,Maniac feature disable mask (not FPS)
 +SaveSystem,maniac_fps_request,,Int32,0xC9,0,0,0,Player private Maniac FPS request
 +SaveSystem,maniac_frameskip,,UInt8,0x88,0,0,0,"Maniac raw frame-skip byte; low2 select None/4 draws then skip/2 draws then skip/1 draw then skip"
 +SaveSystem,maniac_picture_limit,,Int32,0x89,1000,0,0,Maniac raw picture limit request with default 1000 and effective minimum 1
-+SaveSystem,maniac_run_when_inactive,,Int32,0x8A,0,0,0,Maniac inactive execution BER scalar narrowed to low byte on runtime load
+ SaveSystem,maniac_options,,Vector<UInt8>,0x8A,,0,0,"Various FatalMix options (XX XA XB XC). A: MsgSkip OFF/RShift (0/4) B: TestPlay Keep/ON/OFF (0/2/4), C: Pause focus lost Wait/Run (0/1)"
  SaveSystem,maniac_joypad_bindings,,Vector<UInt8>,0x8B,,0,0,"JoyLeft, JoyRight, JoyUp, JoyDown, Joy1, ... Joy12"
  SaveSystem,maniac_message_spacing_char,f,Int32,0x8E,0,0,0,Additional spacing between characters in the message window (Editor value - 1)
- SaveSystem,maniac_message_spacing_line,f,Int32,0x8F,0,0,0,Additional spacing between lines in the message window (Editor value - 1)
-@@ -133,6 +168,7 @@ Terms,easyrpg_battle2k3_escape,f,DBString,0xD8,DBString(kDefaultTerm),0,1,RPG Ma
+@@ -138,6 +171,7 @@ Terms,easyrpg_battle2k3_escape,f,DBString,0xD8,DBString(kDefaultTerm),0,1,RPG Ma
  Terms,easyrpg_battle2k3_special_combat_back,f,DBString,0xD9,,0,1,Message for back and pincer attack
  Terms,easyrpg_battle2k3_skill,f,DBString,0xDA,DBString(kDefaultTerm),0,1,RPG Maker 2003 battle general skill start notification
  Terms,easyrpg_battle2k3_item,f,DBString,0xDB,DBString(kDefaultTerm),0,1,RPG Maker 2003 battle general item start notification
 +System,maniac_text_syntax,f,Int32,0x7F,0,0,0,Shared Maniac text syntax setting; runtime consumes the low byte
  System,easyrpg_alternative_exp,f,Int32,0xC8,0,0,0,Which EXP formula to use: 0=Default 1=2k 2=2k3
- System,easyrpg_battle_options,f,Vector<Int16>,0xC9,"[0,1,2]",0,0,Available battle options where 0=Battle 1=AutoBattle 2=Escape
+ System,easyrpg_battle_options,f,Vector<Int16>,0xC9,"[0,1,2]",0,0,Available battle options where 0=Battle 1=AutoBattle 2=Escape 3=Win 4=Lose
  System,easyrpg_max_actor_hp,f,Int32,0xCA,-1,0,0,Absolute maximum HP value actors can have
+@@ -160,3 +194,4 @@ System,easyrpg_default_actorai,f,Int32,0xDA,-1,0,0,System default actor AI with
+ System,easyrpg_default_enemyai,f,Int32,0xDB,-1,0,0,System default enemy AI with 0=RPG_RT 1=RPG_RT+
+ Database,maniac_string_variables,f,Array<StringVariable>,0x21,,0,0,
+ StringVariable,name,f,DBString,0x01,,0,0,String
++SaveScreen,easyrpg_maniac_animations,f,Vector<Int32>,0xC8,,0,0,Versioned Maniac animation buffer state
 diff --git a/generator/csv/structs_easyrpg.csv b/generator/csv/structs_easyrpg.csv
 index 2f4738c..586b350 100644
 --- a/generator/csv/structs_easyrpg.csv
@@ -208,18 +213,8 @@ index 2f4738c..586b350 100644
  lsd,SaveEasyRpgText,,0
 +lsd,SaveEasyRpgSelfVariableBank,,0
 diff --git a/generator/generate.py b/generator/generate.py
-index 4afad37..0f7d4b0 100755
---- a/generator/generate.py
-+++ b/generator/generate.py
-@@ -451,7 +451,7 @@ def generate():
-                         type=filetype
-                     ))
- 
--            struct_header = os.path.join('lcf', 'rpg', '%s.h' % filename)
-+            struct_header = 'lcf/rpg/%s.h' % filename
-             filepath = os.path.join(tmp_dir, struct_header)
-             with openToRender(filepath) as f:
-                 f.write(rpg_header_tmpl.render(
+old mode 100755
+new mode 100644
 diff --git a/generator/templates/reader.tmpl b/generator/templates/reader.tmpl
 index af590de..e9e3fa3 100644
 --- a/generator/templates/reader.tmpl
@@ -300,537 +295,1858 @@ index 3f0a353..ba6c21b 100644
  	{%- if struct_name in enums %}
  	{%- for name, enum in enums[struct_name].items() %}
 diff --git a/src/generated/fwd_struct_impl.h b/src/generated/fwd_struct_impl.h
-index c37a9b6e5e4891b114b32e629a797f11610abc48..76e60cb4e2f8f817b47d0277dff6d204793f282f 100644
-GIT binary patch
-delta 103
-zcmZ1z@G5Y_95I35)SR@i#G=f^q?}Zz#Judu8zogHCy29SN(d^7P1X_T!XhDWGg)7p
-Xee!!T_Q_i$6+yazY}U;e#9{;irb8r7
-
-delta 24
-gcmaDAxF%r39I?r3#n~qxkx`s{L5zKKr+A_u0E#3D(EtDd
-
+index c37a9b6..76e60cb 100644
+--- a/src/generated/fwd_struct_impl.h
++++ b/src/generated/fwd_struct_impl.h
+@@ -197,6 +197,11 @@ const char* const Struct<rpg::SaveEasyRpgData>::name;
+ template <>
+ Field<rpg::SaveEasyRpgData> const* Struct<rpg::SaveEasyRpgData>::fields[];
+ 
++template <>
++const char* const Struct<rpg::SaveEasyRpgSelfVariableBank>::name;
++template <>
++Field<rpg::SaveEasyRpgSelfVariableBank> const* Struct<rpg::SaveEasyRpgSelfVariableBank>::fields[];
++
+ template <>
+ const char* const Struct<rpg::SaveEasyRpgText>::name;
+ template <>
 diff --git a/src/generated/lcf/ldb/chunks.h b/src/generated/lcf/ldb/chunks.h
-index 2dbccca83f32cc8b8f97d88c2448594ea4da78e4..137379bc2dfa6f7956fea41003a8a8cd2cccd22d 100644
-GIT binary patch
-delta 110
-zcmdn7hH2qirVXb$;)631i&9e*d=v9B6O$E6QY%UniYxO<5-SvnQ%g!R^U|#qic0fJ
-zGILWElJoP5OLJ3;6-qKv6>{>+6_P4TQWdoHxi~pFbHV!KLHgsN`fU{qD$F+@=&0ZY
-E088&FLI3~&
-
-delta 14
-WcmZ3umTAWtrVXb$HXC>5@d5xfbOxgU
-
+index 2581cc1..dbf0e35 100644
+--- a/src/generated/lcf/ldb/chunks.h
++++ b/src/generated/lcf/ldb/chunks.h
+@@ -1448,6 +1448,8 @@ namespace LDB_Reader {
+ 			invert_animations = 0x65,
+ 			/** When false the title is skipped and the game starts directly. In TestPlay mode skips directly to the Load scene. Added in RPG Maker 2003 v1.11 */
+ 			show_title = 0x6F,
++			/** Shared Maniac text syntax setting; runtime consumes the low byte */
++			maniac_text_syntax = 0x7F,
+ 			/** Which EXP formula to use: 0=Default 1=2k 2=2k3 */
+ 			easyrpg_alternative_exp = 0xC8,
+ 			/** Available battle options where 0=Battle 1=AutoBattle 2=Escape 3=Win 4=Lose */
 diff --git a/src/generated/lcf/lsd/chunks.h b/src/generated/lcf/lsd/chunks.h
-index 1f4a952df550ccc42124979ed9d1f1ba1c90d401..1427923124c0b44a6e0cfaa95a67b3f7c38a6e23 100644
-GIT binary patch
-delta 5198
-zcmb7IO>Y}T7#0z&lBg<(0xD_`b3md5qO8;4rbIz%oTML=Dr%q<4jsn3v+E)I#mv}_
-zt5(Z}OOWWnfYby01|%bK;)M7g`~&_1@67D(?Anf9PHlGIecrEUp7$O9{>#GOe=Yp>
-z>taS?MqK0*mm>IYL?laMBqZSyvDl->Xk~4AX=y3ac39bA^L86K$5%JsS1;FAR?sI?
-zfoSZV3Zvd_XA0%|929rph7@ol<vkKkiKu*~gSs&XuC(SP&b%Z-@NYn8z+z*d!FT3>
-zdo&~ilv0j-PNHe3`Z+ds+h<h%t>KT0e`eDwXi$tbgfT1J3UD>zy*Uy4AqfOp$tL<-
-z@&OwYo&WwgT115)P(Do|mxdwgGf#F<(xaR+Z(0S6fr8s`O1N8j{*!ne%7TuZ1(;iC
-z#K!2>()O9w7+REc1;nURZ8Pa0j|tKasX!t1B~af(TzfHwEKa*}n7#4lYx?g>0XCb%
-zC+D9W?h!G#e{d6}ob`yL=(A7v8%-31NgD_%BxiAe{Di}KLJ{FdK!@5nG8O`Nr4OH}
-zxLcc}f6u@Da>0T&krFshLKegkjU@_`K57rZ(-mjig$I;xp~mVaauXg?F4m|QP_cy)
-z*`d78AlJu~Cn)iKLFK!3=LQ>FY~_FR1Ko+NdX_1XT~3QqK_cP^U5OKk_74unF!OSH
-z*f$>uoz&*Fvb_gzET9TSz4G<|5aRTkE)~+mn3YPC3S7L=^_dU}PWtAIt%@U->f&sv
-zGOZ&)L+VO&FNx{e2J*mAAgBxI8W^svPdsVpC)(tUwi&iAymKcHQMpN(t1A(*h{-bG
-zJ_DM2)F<6gqK4x*nnu+3!8z+u6fqFgZiE`cZ!f%8G?vB0yrsv~?P|5%*}IQ~OG3g?
-zOgK;a)I&0{9S1??-B>bElQ1D(y_xU^_aQf20_$#C4ZM>K?gGU}k6!=xY!QTTIfZgO
-zPC)$JF6WA1hE(Wb9bTE>+yo!%re3{THZ?C%6%HmxKu<%<G@K805uE~UV;0(2a9_*_
-zZeW5lG_J6?8eCS7ZW>%3T#nX!k>Eh=Rq<xTrn*ZZz6`|P9*NVdcRFGoUI9351XmO0
-zG$K%KB}Qr*WuWs_nb+-5#KKwy6>}zsaTU)T;z<niTz_ww_W*PWwh3T!o+%mOOFx~<
-z%9?%|vNi}<lyaCMV77Df{tY;5$21h6TyUCD0-_AW4hw{+E0t=O2eK9kY%c-D9+5;-
-zq0uTG75=+2iAW}yi$sS4OU))@Mr;jAfKExOjVkL-V|O~D1ynoD95}kD_8zEoWBAeb
-z<<TowE;emN3QEw>U+odjbh5%tQkY!{2ZdsyhEHJ(@if4ocs@3E3c6JdG)1>}5fLJB
-z8B8h<#xuwk$e{(wV27(AMI^<{MA@?ILo10Q&?1Nf-Xq#moSz3hj;y~bvGZjjgZ*)r
-z`mirpu5b#98-u(G2?WqODF;vn)21TY$gHKt7;6KS|E^stUI3RgJWnxjCN{}!G<;+D
-z?Bw!r?cw6+<3}GZwC>V?xC1kup*ndJm8_RNggTk21R1smru>YC9wHt|VVIA;`)YZ`
-z^58xUopJ8BNqmIpv81s&RWM1ZfPEP76f^Q&gT*~nu)q{dZ8dt?1^#f-W+9V<x&RbD
-zumZ>D)Pi9q_qC1Dvy-zg*@(>iUQPOy^Q>5BX{sQK8s>e`v@B|%eHiqnRp}b8=#VM}
-z^7UL$NV0Z3%_0n}hZm|LO{>#&yp(WQg^INdnD2H>o8TS+O9vba&0wgLet=TKcr}NN
-zxY&G+h5i~A>%MVmb-d;>?F<A1xi6f?-H37!oT3Uygs?#A<*b%c?xirp+CpECn)Z@4
-z(^I~6T6~kzG%v<9_o3=%m#fb^RIQN6<dNA#Cg4GeNEjxr7L_?(ux2ahh3=Le5jRQz
-z8l^zaG!abiPI=3+s@L1Q)z(xxqt|V$5wJ=>Cz-vf-Aw}BlaR)Nx|;Y!cXIe1Y;16d
-zSnP&fPfbh737nQV$WYvc8;t>-k)r{?f<0Da9tvt_&!ORTtS*BtaY1*%y^`NT>jyFX
-zrA7!$LO3@ys%Jny3j4jPF;?%B7%L=fkhCkS^?S##TaKk>j<mYUr!bt9WP|&ZCts@#
-z*-hZFy1bp1S{4V2@z@GO)6Ro^Rhl{_$J$qr-_*~RSCd;piKjQTI0OP^IzxNsobS>c
-z)4XFZ?9qHxXrG-P*(7tuDO$^M3$4Osg2Ek1-z@c55Ck-NYK4nD@i=|1HQ;BJr(4TQ
-z!=FzsjsE!lpM~M`lZ&q&g5EyJw}Kr|+u^~Zx3Y%j4GaV`kk>22*>u&e1x}-~zv#6<
-zjSf4^jb*`was_bK%g-iPfK2ZI=9}7ZckDIcUao=lc~L!7P{cNDi~8(1_C|1M6#Mk=
-zL_brSo;S|1W986X!DoD_4RVime2fdyxc;!%EMX;ZrdKpQoAV+lA%mq+{RB`^Bgf8*
-yNlq!W;#Y%HwP;d`loNGA$LZtPiD4w6ivNEEA<v?&0M7NCoIud0%fshCT>1~F^q++Q
-
-delta 331
-zcmX?lm}$#grVaBrCTnqR-mJr8!aDhiVDaX~LeeY-Ziyv{Ilh?{3T{P-xv9n3nFR_O
-z2DX0rd8s-IhPH<KraB5nK+0H0!5ByxX-;;KP#1%13dl?@DJ@D>@X5^0ESbDfLc2aJ
-zu_!aYv{(VIB)^~}Ge56bK_enUA;M81!bu^*SyNBJ(MrL$I6W9-pTC=%eo$~mW?Bi*
-zYJC$;1t%+okksOmfSkli1@F|<0)2l!eV`(ctPxONN5R=jAt14|I8`AnKN)COPJVHT
-zLU>|kiGGl5X&y+Kp{9bCJ{Kn^XKrF%W@2(Y)DfFqB-z+EZ&q5)vpLbg*le;xo%H6|
-t3}>dv>-*Rz`{r_P{+#tob26i{^yL5Z*eB1L`UJ+_%s1x&)8rKkWdW@xZN&fp
-
+index 6b7eb88..082e9d9 100644
+--- a/src/generated/lcf/lsd/chunks.h
++++ b/src/generated/lcf/lsd/chunks.h
+@@ -84,8 +84,22 @@ namespace LSD_Reader {
+ 			face_flip = 0x36,
+ 			/** A flag set by RPG_RT when a message is spawned by ShowMessage; ShowChoices; or ShowNumberInput and cleared when message spawned for any other reason. */
+ 			event_message_active = 0x37,
++			/** Maniac face animation start index */
++			maniac_face_start = 0x38,
++			/** Maniac face animation end index */
++			maniac_face_end = 0x39,
++			/** Maniac face animation cycle interval */
++			maniac_face_interval = 0x3A,
++			/** Maniac face animation interval random range */
++			maniac_face_interval_range = 0x3B,
++			/** Maniac face animation delay per frame */
++			maniac_face_frame_delay = 0x3C,
+ 			/** Music is being faded out or had been stopped (Play music with the same music as currently playing will restart the music when this flag is set) */
+ 			music_stopping = 0x3D,
++			/** Maniac face animation frame delay random range */
++			maniac_face_frame_delay_range = 0x3E,
++			/** Maniac face animation flags */
++			maniac_face_animation_flags = 0x3F,
+ 			/**  */
+ 			title_music = 0x47,
+ 			/**  */
+@@ -160,10 +174,14 @@ namespace LSD_Reader {
+ 			save_count = 0x83,
+ 			/**  */
+ 			save_slot = 0x84,
++			/** Maniac message mouse flags bit0 disables left and right mouse input */
++			maniac_message_mouse_flags = 0x86,
+ 			/** ATB mode of RPG 2003 battle system. 2k3e sets this to 1, otherwise 0 */
+ 			atb_mode = 0x8C,
+ 			/** rpg::Strings */
+ 			maniac_strings = 0x24,
++			/** EasyRPG private UTF16 global string format marker */
++			maniac_strings_utf16 = 0xC8,
+ 			/** Width of the message window in pixels */
+ 			maniac_message_window_width = 0x2D,
+ 			/** Height of the message window in pixels */
+@@ -188,11 +206,15 @@ namespace LSD_Reader {
+ 			maniac_message_hook_callback_user_variable = 0x45,
+ 			/** String Variable populated when hook is invoked (TODO: Difference between System and User callback) */
+ 			maniac_message_hook_callback_user_string_variable = 0x46,
+-			/** Position of the Battle Screen */
++			/** Maniac battle alignment low byte (0=center; 1-8 corners/edges; otherwise zero offset) */
+ 			maniac_battle_origin = 0x85,
+-			/** FatalMix Frameskip (0=None, 1=1/5, 2=1/3, 3=1/2) */
++			/** Maniac feature disable mask (not FPS) */
++			maniac_disabled_features = 0x87,
++			/** Player private Maniac FPS request */
++			maniac_fps_request = 0xC9,
++			/** Maniac raw frame-skip byte; low2 select None/4 draws then skip/2 draws then skip/1 draw then skip */
+ 			maniac_frameskip = 0x88,
+-			/** FatalMix Picture Limit */
++			/** Maniac raw picture limit request with default 1000 and effective minimum 1 */
+ 			maniac_picture_limit = 0x89,
+ 			/** Various FatalMix options (XX XA XB XC). A: MsgSkip OFF/RShift (0/4) B: TestPlay Keep/ON/OFF (0/2/4), C: Pause focus lost Wait/Run (0/1) */
+ 			maniac_options = 0x8A,
+@@ -265,7 +287,25 @@ namespace LSD_Reader {
+ 			/** int */
+ 			weather = 0x30,
+ 			/** int */
+-			weather_strength = 0x31
++			weather_strength = 0x31,
++			/** Maniac screen zoom current center X */
++			maniac_zoom_current_x = 0x33,
++			/** Maniac screen zoom target center X */
++			maniac_zoom_finish_x = 0x34,
++			/** Maniac screen zoom current center Y */
++			maniac_zoom_current_y = 0x35,
++			/** Maniac screen zoom target center Y */
++			maniac_zoom_finish_y = 0x36,
++			/** Maniac screen zoom current percent */
++			maniac_zoom_current_scale = 0x37,
++			/** Maniac screen zoom target percent */
++			maniac_zoom_finish_scale = 0x38,
++			/** Maniac screen zoom remaining frames */
++			maniac_zoom_time_left = 0x39,
++			/** Maniac screen zoom layer */
++			maniac_zoom_layer = 0x3A,
++			/** Versioned Maniac animation buffer state */
++			easyrpg_maniac_animations = 0xC8
+ 		};
+ 	};
+ 	struct ChunkSavePicture {
+@@ -357,7 +397,11 @@ namespace LSD_Reader {
+ 			/** Deflate compressed image data of a picture modified with EditPicture command */
+ 			maniac_image_data = 0x1C,
+ 			/** Final zoom level to animate picture to (y direction). */
+-			maniac_finish_magnify_height = 0x24
++			maniac_finish_magnify_height = 0x24,
++			/** Maniac automatic sheet start frame */
++			maniac_spritesheet_start = 0x1D,
++			/** Maniac automatic sheet end frame */
++			maniac_spritesheet_end = 0x1E
+ 		};
+ 	};
+ 	struct ChunkSavePartyLocation {
+@@ -743,7 +787,17 @@ namespace LSD_Reader {
+ 			/** One group of (Current loop count, end loop value) for each identation */
+ 			maniac_loop_info = 0x12,
+ 			/** Runtime changes to the engine config */
+-			easyrpg_runtime_flags = 0xCC
++			easyrpg_runtime_flags = 0xCC,
++			/** Maniac self-variable scope for this frame */
++			easyrpg_self_scope = 0xCD,
++			/** Map ID associated with the frame */
++			easyrpg_self_map_id = 0xCE,
++			/** Common or map event ID associated with the frame */
++			easyrpg_self_event_id = 0xCF,
++			/** Deferred Maniac return destination type */
++			easyrpg_maniac_return_type = 0xD0,
++			/** Deferred Maniac return destination address */
++			easyrpg_maniac_return_address = 0xD1
+ 		};
+ 	};
+ 	struct ChunkSaveEventExecState {
+@@ -758,7 +812,7 @@ namespace LSD_Reader {
+ 			wait_movement = 0x0D,
+ 			/**  */
+ 			keyinput_wait = 0x15,
+-			/**  */
++			/** Legacy byte or Maniac BER variable ID selected by the field adapter */
+ 			keyinput_variable = 0x16,
+ 			/**  */
+ 			keyinput_all_directions = 0x17,
+@@ -1073,7 +1127,9 @@ namespace LSD_Reader {
+ 			/** array of rpg::SaveCommonEvent */
+ 			common_events = 0x72,
+ 			/** Additional save data written by EasyRPG Player */
+-			easyrpg_data = 0xC8
++			easyrpg_data = 0xC8,
++			/** Raw original Maniac bank extension preserved for format investigation and interoperability */
++			maniac_original_bank_bytes = 0x74
+ 		};
+ 	};
+ 	struct ChunkSaveEasyRpgData {
+@@ -1083,7 +1139,33 @@ namespace LSD_Reader {
+ 			/** Codepage used to store text in the savegame data */
+ 			codepage = 0x02,
+ 			/** User generated windows e.g. through ShowStringPicture */
+-			windows = 0x64
++			windows = 0x64,
++			/** Player-owned Maniac self-variable banks */
++			maniac_self_variable_banks = 0x65,
++			/** Player-owned shared Maniac random seed */
++			maniac_random_seed = 0x66,
++			/** Player-owned sparse global switch byte values as ID and value pairs */
++			maniac_global_switch_raw = 0x67,
++			/** Player-owned physical global numeric variable slot zero */
++			maniac_global_variable_zero = 0x68,
++			/** Player-owned physical global string slot zero value */
++			maniac_global_string_zero = 0x69,
++			/** Whether physical global string slot zero is allocated */
++			maniac_global_string_zero_present = 0x6A,
++			/** Allocated empty positive global string slot IDs */
++			maniac_global_string_empty_slots = 0x6B,
++			/** Logical length of global string vector including trailing null slots */
++			maniac_global_string_vector_size = 0x6C,
++			/** Shared name cache of the Maniac synthetic command */
++			maniac_generated_common_name_cache = 0x6D,
++			/** Exact global string bytes independent of project codepage */
++			maniac_global_string_raw_bytes = 0x6E,
++			/** Full Player-owned positive global numeric slots including zero tails */
++			maniac_global_variables = 0x6F,
++			/** Full Player-owned positive global switch slots including zero tails */
++			maniac_global_switches = 0x70,
++			/** Logical length of positive global numeric slots; -1 denotes legacy saves */
++			maniac_global_variable_vector_size = 0x71
+ 		};
+ 	};
+ 	struct ChunkSaveEasyRpgWindow {
+@@ -1122,6 +1204,28 @@ namespace LSD_Reader {
+ 			flags = 0x08
+ 		};
+ 	};
++	struct ChunkSaveEasyRpgSelfVariableBank {
++		enum Index {
++			/** 1 common event 2 map event */
++			scope = 0x01,
++			/** Map ID for map event scope */
++			map_id = 0x02,
++			/** Common or map event ID */
++			event_id = 0x03,
++			/** Numeric self-variable slots */
++			numbers = 0x04,
++			/** Switch self-variable slots */
++			switches = 0x05,
++			/** String self-variable slots */
++			strings = 0x06,
++			/** Allocated empty string slot IDs in this self-variable bank */
++			empty_string_slots = 0x07,
++			/** Logical length of self string vector including trailing null slots */
++			string_vector_size = 0x08,
++			/** Exact self string bytes independent of project codepage */
++			string_raw_bytes = 0x09
++		};
++	};
+ }
+ 
+ } //namespace lcf
 diff --git a/src/generated/lcf/rpg/eventcommand.h b/src/generated/lcf/rpg/eventcommand.h
-index 0e5ed36e4b8fc1918b826a6add1dfdf49fe77802..4aa19499a9d74a1dba31f30c8c810bbf72c59a87 100644
-GIT binary patch
-delta 934
-zcmZvbPfpuF6vh`_IZJF+rD>y4H=vT>f3#GJkf2bhs+3j`R^3>G^O}rg&sbx}1ti23
-zkY?FMuYkl+dV(CG7ic=pIG%xI>F@i!=Qr=0nUg>K{-6E%GUJfvgi&;WLN5rqEz7b7
-zm=YXEXOIIgVdN_>T;~PK+Y^87-?t|41($djbCMMcBJ|dq$BY()PI0juA@oh~J7cNr
-z0-)v#AI&FgbC!VWFQ@yuI=b@q%$6q{{~S(mR@c2Vy&)t&O3YQ2IJNElbIw>cfb;@t
-zb>HNx={ZXVFe3O{rqA%<;m-Nhe%&m$i{8{b{nTjU$hBWJE7n9KJpzJNAgBQG)|-ou
-z?nX!NTa#L=(D(Y&-1<7)^sCa2&Ozf^6Ep9*Q$?Xom5rF~IGf7@X|q<uq3g7pIJCW#
-zs_GYYB-*V7`A=tOg6SBHh%|Nl)RO$mEh8ucT?tWa`*3TyE;^ga+nGX-(c}uL1X0Y=
-zl+hlPKnp~13Mj_$1p0_di6i-B2u{c~jCSQyN~Z<BkXMw@A`GGe0nV>@HjYyD!c?!Q
-W>Jlxw$eZW&Th>j#^>F92Xa52GJ39FQ
-
-delta 29
-lcmcay^gnaMKjF#2B9k`%5uGhPS<UF*WJc4J%@0kBm;vOV4aooi
-
+index a5ac46f..97dd062 100644
+--- a/src/generated/lcf/rpg/eventcommand.h
++++ b/src/generated/lcf/rpg/eventcommand.h
+@@ -188,12 +188,23 @@ namespace rpg {
+ 			Maniac_CallCommand = 3019,
+ 			Maniac_ControlStrings = 3020,
+ 			Maniac_GetGameInfo = 3021,
++			Maniac_Expression = 3022,
++			Maniac_Reserved1 = 3023,
++			Maniac_Reserved2 = 3024,
+ 			Maniac_EditPicture = 3025,
+ 			Maniac_WritePicture = 3026,
+ 			Maniac_AddMoveRoute = 3027,
+ 			Maniac_EditTile = 3028,
+ 			Maniac_ControlTextProcessing = 3029,
+-			Maniac_Zoom = 3032
++			Maniac_JavaScript = 3030,
++			Maniac_JavaScriptContinuation = 3031,
++			Maniac_Zoom = 3032,
++			Maniac_Console = 3033,
++			Maniac_Reserved = 3034,
++			Maniac_DrawShape = 3035,
++			Maniac_Selfvar = 3036,
++			Maniac_ChangeTroopMember = 3037,
++			Maniac_ControlMediaOption = 3038
+ 		};
+ 		static constexpr auto kCodeTags = lcf::EnumTags{
+ 			Code::END, "END",
+@@ -355,18 +366,31 @@ namespace rpg {
+ 			Code::Maniac_CallCommand, "Maniac_CallCommand",
+ 			Code::Maniac_ControlStrings, "Maniac_ControlStrings",
+ 			Code::Maniac_GetGameInfo, "Maniac_GetGameInfo",
++			Code::Maniac_Expression, "Maniac_Expression",
++			Code::Maniac_Reserved1, "Maniac_Reserved1",
++			Code::Maniac_Reserved2, "Maniac_Reserved2",
+ 			Code::Maniac_EditPicture, "Maniac_EditPicture",
+ 			Code::Maniac_WritePicture, "Maniac_WritePicture",
+ 			Code::Maniac_AddMoveRoute, "Maniac_AddMoveRoute",
+ 			Code::Maniac_EditTile, "Maniac_EditTile",
+ 			Code::Maniac_ControlTextProcessing, "Maniac_ControlTextProcessing",
+-			Code::Maniac_Zoom, "Maniac_Zoom"
++			Code::Maniac_JavaScript, "Maniac_JavaScript",
++			Code::Maniac_JavaScriptContinuation, "Maniac_JavaScriptContinuation",
++			Code::Maniac_Zoom, "Maniac_Zoom",
++			Code::Maniac_Console, "Maniac_Console",
++			Code::Maniac_Reserved, "Maniac_Reserved",
++			Code::Maniac_DrawShape, "Maniac_DrawShape",
++			Code::Maniac_Selfvar, "Maniac_Selfvar",
++			Code::Maniac_ChangeTroopMember, "Maniac_ChangeTroopMember",
++			Code::Maniac_ControlMediaOption, "Maniac_ControlMediaOption"
+ 		};
+ 
+ 		int32_t code = 0;
+ 		int32_t indent = 0;
+ 		DBString string;
+ 		DBArray<int32_t> parameters;
++		// Runtime-only Maniac common-event name cache; never serialized.
++		mutable int32_t easyrpg_maniac_common_name_cache = 0;
+ 	};
+ 	inline std::ostream& operator<<(std::ostream& os, EventCommand::Code code) {
+ 		os << static_cast<std::underlying_type_t<decltype(code)>>(code);
 diff --git a/src/generated/lcf/rpg/fwd.h b/src/generated/lcf/rpg/fwd.h
-index b1c566719070e9c0f1f6f93f60372f7350e5cdc3..5da50c1d542ac4813d82221fb4969f82569ce2c5 100644
-GIT binary patch
-delta 29
-lcmaFIH;I44O%{RR)SR@i#G=f^q?}Zz#JudyM_E=f0RXSe3yuH)
-
-delta 12
-UcmbQl|Bi3NO_t4nS*9`p040S5b^rhX
-
+index b1c5667..5da50c1 100644
+--- a/src/generated/lcf/rpg/fwd.h
++++ b/src/generated/lcf/rpg/fwd.h
+@@ -51,6 +51,7 @@ namespace rpg {
+ 	class SaveActor;
+ 	class SaveCommonEvent;
+ 	class SaveEasyRpgData;
++	class SaveEasyRpgSelfVariableBank;
+ 	class SaveEasyRpgText;
+ 	class SaveEasyRpgWindow;
+ 	class SaveEventExecFrame;
 diff --git a/src/generated/lcf/rpg/save.h b/src/generated/lcf/rpg/save.h
-index 5ba879a5dfc3560f25cfb583835bf6b1707ccaa8..a30884a2780d90986cbb7a082fb6711a85b47f7e 100644
-GIT binary patch
-delta 157
-zcmdn0zE5MrOGeJ(l9bH661@z&&G#5*vY3MSR#s)H$tC$kHl;uri}(^dh1|rv%*5pQ
-z{G!bC%)G>$_@u<V?D(Y0lGI{rF3wu($?rJCH&0-TVshf*<Wy5r$kD^CLBZBmp$L!s
-J=2sl2xd7<LI#B=s
-
-delta 31
-ncmdm|u~mJ;OUBKA8T(i^?_(=wVzK7ptet#-O?-17=LRkS(BKQt
-
+index 5ba879a..a30884a 100644
+--- a/src/generated/lcf/rpg/save.h
++++ b/src/generated/lcf/rpg/save.h
+@@ -13,6 +13,7 @@
+ #define LCF_RPG_SAVE_H
+ 
+ // Headers
++#include <stdint.h>
+ #include <vector>
+ #include "lcf/rpg/saveactor.h"
+ #include "lcf/rpg/savecommonevent.h"
+@@ -55,6 +56,7 @@ namespace rpg {
+ 		SaveEventExecState foreground_event_execstate;
+ 		std::vector<SaveCommonEvent> common_events;
+ 		SaveEasyRpgData easyrpg_data;
++		std::vector<uint8_t> maniac_original_bank_bytes;
+ 	};
+ 
+ 	inline bool operator==(const Save& l, const Save& r) {
+@@ -73,7 +75,8 @@ namespace rpg {
+ 		&& l.panorama == r.panorama
+ 		&& l.foreground_event_execstate == r.foreground_event_execstate
+ 		&& l.common_events == r.common_events
+-		&& l.easyrpg_data == r.easyrpg_data;
++		&& l.easyrpg_data == r.easyrpg_data
++		&& l.maniac_original_bank_bytes == r.maniac_original_bank_bytes;
+ 	}
+ 
+ 	inline bool operator!=(const Save& l, const Save& r) {
 diff --git a/src/generated/lcf/rpg/saveeasyrpgdata.h b/src/generated/lcf/rpg/saveeasyrpgdata.h
-index a56876d9f8c8181b5e889d731ca34f31bc4cc721..c4875f399a607818e3409a01eb9382335743becc 100644
-GIT binary patch
-literal 3691
-zcmbtXZExC05dLicib*OVND00)`4CY+N&}>ka!FL8o~qNyTAMX&&v>of1(H_%?>D>l
-z8e=d?b@>q6JG0L`^SX<70!R1<H>3N}m#e4I5XQH6BRGZO1KdA6!Dx8<WHekjfzvnr
-zp{7=TnllLziz(nUB|-s@AZ9@vMjg23>5E{qxq@cc%2$Cb)tn32(YxnLrLyaJGp6Rt
-zpcC?iHzM-o%j1ogVIW1TLs1~oS%-^RZaY^&!(&0IcgF%j;UT37O!!iS6d#dV6G7V`
-zXpH;m6qd=93Q%(jf1=BGEToB~hRc{|>(MffAuO1aWQxp<8n7hdVnGz+NgGmw2rEX{
-z2Jiae@!ReFjdsh#L(PeTHIXo7QVA9;6`Eh8qo|FPWkxaNQ)Aw9-FGZPauM8Jk9~}Q
-zKe_rk8eL7k;rsCF>B|4?zC$rf=m8Da^WZZj=%YluB#f6+3O%W&EK!~LptQE4q2i*n
-za*QeSrh(>~%sTVqjjoYk=sihRG*5%1akL_Wkszi4N&bCx!<r>izTQ;}d7|huk}DbP
-zab!WsqQtJJUQ+5SL70*Q*Y!?J^&zQlcY>@;)ugi_Q3S%6NK;;(n~(*SDZx@e=iq1Q
-z8+YQjV|1a4fP!=xVAi{?<6z{@Klln(7*k9<^x=<>rDdJKl+37I$5?l}S#WzL+`o+b
-z11ta?2B{HhG$$C@uX$uYVPpreAPFO(uS4$JnEN{D24-mq=4t{fmM>5n%dHP*AI>f=
-z&(5p%@;wFiEam};eTnrM&V51FWfybcT&H00g9>iF9)6mby0Kg>o>}y@W<6k5aYo5c
-z1(h^W7PcIsI?9;|x=7WFFJrDuP%1ImrjupIm+VK8wW>Z%s36#|K8~aXPkdcSen>)`
-z8+rcA)N~3ieYF$Kj2cGM4_*}ANqUV(Ho!aj0q60K4U@49yXr)iQw!&ByM20w8Ts|m
-zb+N!>JybM0@KpQFMZe#~#+0hs8V!isI2`v%L`!#+BdA)61maH7FntjA1LY0Gz)5er
-zMhoqimF7(XeJ#vCtgOBnGWB|S1!1dCw4vSpsqC;-R5Zz!#U1JX-9<XG_9+?80k#zO
-zW0X2(FNICly}EzXal1@PW~|ylyiyMypjFa3h_+R(wd6`#RkTArT*j-{t0Lw@veMQE
-zd@WjkKax$g+y_wz_wUU{HQl?_%J%QHz}o|%9Fh9Lp=U<T$T<4nBjczUn?SU3D`v#z
-zSAj+`ntHuvMIdWO5)Zy3nCmDkx)|p<m}`U{<}hx9zEYU?N4z5@>RLVHaKFy(BfS-8
-z)3*LM7`Tpp0$vbDcmiYxU9)ty>str%3%*+(;|4_by}&-v*JCu}hsI8V*UVJqGZU|s
-z(8Tc#%p5QH=z&yt(G2m>k*bHHK@$zwVc5}USF_dn2=CvsZ0tJORL0vi2efcra-~AG
-z4F#vcPdLu!>v0=c8yd!o5>Y%M9LL#qy+q`1_D@^;+R!F--mp9z=gsca59`-Gym+&R
-z^;Uk<>3X1Y94?ADY^UV%cM01QWi!r^@99}xmLgLjImg|-Sdi-Z(r|0)dTwDFb;7cb
-iX!E+sKCWT6{{s9`vAId(&AGaSmuvj_LX#<r-2VWiH0T!q
-
-delta 32
-ocmaDY^NnYNCe!8;CIv>OTI<QaT;h`r*(PoF<Wggr%+D7C0I;eFfB*mh
-
+index a56876d..c4875f3 100644
+--- a/src/generated/lcf/rpg/saveeasyrpgdata.h
++++ b/src/generated/lcf/rpg/saveeasyrpgdata.h
+@@ -15,6 +15,8 @@
+ // Headers
+ #include <stdint.h>
+ #include <vector>
++#include "lcf/dbstring.h"
++#include "lcf/rpg/saveeasyrpgselfvariablebank.h"
+ #include "lcf/rpg/saveeasyrpgwindow.h"
+ #include "lcf/context.h"
+ #include <ostream>
+@@ -30,12 +32,38 @@ namespace rpg {
+ 		int32_t version = 0;
+ 		int32_t codepage = 0;
+ 		std::vector<SaveEasyRpgWindow> windows;
++		std::vector<SaveEasyRpgSelfVariableBank> maniac_self_variable_banks;
++		uint32_t maniac_random_seed = 1214813;
++		std::vector<int32_t> maniac_global_switch_raw;
++		int32_t maniac_global_variable_zero = 0;
++		DBString maniac_global_string_zero;
++		int32_t maniac_global_string_zero_present = 0;
++		std::vector<int32_t> maniac_global_string_empty_slots;
++		int32_t maniac_global_string_vector_size = 0;
++		int32_t maniac_generated_common_name_cache = 0;
++		std::vector<uint8_t> maniac_global_string_raw_bytes;
++		std::vector<int32_t> maniac_global_variables;
++		std::vector<bool> maniac_global_switches;
++		int32_t maniac_global_variable_vector_size = -1;
+ 	};
+ 
+ 	inline bool operator==(const SaveEasyRpgData& l, const SaveEasyRpgData& r) {
+ 		return l.version == r.version
+ 		&& l.codepage == r.codepage
+-		&& l.windows == r.windows;
++		&& l.windows == r.windows
++		&& l.maniac_self_variable_banks == r.maniac_self_variable_banks
++		&& l.maniac_random_seed == r.maniac_random_seed
++		&& l.maniac_global_switch_raw == r.maniac_global_switch_raw
++		&& l.maniac_global_variable_zero == r.maniac_global_variable_zero
++		&& l.maniac_global_string_zero == r.maniac_global_string_zero
++		&& l.maniac_global_string_zero_present == r.maniac_global_string_zero_present
++		&& l.maniac_global_string_empty_slots == r.maniac_global_string_empty_slots
++		&& l.maniac_global_string_vector_size == r.maniac_global_string_vector_size
++		&& l.maniac_generated_common_name_cache == r.maniac_generated_common_name_cache
++		&& l.maniac_global_string_raw_bytes == r.maniac_global_string_raw_bytes
++		&& l.maniac_global_variables == r.maniac_global_variables
++		&& l.maniac_global_switches == r.maniac_global_switches
++		&& l.maniac_global_variable_vector_size == r.maniac_global_variable_vector_size;
+ 	}
+ 
+ 	inline bool operator!=(const SaveEasyRpgData& l, const SaveEasyRpgData& r) {
+@@ -50,6 +78,12 @@ namespace rpg {
+ 			const auto ctx3 = Context<SaveEasyRpgData, ParentCtx>{ "windows", i, &obj, parent_ctx };
+ 			ForEachString(obj.windows[i], f, &ctx3);
+ 		}
++		for (int i = 0; i < static_cast<int>(obj.maniac_self_variable_banks.size()); ++i) {
++			const auto ctx4 = Context<SaveEasyRpgData, ParentCtx>{ "maniac_self_variable_banks", i, &obj, parent_ctx };
++			ForEachString(obj.maniac_self_variable_banks[i], f, &ctx4);
++		}
++		const auto ctx8 = Context<SaveEasyRpgData, ParentCtx>{ "maniac_global_string_zero", -1, &obj, parent_ctx };
++		f(obj.maniac_global_string_zero, ctx8);
+ 		(void)obj;
+ 		(void)f;
+ 		(void)parent_ctx;
 diff --git a/src/generated/lcf/rpg/saveeasyrpgselfvariablebank.h b/src/generated/lcf/rpg/saveeasyrpgselfvariablebank.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..fdc76ed512dbd6c44be40199a0298d37f680f733
-GIT binary patch
-literal 1974
-zcmcIlO>f&c5ItMJV$uSE6S&r5ds(=)0mqTkpl%YxL4ckFN}?=wX;L65JKiGyy+cxx
-zwefD6OMNiOnaBBh!%=t+C-{S_=q9?KJw%tVxL!u^0WNRh=Jo-i%j*Y+2;dw(yy=HX
-z3w|h=hMaK<xRyj2kU4Oc@H8L7T$X#q)`fw7dR9w;RHl$h5AE&3m{O0zaLr6nCBsy1
-z!iebo{oPgQZD5EEhN421>!DQZ+II~>#|uSixMYc<a9dIVD_N<O;*y&kQFH)`a=cG7
-zs6<8;n1aGrOnJ#tDl~PmETos`73Yw)krR<&<PHW*<Wg;jVNwjBbQWRD=+4=j-`;(@
-zzPYk#xq6s_7}yaF8Pi6wq%!D!hlwH@L)JdTRA$b77zFQGj=|-yoG)UmK)jkgM$v5b
-z4fm^Pxp<u2U(YU<(Z%fMOZ+)_k5DG)8__`+!e>e_ca45T%BzgRSeuLqGc2YZ*_Nh8
-zs*dCxQW<86%|Wb(#k&L6X;LW+eL^E0#aJSml1<0T*z8Lh8%3DW(;x`XUH2fLqtS|N
-zsbjrduPDzSiDD$-^n!@LA>~B7RtW<^HdL1cX~lrxN9T-I@Z57)c+DDu$|^xNM?tTL
-znScB<HlUGf3KRI_Q%ATVWz4ddQo5zWbmUmS(a0BUT$`JMs5S|f*;?!BD+K%%n<;4Q
-zfwZ7UfXj=OD={M6dIV@a&`oLfu}8(4OXHwzKJIqx!-_Tgr%mp^!|`xMc5$*dF0AKI
-zL4f7qw!IQ5IbeYl!LFE0`bf7nuNC<e_yC{JFH!2ua@JGSR7wCJ)-+5&`7P>B(blkG
-z!Ycf}(Hz*Yy5`hqYZ_o;mGz;~H57Pdb85A|{I${_8r^Z}J?vQC+^A{#7acCiBbr{^
-zXc_4S61P(9ujl`v>EyT3bkgT8nzP!w>!|v%pSEo>9`|1;^qX2jCg0I;&@)&~P7Dqx
-zJ2dROhs6Ne{T)tpVdmxupXc09pYc|*Y+(PU)1YTpz;PatwD51L|H@RrxRdWqe2Y`a
-zn|<r&+<w^X%TJw8fggy{)cxDH&d$(+eeeE|AGU{kzF^OQbNDdGaBu}LL^#{<OF%`&
-G^57?TLWM5?
-
-literal 0
-HcmV?d00001
-
+index 0000000..fdc76ed
+--- /dev/null
++++ b/src/generated/lcf/rpg/saveeasyrpgselfvariablebank.h
+@@ -0,0 +1,69 @@
++/* !!!! GENERATED FILE - DO NOT EDIT !!!!
++ * --------------------------------------
++ *
++ * This file is part of liblcf. Copyright (c) liblcf authors.
++ * https://github.com/EasyRPG/liblcf - https://easyrpg.org
++ *
++ * liblcf is Free/Libre Open Source Software, released under the MIT License.
++ * For the full copyright and license information, please view the COPYING
++ * file that was distributed with this source code.
++ */
++
++#ifndef LCF_RPG_SAVEEASYRPGSELFVARIABLEBANK_H
++#define LCF_RPG_SAVEEASYRPGSELFVARIABLEBANK_H
++
++// Headers
++#include <stdint.h>
++#include <vector>
++#include "lcf/dbstring.h"
++#include "lcf/context.h"
++#include <ostream>
++#include <type_traits>
++
++/**
++ * rpg::SaveEasyRpgSelfVariableBank class.
++ */
++namespace lcf {
++namespace rpg {
++	class SaveEasyRpgSelfVariableBank {
++	public:
++		int32_t scope = 0;
++		int32_t map_id = 0;
++		int32_t event_id = 0;
++		std::vector<int32_t> numbers;
++		std::vector<uint8_t> switches;
++		std::vector<DBString> strings;
++		std::vector<int32_t> empty_string_slots;
++		int32_t string_vector_size = 0;
++		std::vector<uint8_t> string_raw_bytes;
++	};
++
++	inline bool operator==(const SaveEasyRpgSelfVariableBank& l, const SaveEasyRpgSelfVariableBank& r) {
++		return l.scope == r.scope
++		&& l.map_id == r.map_id
++		&& l.event_id == r.event_id
++		&& l.numbers == r.numbers
++		&& l.switches == r.switches
++		&& l.strings == r.strings
++		&& l.empty_string_slots == r.empty_string_slots
++		&& l.string_vector_size == r.string_vector_size
++		&& l.string_raw_bytes == r.string_raw_bytes;
++	}
++
++	inline bool operator!=(const SaveEasyRpgSelfVariableBank& l, const SaveEasyRpgSelfVariableBank& r) {
++		return !(l == r);
++	}
++
++	std::ostream& operator<<(std::ostream& os, const SaveEasyRpgSelfVariableBank& obj);
++
++	template <typename F, typename ParentCtx = Context<void,void>>
++	void ForEachString(SaveEasyRpgSelfVariableBank& obj, const F& f, const ParentCtx* parent_ctx = nullptr) {
++		(void)obj;
++		(void)f;
++		(void)parent_ctx;
++	}
++
++} // namespace rpg
++} // namespace lcf
++
++#endif
 diff --git a/src/generated/lcf/rpg/saveeventexecframe.h b/src/generated/lcf/rpg/saveeventexecframe.h
-index cf1c21ae28c6f06b6cdd55507e3ec418373af910..6d81d9e13a8a14352eeb80662aa6f09e371300d7 100644
-GIT binary patch
-delta 511
-zcmew*{#bfL5NkbWW?qT0QGAI)YGQF^Q9*iqacWLld~tGqL8^kSf`K&`Cw3LNi3RbQ
-zDR`BnmZj#E;8B#Dn3rjvm>ge}T2fk+7hh6|+e(m9gv!K}l%mw)VvyyV{aM9X>Vb|_
-zQ&Y&%!{!HDg(58CSarbsgrNl@fmIL4ll2f^VrYW}0J=t0-$4A0tQk`tzX_V~0Kshv
-QM9Jh|tmd2NaK<qK0GwI0JOBUy
-
-delta 17
-YcmaDX{Y!j95bI`PHW8N1{@hcT06abgo&W#<
-
+index cf1c21a..6d81d9e 100644
+--- a/src/generated/lcf/rpg/saveeventexecframe.h
++++ b/src/generated/lcf/rpg/saveeventexecframe.h
+@@ -49,6 +49,11 @@ namespace rpg {
+ 			EasyRpgFrameRuntime_Flags() noexcept: reserved_1(false)
+ 			{}
+ 		} easyrpg_runtime_flags;
++		int32_t easyrpg_self_scope = 0;
++		int32_t easyrpg_self_map_id = 0;
++		int32_t easyrpg_self_event_id = 0;
++		int32_t easyrpg_maniac_return_type = 0;
++		int32_t easyrpg_maniac_return_address = 0;
+ 	};
+ 
+ 	inline bool operator==(const SaveEventExecFrame::EasyRpgFrameRuntime_Flags& l, const SaveEventExecFrame::EasyRpgFrameRuntime_Flags& r) {
+@@ -72,7 +77,12 @@ namespace rpg {
+ 		&& l.maniac_event_page_id == r.maniac_event_page_id
+ 		&& l.maniac_loop_info_size == r.maniac_loop_info_size
+ 		&& l.maniac_loop_info == r.maniac_loop_info
+-		&& l.easyrpg_runtime_flags == r.easyrpg_runtime_flags;
++		&& l.easyrpg_runtime_flags == r.easyrpg_runtime_flags
++		&& l.easyrpg_self_scope == r.easyrpg_self_scope
++		&& l.easyrpg_self_map_id == r.easyrpg_self_map_id
++		&& l.easyrpg_self_event_id == r.easyrpg_self_event_id
++		&& l.easyrpg_maniac_return_type == r.easyrpg_maniac_return_type
++		&& l.easyrpg_maniac_return_address == r.easyrpg_maniac_return_address;
+ 	}
+ 
+ 	inline bool operator!=(const SaveEventExecFrame& l, const SaveEventExecFrame& r) {
 diff --git a/src/generated/lcf/rpg/saveeventexecstate.h b/src/generated/lcf/rpg/saveeventexecstate.h
-index f93e5f56d9a76e68504f035a2c418772ab7f2f78..7d994b6726e80be1934bc4e875f87919277a43a5 100644
-GIT binary patch
-delta 157
-zcmeCy{;R#=H1lLr7QxMTm`}6UbL#6W1eNBMWag&o=I7;9Dio*Yq$ZbS=I1G-<rgXB
-zC6;8Cr7HL)=4B=(D`clu>SpE@l$I!@Wv1q&D5T~k=ci=mr5EdQadIZ*=jSNof)&OC
-w6@t~p!&E5PDx@Xm6sKBqan@RMadBqm<z(iiDkM$L<W--%k4JX%5AMmF0K}X)Jpcdz
-
-delta 33
-pcmeyX-L1XhG&5^yW?qTK<_pZ%*%@mmpXW86Y``nKIg4j9CjjZs43Gc-
-
+index f93e5f5..7d994b6 100644
+--- a/src/generated/lcf/rpg/saveeventexecstate.h
++++ b/src/generated/lcf/rpg/saveeventexecstate.h
+@@ -34,7 +34,7 @@ namespace rpg {
+ 		bool abort_on_escape = false;
+ 		bool wait_movement = false;
+ 		bool keyinput_wait = false;
+-		uint8_t keyinput_variable = 0;
++		int32_t keyinput_variable = 0;
+ 		bool keyinput_all_directions = false;
+ 		int32_t keyinput_decision = 0;
+ 		int32_t keyinput_cancel = 0;
+@@ -83,6 +83,8 @@ namespace rpg {
+ 			EasyRpgStateRuntime_Flags() noexcept: conf_override_active(false), reserved_1(false), reserved_2(false), reserved_3(false), patch_destiny_on(false), patch_destiny_off(false), patch_dynrpg_on(false), patch_dynrpg_off(false), patch_maniac_on(false), patch_maniac_off(false), patch_common_this_event_on(false), patch_common_this_event_off(false), patch_unlock_pics_on(false), patch_unlock_pics_off(false), patch_keypatch_on(false), patch_keypatch_off(false), patch_rpg2k3_cmds_on(false), patch_rpg2k3_cmds_off(false), use_rpg2k_battle_system_on(false), use_rpg2k_battle_system_off(false)
+ 			{}
+ 		} easyrpg_runtime_flags;
++		// Runtime-only selection for native Maniac key-input field encodings.
++		bool maniac_keyinput_encoding = false;
+ 	};
+ 
+ 	inline bool operator==(const SaveEventExecState::EasyRpgStateRuntime_Flags& l, const SaveEventExecState::EasyRpgStateRuntime_Flags& r) {
 diff --git a/src/generated/lcf/rpg/savepicture.h b/src/generated/lcf/rpg/savepicture.h
-index bb8e09e8b28de642e3d03418fdcaaef59d64d256..85325fcfe43ea87e1fcf4ee0ce7f25b25decc96a 100644
-GIT binary patch
-delta 663
-zcmaiyJxc>Y5QZ_0L_q{go53Prk;D%W$%lxQp#FwqvNxAo+}k~N=Mq!M{RjJ0_9Eop
-zS-Hu1<j5J)&OGnTy!-CFKfnKOH}(e;5^U_^tnql1Hyww)UQrojQuA%VcaWf#C<2+_
-zn1T=)`v=XYZ(d&oTsB>5C6kMZIB<-XVF(vHIMQKBb-VC_I`?b9Qs&43#{`j4%1qk{
-zrZ6=&1oVQDVKzydEozsdB`szk;!MAK+QRBaaNdx=wd2oRnyB7cn1~dPUAcRW<b~1d
-z>|hI8kV-}*W<t>#d%L;ZVLOsqy13jvGDek;_>@Y)nWX>)%L#cTLgi>VuNussrOjYu
-zLfT2Ao#)^CA14osujA*#+>2W+P@P(eFdTxdmpAx-g00AE-J1G*{V!H|ZxQ?6;^*{p
-F?-!tt=7<0Q
-
-delta 26
-icmbR1FxPs6F4JavCR@JEPC^s7Cw~yt-@H<;gb@IK9SJM|
-
+index 8a3ef5e..fc407a0 100644
+--- a/src/generated/lcf/rpg/savepicture.h
++++ b/src/generated/lcf/rpg/savepicture.h
+@@ -166,6 +166,15 @@ namespace rpg {
+ 		double maniac_current_magnify_height = 100.0;
+ 		std::vector<uint8_t> maniac_image_data;
+ 		int32_t maniac_finish_magnify_height = 100;
++		int32_t maniac_spritesheet_start = 0;
++		int32_t maniac_spritesheet_end = 0;
++		// Maniac reuses the follow-map word and bottom-transparency chunk for image storage.
++		uint32_t maniac_image_flags = 0;
++		uint32_t maniac_transparency_flags = 0;
++		uint32_t maniac_lifecycle_flags = 0x61;
++		int32_t maniac_spritesheet_finish = 0;
++		bool maniac_picture_active = false;
++		std::vector<int32_t> maniac_image_dimensions;
+ 	};
+ 	inline std::ostream& operator<<(std::ostream& os, SavePicture::Effect code) {
+ 		os << static_cast<std::underlying_type_t<decltype(code)>>(code);
+@@ -242,7 +251,9 @@ namespace rpg {
+ 		&& l.easyrpg_type == r.easyrpg_type
+ 		&& l.maniac_current_magnify_height == r.maniac_current_magnify_height
+ 		&& l.maniac_image_data == r.maniac_image_data
+-		&& l.maniac_finish_magnify_height == r.maniac_finish_magnify_height;
++		&& l.maniac_finish_magnify_height == r.maniac_finish_magnify_height
++		&& l.maniac_spritesheet_start == r.maniac_spritesheet_start
++		&& l.maniac_spritesheet_end == r.maniac_spritesheet_end;
+ 	}
+ 
+ 	inline bool operator!=(const SavePicture& l, const SavePicture& r) {
 diff --git a/src/generated/lcf/rpg/savescreen.h b/src/generated/lcf/rpg/savescreen.h
-index b10b609717cc1d72aeb66a5a9d6f45718c2852cd..f5fc2a6850cbb2613057c8e061562753c06328a6 100644
-GIT binary patch
-delta 741
-zcmZ21Jw<Ut7+ZZxerZxpszPpJUS?u)d{usaZhUfSQBi7MNqmKZt%8A`fi)K=Cl*y{
-znR%JT83Yu;jH<+CR6W>6s988wp*X8JIT7e!BAkY%Ff*^j*eJdP#j7QgomnLWkv*T2
-zSeaV1*^jM`wH{d*<`H0+*eVq1VU+@glbV`B4vHiql+d-oWU%Q1+g1;Z0$_-s>w~$Z
-z5}QUuK%#4d$zan3GZGqLP_6YC2?8vS%>bz3sQTgBk!7*zF3HSIjn7F<D?#<FEhsI*
-V<*;c4#}%q3kRC`B9^t;v2mn??1`7ZH
-
-delta 17
-ZcmbQDxLA5a7~AGn_A=JZd-<+20suR`29N*%
-
+index 6d0f6c7..f5fc2a6 100644
+--- a/src/generated/lcf/rpg/savescreen.h
++++ b/src/generated/lcf/rpg/savescreen.h
+@@ -14,6 +14,7 @@
+ 
+ // Headers
+ #include <stdint.h>
++#include <vector>
+ #include "lcf/context.h"
+ #include <ostream>
+ #include <type_traits>
+@@ -55,6 +56,15 @@ namespace rpg {
+ 		bool battleanim_global = false;
+ 		int32_t weather = 0;
+ 		int32_t weather_strength = 0;
++		double maniac_zoom_current_x = 0.0;
++		double maniac_zoom_finish_x = 0.0;
++		double maniac_zoom_current_y = 0.0;
++		double maniac_zoom_finish_y = 0.0;
++		double maniac_zoom_current_scale = 0.0;
++		double maniac_zoom_finish_scale = 0.0;
++		int32_t maniac_zoom_time_left = 0;
++		int32_t maniac_zoom_layer = 0;
++		std::vector<int32_t> easyrpg_maniac_animations;
+ 	};
+ 
+ 	inline bool operator==(const SaveScreen& l, const SaveScreen& r) {
+@@ -87,7 +97,16 @@ namespace rpg {
+ 		&& l.battleanim_active == r.battleanim_active
+ 		&& l.battleanim_global == r.battleanim_global
+ 		&& l.weather == r.weather
+-		&& l.weather_strength == r.weather_strength;
++		&& l.weather_strength == r.weather_strength
++		&& l.maniac_zoom_current_x == r.maniac_zoom_current_x
++		&& l.maniac_zoom_finish_x == r.maniac_zoom_finish_x
++		&& l.maniac_zoom_current_y == r.maniac_zoom_current_y
++		&& l.maniac_zoom_finish_y == r.maniac_zoom_finish_y
++		&& l.maniac_zoom_current_scale == r.maniac_zoom_current_scale
++		&& l.maniac_zoom_finish_scale == r.maniac_zoom_finish_scale
++		&& l.maniac_zoom_time_left == r.maniac_zoom_time_left
++		&& l.maniac_zoom_layer == r.maniac_zoom_layer
++		&& l.easyrpg_maniac_animations == r.easyrpg_maniac_animations;
+ 	}
+ 
+ 	inline bool operator!=(const SaveScreen& l, const SaveScreen& r) {
 diff --git a/src/generated/lcf/rpg/savesystem.h b/src/generated/lcf/rpg/savesystem.h
-index 8afd2101fac8e4cc0191e78626792d3a99a162dd..77e888cdb7392a1621403a0465497b74f26136cb 100644
-GIT binary patch
-delta 1900
-zcmaJ>&2JM&6jwGxZotGq96(CaObFgMU$#S>1bLf7KU8R-0ilXg0oshcv-YU_;m(W`
-z<$$c7$`!p^tNaH&1o_ZIFO_=etp!!^M{wbQDz%4Jot^atd)Mv3AM<<f{oe1*y!W2$
-zzI2bSrQk(6bJE5&Vse3*fM;VD-cd*5S;677I#5p#wuhYnIoF4n410C>ZR}!J!8XG#
-zF)iZY1GI%o@L_5$$S@H%#=@{iT`Z{YnYM%LJV+CY+NYLi1jmeGXb@U&h=93MP5p2}
-zZ%JWSO@UlVfNQ2pILCEjx_*n3kV>hTNPmQ?zVAeSTrld@x!Dr->W1{Nu_JS)r#j8F
-zK0Fg6tzsb@Vq%BZJ(qauiq2Y;<Eld}(<WH77*Uch+D&dU@>Pp)rO`M!I;zOvyG&(x
-zwN!#9nd}5>dFFnDcqa95P0&4}B>tUwyfa!XqFapCrNKd=M%2Uyj*l%wIkHI2w}^$R
-z2S_vsl01UC1Yujg4Wfc0+h_6?Ws&Sl!V2(DW~Lpom|d1YQ1TuktJ#!w$O5|;LIQ88
-z=msH8<R8o0r=r%78U*18H)YEpoB6I%Bs<8nFp~=9T@&n~y%Ut|cZI09C{;p8pLLLs
-zUfFfWuVTmKHSA!<&Es1Po-t7UNPej2P>;x4v?>*!3;65YT<6C#_ea`cr>JgH9gnuQ
-z5G!;W=q)U3*LCFd8RSSLy(KuvH=3AuK%2;S4~Oah!qj}o&WLM^Vnh2NhQ0}mhuduQ
-zcs}9u`77<-x_cu3D}BOckb>ASCyRLN&{pF<h(ry3GE~8X{G-hfuQ<e`2tk8Uc3Yg*
-z6nE#=`R_;Ilj+QeS{d+Qdh%4y@_;v!p97jop=eX|u=ni{cz^l=G}B|9-Ko-WJH9dc
-z%7_~yY2BAdESA3Dgf$ke7SOxV2I^7Uvzg%Q8D1Q)gnGOa)=mbEYcM;n!}Uu$0P_Ys
-zzjPZ=-hc;lU%*km0<Y(`p}b&#xO_)jTZO0jEd0KZgQ46me6aW)9OfRvFN+4O>$kPF
-zvNBhfa`2OW6P_;_aBco3RF@6-b^Z?gA%E}ZKZD0B2E5AOfOMe({=yD?TQK0yg>9HD
-zPH5#Ta8|zzj~2IszfbeyT6s+&+LA=pLZqyaZvrI9I6hQ{GkOlv%XhW%dg!vDTn?A-
-zY2}R&*;GhrMIxIaa#bNeuUwb$v-zz2UM=R}a5)8^7ItLq*`alqE#%-u;bU#Rq!Mi^
-O;BN7rwpoIsBK{ZK2$(AX
-
-delta 420
-zcmXX?ze@sP7{;&Uf--+yOAcw|(dnsopPpcsPy|+&Xhek&;g4DzEGrvYT3TG?8G^R{
-zf`ZG2D5^<_7NOc3s=uJ2Xy`k2dY<=rpNIG1eXBGIm-8I{xH02;z~~2TGkE3fICc#f
-z_F<t9Hx4_RP8klDkK3)*%DX!UaJuRS&o``Sj*7;!=hliRU)IQur}{7}Y<qe(Z!+oK
-z4_Asi<>FSprx`DTn^+X=iGJ9`3}fvWPm~0TAwN#VtVtgwH=%Mz84u*}uJVK`Y@EPV
-zKsPBfSSZeeek6h`gwk#z+DWv6dA56ySSHpHO46oDyO{#J@+&P9s&+GRW~mYyHz#~e
-z3K$Bfu_0<ecm<yfy^&QM1vFelmdqk>2L;6B42ha8_)dpAS%)A^V@_Gby`-U~=+HwN
-z(o{#AVVkZa7uHaU=J3Jrn_(@Yp&nbn55qxq4JYyx&eRk*WrV2aGbZ4P=S+GSFa86@
-Cdyb(1
-
+index bd27d38..546eced 100644
+--- a/src/generated/lcf/rpg/savesystem.h
++++ b/src/generated/lcf/rpg/savesystem.h
+@@ -81,7 +81,14 @@ namespace rpg {
+ 		bool face_right = false;
+ 		bool face_flip = false;
+ 		bool event_message_active = false;
++		int32_t maniac_face_start = 0;
++		int32_t maniac_face_end = 0;
++		int32_t maniac_face_interval = 0;
++		int32_t maniac_face_interval_range = 0;
++		int32_t maniac_face_frame_delay = 0;
+ 		bool music_stopping = false;
++		int32_t maniac_face_frame_delay_range = 0;
++		int32_t maniac_face_animation_flags = 0;
+ 		Music title_music = Music{ "" };
+ 		Music battle_music = Music{ "" };
+ 		Music battle_end_music = Music{ "" };
+@@ -119,8 +126,10 @@ namespace rpg {
+ 		std::string background;
+ 		int32_t save_count = 0;
+ 		int32_t save_slot = 1;
++		uint8_t maniac_message_mouse_flags = 0;
+ 		int32_t atb_mode = -1;
+ 		std::vector<DBString> maniac_strings;
++		bool maniac_strings_utf16 = false;
+ 		int32_t maniac_message_window_width = 0;
+ 		int32_t maniac_message_window_height = 0;
+ 		DBString maniac_message_font_name;
+@@ -145,13 +154,22 @@ namespace rpg {
+ 		int32_t maniac_message_hook_callback_system_string_variable = 0;
+ 		int32_t maniac_message_hook_callback_user_variable = 0;
+ 		int32_t maniac_message_hook_callback_user_string_variable = 0;
+-		int32_t maniac_battle_origin = 0;
+-		int32_t maniac_frameskip = 0;
+-		int32_t maniac_picture_limit = 0;
++		uint8_t maniac_battle_origin = 0;
++		int32_t maniac_disabled_features = 0;
++		int32_t maniac_fps_request = 0;
++		uint8_t maniac_frameskip = 0;
++		int32_t maniac_picture_limit = 1000;
+ 		std::vector<uint8_t> maniac_options;
+ 		std::vector<uint8_t> maniac_joypad_bindings;
+ 		int32_t maniac_message_spacing_char = 0;
+ 		int32_t maniac_message_spacing_line = 0;
++		// Original string payload is decoded by the runtime after its format marker.
++		std::vector<uint8_t> maniac_string_payload;
++		bool maniac_string_payload_present = false;
++		// Keep original switch bytes apart from the standard boolean view.
++		std::vector<uint8_t> maniac_switch_payload;
++		bool maniac_switch_payload_present = false;
++		bool maniac_global_scalars_active = false;
+ 	};
+ 	inline std::ostream& operator<<(std::ostream& os, SaveSystem::Scene code) {
+ 		os << static_cast<std::underlying_type_t<decltype(code)>>(code);
+@@ -189,7 +207,14 @@ namespace rpg {
+ 		&& l.face_right == r.face_right
+ 		&& l.face_flip == r.face_flip
+ 		&& l.event_message_active == r.event_message_active
++		&& l.maniac_face_start == r.maniac_face_start
++		&& l.maniac_face_end == r.maniac_face_end
++		&& l.maniac_face_interval == r.maniac_face_interval
++		&& l.maniac_face_interval_range == r.maniac_face_interval_range
++		&& l.maniac_face_frame_delay == r.maniac_face_frame_delay
+ 		&& l.music_stopping == r.music_stopping
++		&& l.maniac_face_frame_delay_range == r.maniac_face_frame_delay_range
++		&& l.maniac_face_animation_flags == r.maniac_face_animation_flags
+ 		&& l.title_music == r.title_music
+ 		&& l.battle_music == r.battle_music
+ 		&& l.battle_end_music == r.battle_end_music
+@@ -227,8 +252,10 @@ namespace rpg {
+ 		&& l.background == r.background
+ 		&& l.save_count == r.save_count
+ 		&& l.save_slot == r.save_slot
++		&& l.maniac_message_mouse_flags == r.maniac_message_mouse_flags
+ 		&& l.atb_mode == r.atb_mode
+ 		&& l.maniac_strings == r.maniac_strings
++		&& l.maniac_strings_utf16 == r.maniac_strings_utf16
+ 		&& l.maniac_message_window_width == r.maniac_message_window_width
+ 		&& l.maniac_message_window_height == r.maniac_message_window_height
+ 		&& l.maniac_message_font_name == r.maniac_message_font_name
+@@ -242,6 +269,8 @@ namespace rpg {
+ 		&& l.maniac_message_hook_callback_user_variable == r.maniac_message_hook_callback_user_variable
+ 		&& l.maniac_message_hook_callback_user_string_variable == r.maniac_message_hook_callback_user_string_variable
+ 		&& l.maniac_battle_origin == r.maniac_battle_origin
++		&& l.maniac_disabled_features == r.maniac_disabled_features
++		&& l.maniac_fps_request == r.maniac_fps_request
+ 		&& l.maniac_frameskip == r.maniac_frameskip
+ 		&& l.maniac_picture_limit == r.maniac_picture_limit
+ 		&& l.maniac_options == r.maniac_options
+@@ -258,56 +287,56 @@ namespace rpg {
+ 
+ 	template <typename F, typename ParentCtx = Context<void,void>>
+ 	void ForEachString(SaveSystem& obj, const F& f, const ParentCtx* parent_ctx = nullptr) {
+-		const auto ctx18 = Context<SaveSystem, ParentCtx>{ "title_music", -1, &obj, parent_ctx };
+-		ForEachString(obj.title_music, f, &ctx18);
+-		const auto ctx19 = Context<SaveSystem, ParentCtx>{ "battle_music", -1, &obj, parent_ctx };
+-		ForEachString(obj.battle_music, f, &ctx19);
+-		const auto ctx20 = Context<SaveSystem, ParentCtx>{ "battle_end_music", -1, &obj, parent_ctx };
+-		ForEachString(obj.battle_end_music, f, &ctx20);
+-		const auto ctx21 = Context<SaveSystem, ParentCtx>{ "inn_music", -1, &obj, parent_ctx };
+-		ForEachString(obj.inn_music, f, &ctx21);
+-		const auto ctx22 = Context<SaveSystem, ParentCtx>{ "current_music", -1, &obj, parent_ctx };
+-		ForEachString(obj.current_music, f, &ctx22);
+-		const auto ctx23 = Context<SaveSystem, ParentCtx>{ "before_vehicle_music", -1, &obj, parent_ctx };
+-		ForEachString(obj.before_vehicle_music, f, &ctx23);
+-		const auto ctx24 = Context<SaveSystem, ParentCtx>{ "before_battle_music", -1, &obj, parent_ctx };
+-		ForEachString(obj.before_battle_music, f, &ctx24);
+-		const auto ctx25 = Context<SaveSystem, ParentCtx>{ "stored_music", -1, &obj, parent_ctx };
+-		ForEachString(obj.stored_music, f, &ctx25);
+-		const auto ctx26 = Context<SaveSystem, ParentCtx>{ "boat_music", -1, &obj, parent_ctx };
+-		ForEachString(obj.boat_music, f, &ctx26);
+-		const auto ctx27 = Context<SaveSystem, ParentCtx>{ "ship_music", -1, &obj, parent_ctx };
+-		ForEachString(obj.ship_music, f, &ctx27);
+-		const auto ctx28 = Context<SaveSystem, ParentCtx>{ "airship_music", -1, &obj, parent_ctx };
+-		ForEachString(obj.airship_music, f, &ctx28);
+-		const auto ctx29 = Context<SaveSystem, ParentCtx>{ "gameover_music", -1, &obj, parent_ctx };
+-		ForEachString(obj.gameover_music, f, &ctx29);
+-		const auto ctx30 = Context<SaveSystem, ParentCtx>{ "cursor_se", -1, &obj, parent_ctx };
+-		ForEachString(obj.cursor_se, f, &ctx30);
+-		const auto ctx31 = Context<SaveSystem, ParentCtx>{ "decision_se", -1, &obj, parent_ctx };
+-		ForEachString(obj.decision_se, f, &ctx31);
+-		const auto ctx32 = Context<SaveSystem, ParentCtx>{ "cancel_se", -1, &obj, parent_ctx };
+-		ForEachString(obj.cancel_se, f, &ctx32);
+-		const auto ctx33 = Context<SaveSystem, ParentCtx>{ "buzzer_se", -1, &obj, parent_ctx };
+-		ForEachString(obj.buzzer_se, f, &ctx33);
+-		const auto ctx34 = Context<SaveSystem, ParentCtx>{ "battle_se", -1, &obj, parent_ctx };
+-		ForEachString(obj.battle_se, f, &ctx34);
+-		const auto ctx35 = Context<SaveSystem, ParentCtx>{ "escape_se", -1, &obj, parent_ctx };
+-		ForEachString(obj.escape_se, f, &ctx35);
+-		const auto ctx36 = Context<SaveSystem, ParentCtx>{ "enemy_attack_se", -1, &obj, parent_ctx };
+-		ForEachString(obj.enemy_attack_se, f, &ctx36);
+-		const auto ctx37 = Context<SaveSystem, ParentCtx>{ "enemy_damaged_se", -1, &obj, parent_ctx };
+-		ForEachString(obj.enemy_damaged_se, f, &ctx37);
+-		const auto ctx38 = Context<SaveSystem, ParentCtx>{ "actor_damaged_se", -1, &obj, parent_ctx };
+-		ForEachString(obj.actor_damaged_se, f, &ctx38);
+-		const auto ctx39 = Context<SaveSystem, ParentCtx>{ "dodge_se", -1, &obj, parent_ctx };
+-		ForEachString(obj.dodge_se, f, &ctx39);
+-		const auto ctx40 = Context<SaveSystem, ParentCtx>{ "enemy_death_se", -1, &obj, parent_ctx };
+-		ForEachString(obj.enemy_death_se, f, &ctx40);
+-		const auto ctx41 = Context<SaveSystem, ParentCtx>{ "item_se", -1, &obj, parent_ctx };
+-		ForEachString(obj.item_se, f, &ctx41);
+-		const auto ctx59 = Context<SaveSystem, ParentCtx>{ "maniac_message_font_name", -1, &obj, parent_ctx };
+-		f(obj.maniac_message_font_name, ctx59);
++		const auto ctx27 = Context<SaveSystem, ParentCtx>{ "title_music", -1, &obj, parent_ctx };
++		ForEachString(obj.title_music, f, &ctx27);
++		const auto ctx28 = Context<SaveSystem, ParentCtx>{ "battle_music", -1, &obj, parent_ctx };
++		ForEachString(obj.battle_music, f, &ctx28);
++		const auto ctx29 = Context<SaveSystem, ParentCtx>{ "battle_end_music", -1, &obj, parent_ctx };
++		ForEachString(obj.battle_end_music, f, &ctx29);
++		const auto ctx30 = Context<SaveSystem, ParentCtx>{ "inn_music", -1, &obj, parent_ctx };
++		ForEachString(obj.inn_music, f, &ctx30);
++		const auto ctx31 = Context<SaveSystem, ParentCtx>{ "current_music", -1, &obj, parent_ctx };
++		ForEachString(obj.current_music, f, &ctx31);
++		const auto ctx32 = Context<SaveSystem, ParentCtx>{ "before_vehicle_music", -1, &obj, parent_ctx };
++		ForEachString(obj.before_vehicle_music, f, &ctx32);
++		const auto ctx33 = Context<SaveSystem, ParentCtx>{ "before_battle_music", -1, &obj, parent_ctx };
++		ForEachString(obj.before_battle_music, f, &ctx33);
++		const auto ctx34 = Context<SaveSystem, ParentCtx>{ "stored_music", -1, &obj, parent_ctx };
++		ForEachString(obj.stored_music, f, &ctx34);
++		const auto ctx35 = Context<SaveSystem, ParentCtx>{ "boat_music", -1, &obj, parent_ctx };
++		ForEachString(obj.boat_music, f, &ctx35);
++		const auto ctx36 = Context<SaveSystem, ParentCtx>{ "ship_music", -1, &obj, parent_ctx };
++		ForEachString(obj.ship_music, f, &ctx36);
++		const auto ctx37 = Context<SaveSystem, ParentCtx>{ "airship_music", -1, &obj, parent_ctx };
++		ForEachString(obj.airship_music, f, &ctx37);
++		const auto ctx38 = Context<SaveSystem, ParentCtx>{ "gameover_music", -1, &obj, parent_ctx };
++		ForEachString(obj.gameover_music, f, &ctx38);
++		const auto ctx39 = Context<SaveSystem, ParentCtx>{ "cursor_se", -1, &obj, parent_ctx };
++		ForEachString(obj.cursor_se, f, &ctx39);
++		const auto ctx40 = Context<SaveSystem, ParentCtx>{ "decision_se", -1, &obj, parent_ctx };
++		ForEachString(obj.decision_se, f, &ctx40);
++		const auto ctx41 = Context<SaveSystem, ParentCtx>{ "cancel_se", -1, &obj, parent_ctx };
++		ForEachString(obj.cancel_se, f, &ctx41);
++		const auto ctx42 = Context<SaveSystem, ParentCtx>{ "buzzer_se", -1, &obj, parent_ctx };
++		ForEachString(obj.buzzer_se, f, &ctx42);
++		const auto ctx43 = Context<SaveSystem, ParentCtx>{ "battle_se", -1, &obj, parent_ctx };
++		ForEachString(obj.battle_se, f, &ctx43);
++		const auto ctx44 = Context<SaveSystem, ParentCtx>{ "escape_se", -1, &obj, parent_ctx };
++		ForEachString(obj.escape_se, f, &ctx44);
++		const auto ctx45 = Context<SaveSystem, ParentCtx>{ "enemy_attack_se", -1, &obj, parent_ctx };
++		ForEachString(obj.enemy_attack_se, f, &ctx45);
++		const auto ctx46 = Context<SaveSystem, ParentCtx>{ "enemy_damaged_se", -1, &obj, parent_ctx };
++		ForEachString(obj.enemy_damaged_se, f, &ctx46);
++		const auto ctx47 = Context<SaveSystem, ParentCtx>{ "actor_damaged_se", -1, &obj, parent_ctx };
++		ForEachString(obj.actor_damaged_se, f, &ctx47);
++		const auto ctx48 = Context<SaveSystem, ParentCtx>{ "dodge_se", -1, &obj, parent_ctx };
++		ForEachString(obj.dodge_se, f, &ctx48);
++		const auto ctx49 = Context<SaveSystem, ParentCtx>{ "enemy_death_se", -1, &obj, parent_ctx };
++		ForEachString(obj.enemy_death_se, f, &ctx49);
++		const auto ctx50 = Context<SaveSystem, ParentCtx>{ "item_se", -1, &obj, parent_ctx };
++		ForEachString(obj.item_se, f, &ctx50);
++		const auto ctx70 = Context<SaveSystem, ParentCtx>{ "maniac_message_font_name", -1, &obj, parent_ctx };
++		f(obj.maniac_message_font_name, ctx70);
+ 		(void)obj;
+ 		(void)f;
+ 		(void)parent_ctx;
 diff --git a/src/generated/lcf/rpg/system.h b/src/generated/lcf/rpg/system.h
-index eb9c625a27ec5ae10ebfde49371ab536036fd5e6..cb356bce814c595713a43b818fb94626bb727b0a 100644
-GIT binary patch
-delta 83
-zcmexWd9G^1buppb#JtSJ<oJ@*ijw%^%Dj@qipl;G5}WUf#R_O)$|=~|DirBqif=Yi
-HKPCzQ!k!_x
-
-delta 17
-ZcmX?C^{aBjb+OGq#Zm<}Pf*_{3IJK~2+aTh
-
+index fd9cedf..b587332 100644
+--- a/src/generated/lcf/rpg/system.h
++++ b/src/generated/lcf/rpg/system.h
+@@ -233,6 +233,7 @@ namespace rpg {
+ 		DBString frame_name;
+ 		bool invert_animations = false;
+ 		bool show_title = true;
++		int32_t maniac_text_syntax = 0;
+ 		int32_t easyrpg_alternative_exp = 0;
+ 		std::vector<int16_t> easyrpg_battle_options = {0, 1, 2};
+ 		int32_t easyrpg_max_actor_hp = -1;
+@@ -339,6 +340,7 @@ namespace rpg {
+ 		&& l.frame_name == r.frame_name
+ 		&& l.invert_animations == r.invert_animations
+ 		&& l.show_title == r.show_title
++		&& l.maniac_text_syntax == r.maniac_text_syntax
+ 		&& l.easyrpg_alternative_exp == r.easyrpg_alternative_exp
+ 		&& l.easyrpg_battle_options == r.easyrpg_battle_options
+ 		&& l.easyrpg_max_actor_hp == r.easyrpg_max_actor_hp
 diff --git a/src/generated/ldb_system.cpp b/src/generated/ldb_system.cpp
-index 6d561424dcfc90c4b518cbfa3579044b0f2a1fb1..a1369403f9edd9db01c0d1e20363414e4cf2187d 100644
-GIT binary patch
-delta 145
-zcmaD@ySaYDN;T8m#JtSJ<oJ@*ijw%^%Dj@q3Joq!wW5M_E34qj;*!){D=SPTlM7j7
-lG%$sAxHy$CMJG?xc9~?uzxjZgg{Tk~>4P@Hn`|C30RT;cIK%(|
-
-delta 29
-lcmdm7|FCw$O0~)P1{|By)ZIlV_u6qxPE+UK{LtnS69B}A3?Bdh
-
+index 6d56142..a136940 100644
+--- a/src/generated/ldb_system.cpp
++++ b/src/generated/ldb_system.cpp
+@@ -417,6 +417,13 @@ static TypedField<rpg::System, bool> static_show_title(
+ 	0,
+ 	1
+ );
++static TypedField<rpg::System, int32_t> static_maniac_text_syntax(
++	&rpg::System::maniac_text_syntax,
++	LDB_Reader::ChunkSystem::maniac_text_syntax,
++	"maniac_text_syntax",
++	0,
++	0
++);
+ static TypedField<rpg::System, int32_t> static_easyrpg_alternative_exp(
+ 	&rpg::System::easyrpg_alternative_exp,
+ 	LDB_Reader::ChunkSystem::easyrpg_alternative_exp,
+@@ -618,6 +625,7 @@ Field<rpg::System> const* Struct<rpg::System>::fields[] = {
+ 	&static_frame_name,
+ 	&static_invert_animations,
+ 	&static_show_title,
++	&static_maniac_text_syntax,
+ 	&static_easyrpg_alternative_exp,
+ 	&static_easyrpg_battle_options,
+ 	&static_easyrpg_max_actor_hp,
 diff --git a/src/generated/lsd_save.cpp b/src/generated/lsd_save.cpp
-index 1c9c1830a5a4e86bb0b2b6a5408be5d7004375ee..9718a8bd272059d872fcd334cbc1fdabee72337b 100644
-GIT binary patch
-delta 204
-zcmX>rb53qU9?#_0OtO<_aqt9}X6BVx#FyCFDHN9^mSiT!=O*T5CML({7iFer<|XFD
-zCne@($0t>mq!w#%ajF#+q+3}9CzhpJS>aSTc|E(d1y0#w9WG8K+_IY!dDby1sS$L{
-IWF9_80O{mSEC2ui
-
-delta 16
-XcmX>ncUERY9?xbk-i3^l1^Dd%I9~;v
-
+index 1c9c183..9718a8b 100644
+--- a/src/generated/lsd_save.cpp
++++ b/src/generated/lsd_save.cpp
+@@ -132,6 +132,13 @@ static TypedField<rpg::Save, rpg::SaveEasyRpgData> static_easyrpg_data(
+ 	0,
+ 	0
+ );
++static TypedField<rpg::Save, std::vector<uint8_t>> static_maniac_original_bank_bytes(
++	&rpg::Save::maniac_original_bank_bytes,
++	LSD_Reader::ChunkSave::maniac_original_bank_bytes,
++	"maniac_original_bank_bytes",
++	0,
++	0
++);
+ 
+ 
+ template <>
+@@ -152,6 +159,7 @@ Field<rpg::Save> const* Struct<rpg::Save>::fields[] = {
+ 	&static_foreground_event_execstate,
+ 	&static_common_events,
+ 	&static_easyrpg_data,
++	&static_maniac_original_bank_bytes,
+ 	NULL
+ };
+ 
 diff --git a/src/generated/lsd_saveeasyrpgdata.cpp b/src/generated/lsd_saveeasyrpgdata.cpp
-index 9e3b61d3e89b662ff89ad51adaf49c9373cc7c96..a2d4b730fd7fa2f6a8a8d026d2841499b76278f6 100644
-GIT binary patch
-literal 5208
-zcmb_gZExE)5dK{Kikk)uZID{S`ejgC18eML0lcJ$y$wS#2(&~?L}gJRsTgk2|K8IJ
-z6-t(DS*d|Qj_$eRJrCdR>|DT4_<@`G-TdK?)qDomw~INvhS@#b-LGIiyImCs3ohXG
-zpbsK*@G4>wHY}!q&y)xSd;>9C$NpvlS3KPd7DftQ`md_DKr$6^At$+aq*N+h#|fE=
-zvh~F0TW3z>{^8?|Q^vp)HHM-=q~U~%uo}C9;K0{{QfI-|g2H`D6Ik+0_!J)-wIhOF
-zf}k<_(*Uw0paN7x;V-1TU_MPGEpoZ$<@-$*$KcnQlO({*3mC9u!^M^;#*<4(i-_>Z
-z=&p!&b^r0d+q;{bR-uQAh=LuF5HP6(TW1P~-yu;%W6H8j(dR)iykl981AkJ2=}GHn
-zmiTcNP_R))CzgRD3d<z2J8XWGC7)%}R^mMzIrEjrwrQN(t%Pi;ObKd(f#GX0=mUm^
-zC3&QU^l3OFicBm^QFJ1T!n>*EM?|0|iBuQm1C~YLcQ_%g+wz^dZaxgW2fJml-&#_k
-zd_Ju9DGja}jf2h*mngM*^P8upP&#;zC=1H|(t7br*O;zb0WPf<i{;GAIZ@%dSGhE;
-zEKICjx!LIVYyM}w8lPi6mnjKpf07z8C`$uu>+hrTlq$$M`-+PLwf|*Fz<1MH=Uwr?
-z?59ux1~GWT+SS(|p8t}@n}3L4WF6BFB>DWrWJ?l8d`}|4d#n)N8X-r>_4^Fsd(_?T
-zw~kUJYj2S%zQ7ZUZ;>|*`e*SFdk#Tk2z1lLjJKl*nafmjtJh_fa2WG7i9Lzus2_QP
-z>`qcV@HmHPm$RmOU>ikR6V>NjlV`ndzfi%4Qf)YmVB7X@5pI}Aah`p^+k+)x-{clX
-z?;Ohc1)GG0%Lu|v?-pIdIEw7?2{xj8si2Z3YUng~xIT}&P5`6yYoI}+v^Zynmothr
-zh}wHH=IZpRtvBR>=XhC+;d@mvFr!2nv_Q(++mr0ek?Nv(c2w)b@Eos0Gf4O9Ffcz<
-z2bxfUWoY1Gcd+G&m)Dk_PyA?r68*ksX>l}6twuj;lpf}0$?y8#u^K*pV&Zk^t@nza
-zyH#qxvqY(G;&Qi{A!<Ro5ziJwZ<ro2^!+qgh1y{RebcwayEZ+W@S5|ucj}8u=!_|^
-z@FTdEMHiLm+M=p0qnPUHJW&A|$IH+gQqKT3k9qG?oSq|i_k?L_(1mK~(d?-Ed*7*U
-zw3kO)>`mT0%TNDfoBb7=;%1wSEcF}RIU28?+A<BQZjO##$#APcMwx$T)OT=QpZ7v)
-zz4AJ*7iAPVLom8JIfXUu>{HO@+Gz<E_MiEu;+iLBJ8F4wYK8I**NxEot{0#~w06MV
-c-;0Iy?X9sQ{g_C3^hX^;e*?#9{D5SA2i3AJ4FCWD
-
-delta 15
-Xcmcbi@tJGGG?vLNf>S2*i+BP6H?9T)
-
+index 9e3b61d..a2d4b73 100644
+--- a/src/generated/lsd_saveeasyrpgdata.cpp
++++ b/src/generated/lsd_saveeasyrpgdata.cpp
+@@ -41,6 +41,97 @@ static TypedField<rpg::SaveEasyRpgData, std::vector<rpg::SaveEasyRpgWindow>> sta
+ 	0,
+ 	0
+ );
++static TypedField<rpg::SaveEasyRpgData, std::vector<rpg::SaveEasyRpgSelfVariableBank>> static_maniac_self_variable_banks(
++	&rpg::SaveEasyRpgData::maniac_self_variable_banks,
++	LSD_Reader::ChunkSaveEasyRpgData::maniac_self_variable_banks,
++	"maniac_self_variable_banks",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgData, uint32_t> static_maniac_random_seed(
++	&rpg::SaveEasyRpgData::maniac_random_seed,
++	LSD_Reader::ChunkSaveEasyRpgData::maniac_random_seed,
++	"maniac_random_seed",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgData, std::vector<int32_t>> static_maniac_global_switch_raw(
++	&rpg::SaveEasyRpgData::maniac_global_switch_raw,
++	LSD_Reader::ChunkSaveEasyRpgData::maniac_global_switch_raw,
++	"maniac_global_switch_raw",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgData, int32_t> static_maniac_global_variable_zero(
++	&rpg::SaveEasyRpgData::maniac_global_variable_zero,
++	LSD_Reader::ChunkSaveEasyRpgData::maniac_global_variable_zero,
++	"maniac_global_variable_zero",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgData, DBString> static_maniac_global_string_zero(
++	&rpg::SaveEasyRpgData::maniac_global_string_zero,
++	LSD_Reader::ChunkSaveEasyRpgData::maniac_global_string_zero,
++	"maniac_global_string_zero",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgData, int32_t> static_maniac_global_string_zero_present(
++	&rpg::SaveEasyRpgData::maniac_global_string_zero_present,
++	LSD_Reader::ChunkSaveEasyRpgData::maniac_global_string_zero_present,
++	"maniac_global_string_zero_present",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgData, std::vector<int32_t>> static_maniac_global_string_empty_slots(
++	&rpg::SaveEasyRpgData::maniac_global_string_empty_slots,
++	LSD_Reader::ChunkSaveEasyRpgData::maniac_global_string_empty_slots,
++	"maniac_global_string_empty_slots",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgData, int32_t> static_maniac_global_string_vector_size(
++	&rpg::SaveEasyRpgData::maniac_global_string_vector_size,
++	LSD_Reader::ChunkSaveEasyRpgData::maniac_global_string_vector_size,
++	"maniac_global_string_vector_size",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgData, int32_t> static_maniac_generated_common_name_cache(
++	&rpg::SaveEasyRpgData::maniac_generated_common_name_cache,
++	LSD_Reader::ChunkSaveEasyRpgData::maniac_generated_common_name_cache,
++	"maniac_generated_common_name_cache",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgData, std::vector<uint8_t>> static_maniac_global_string_raw_bytes(
++	&rpg::SaveEasyRpgData::maniac_global_string_raw_bytes,
++	LSD_Reader::ChunkSaveEasyRpgData::maniac_global_string_raw_bytes,
++	"maniac_global_string_raw_bytes",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgData, std::vector<int32_t>> static_maniac_global_variables(
++	&rpg::SaveEasyRpgData::maniac_global_variables,
++	LSD_Reader::ChunkSaveEasyRpgData::maniac_global_variables,
++	"maniac_global_variables",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgData, std::vector<bool>> static_maniac_global_switches(
++	&rpg::SaveEasyRpgData::maniac_global_switches,
++	LSD_Reader::ChunkSaveEasyRpgData::maniac_global_switches,
++	"maniac_global_switches",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgData, int32_t> static_maniac_global_variable_vector_size(
++	&rpg::SaveEasyRpgData::maniac_global_variable_vector_size,
++	LSD_Reader::ChunkSaveEasyRpgData::maniac_global_variable_vector_size,
++	"maniac_global_variable_vector_size",
++	0,
++	0
++);
+ 
+ 
+ template <>
+@@ -48,6 +139,19 @@ Field<rpg::SaveEasyRpgData> const* Struct<rpg::SaveEasyRpgData>::fields[] = {
+ 	&static_version,
+ 	&static_codepage,
+ 	&static_windows,
++	&static_maniac_self_variable_banks,
++	&static_maniac_random_seed,
++	&static_maniac_global_switch_raw,
++	&static_maniac_global_variable_zero,
++	&static_maniac_global_string_zero,
++	&static_maniac_global_string_zero_present,
++	&static_maniac_global_string_empty_slots,
++	&static_maniac_global_string_vector_size,
++	&static_maniac_generated_common_name_cache,
++	&static_maniac_global_string_raw_bytes,
++	&static_maniac_global_variables,
++	&static_maniac_global_switches,
++	&static_maniac_global_variable_vector_size,
+ 	NULL
+ };
+ 
 diff --git a/src/generated/lsd_saveeasyrpgselfvariablebank.cpp b/src/generated/lsd_saveeasyrpgselfvariablebank.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..c7d5a682e2f1646a357656717a66cdea7a2e38bd
-GIT binary patch
-literal 3066
-zcmb_eZEM>w5dK{Mikk<cEonTqFT?EuYm;_`EGbPk7-JYkKF6YtY$Q1$EB)^~zt&kw
-z>#PX`+tTyg-E)#o=N!Wu`oYy;G`RgT9rWSydN_a+=#ODEp2DDiJ<Smo9K%VgA0adF
-zG!z;F5h2hsVah-pKqO`n54vy>Cu=3<p@BnwRE`2mO&BZP&DfzaiFO@lE=-utx;$Pu
-z1E$xvH&;$!gF>t@NE0fVcVjg#eU}h&e5nwfp_nOzae@*iajH1dBQPtbumcJs;-e3#
-z^ihEc5x$Y+q2MSr=CNGH#dwfL5%4;4CVh%Lhk=kmtQO3OSau-EEy7aZDz|qrzWI4Q
-zy2@nb`7j|fuwoi~p^Xx=)R6lX2_-aztcwtN?C0(s%W@p}ij2b3)>|QYl==uZ<<W_>
-z@2GsH8`@9I@i3KldULM8d*nIg#uJMq%H}P}7N`?Oxgo=FpF6!J(=cI6%u}DtCm01k
-zm=bIj;W?9cUCS~^2ADxO>sdTxit;11IW8VB$(@|h;<)ZJc6zRxxrfhSKZCMQEo~^p
-z9H#38{Y!z7|Dx#*Esgp3!81K5$eyMZ#6#=g-AhrqZVv5O2g6C<%W{FrbuY4%J`?35
-z%g*UG@!w~E>u5jmFIeIUzny>ryR(9tW*2XJ*MLiuwD(%7sL(s>Xb|n{{nc8u@m+U`
-z+{Egv+FSMJlIdbb$F$w*l;E9ZJ@V}Gb+4jQQuT=rOf5=NZQ>!eR8^sOmenBI)%#wB
-z_0Opu2{~^l%fH(SE5N(!s(E%+?&VzXRn^uWq>60TS$!v0o{nPEQr|XjXQ@w`u(wBF
-zoq$SoUDOM;#j*6X_|vw+Z}E24Tqe5VnoN`{?KMVUt+`ovw$ErGM6s1OTbtHr^&i&%
-zim%-^q}O8`!Z$mHc6WHMYAWdXQqS_@olosVkTnPT*KcYm?&+#;Ui}ne^<Cd{)j)Mg
-zG%%0FwgOePsR1g_bz@|E&o?HY+%mQK?KK&F9}caD(?;%i#I$bRUJ>&F9A~4&v;G1)
-C+#w$T
-
-literal 0
-HcmV?d00001
-
+index 0000000..c7d5a68
+--- /dev/null
++++ b/src/generated/lsd_saveeasyrpgselfvariablebank.cpp
+@@ -0,0 +1,104 @@
++/* !!!! GENERATED FILE - DO NOT EDIT !!!!
++ * --------------------------------------
++ *
++ * This file is part of liblcf. Copyright (c) liblcf authors.
++ * https://github.com/EasyRPG/liblcf - https://easyrpg.org
++ *
++ * liblcf is Free/Libre Open Source Software, released under the MIT License.
++ * For the full copyright and license information, please view the COPYING
++ * file that was distributed with this source code.
++ */
++
++// Headers
++#include "lcf/lsd/reader.h"
++#include "lcf/lsd/chunks.h"
++#include "reader_struct_impl.h"
++
++namespace lcf {
++
++// Read SaveEasyRpgSelfVariableBank.
++
++template <>
++char const* const Struct<rpg::SaveEasyRpgSelfVariableBank>::name = "SaveEasyRpgSelfVariableBank";
++static TypedField<rpg::SaveEasyRpgSelfVariableBank, int32_t> static_scope(
++	&rpg::SaveEasyRpgSelfVariableBank::scope,
++	LSD_Reader::ChunkSaveEasyRpgSelfVariableBank::scope,
++	"scope",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgSelfVariableBank, int32_t> static_map_id(
++	&rpg::SaveEasyRpgSelfVariableBank::map_id,
++	LSD_Reader::ChunkSaveEasyRpgSelfVariableBank::map_id,
++	"map_id",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgSelfVariableBank, int32_t> static_event_id(
++	&rpg::SaveEasyRpgSelfVariableBank::event_id,
++	LSD_Reader::ChunkSaveEasyRpgSelfVariableBank::event_id,
++	"event_id",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgSelfVariableBank, std::vector<int32_t>> static_numbers(
++	&rpg::SaveEasyRpgSelfVariableBank::numbers,
++	LSD_Reader::ChunkSaveEasyRpgSelfVariableBank::numbers,
++	"numbers",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgSelfVariableBank, std::vector<uint8_t>> static_switches(
++	&rpg::SaveEasyRpgSelfVariableBank::switches,
++	LSD_Reader::ChunkSaveEasyRpgSelfVariableBank::switches,
++	"switches",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgSelfVariableBank, std::vector<DBString>> static_strings(
++	&rpg::SaveEasyRpgSelfVariableBank::strings,
++	LSD_Reader::ChunkSaveEasyRpgSelfVariableBank::strings,
++	"strings",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgSelfVariableBank, std::vector<int32_t>> static_empty_string_slots(
++	&rpg::SaveEasyRpgSelfVariableBank::empty_string_slots,
++	LSD_Reader::ChunkSaveEasyRpgSelfVariableBank::empty_string_slots,
++	"empty_string_slots",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgSelfVariableBank, int32_t> static_string_vector_size(
++	&rpg::SaveEasyRpgSelfVariableBank::string_vector_size,
++	LSD_Reader::ChunkSaveEasyRpgSelfVariableBank::string_vector_size,
++	"string_vector_size",
++	0,
++	0
++);
++static TypedField<rpg::SaveEasyRpgSelfVariableBank, std::vector<uint8_t>> static_string_raw_bytes(
++	&rpg::SaveEasyRpgSelfVariableBank::string_raw_bytes,
++	LSD_Reader::ChunkSaveEasyRpgSelfVariableBank::string_raw_bytes,
++	"string_raw_bytes",
++	0,
++	0
++);
++
++
++template <>
++Field<rpg::SaveEasyRpgSelfVariableBank> const* Struct<rpg::SaveEasyRpgSelfVariableBank>::fields[] = {
++	&static_scope,
++	&static_map_id,
++	&static_event_id,
++	&static_numbers,
++	&static_switches,
++	&static_strings,
++	&static_empty_string_slots,
++	&static_string_vector_size,
++	&static_string_raw_bytes,
++	NULL
++};
++
++template class Struct<rpg::SaveEasyRpgSelfVariableBank>;
++
++} //namespace lcf
 diff --git a/src/generated/lsd_saveeventexecframe.cpp b/src/generated/lsd_saveeventexecframe.cpp
-index 2805017f043434a66771489b61ca450591df9df9..1dc80354047ea58dcd8e1594f2a39a71b972fe4d 100644
-GIT binary patch
-delta 709
-zcmZ1^|5$TFAMfNk9_`6qECNEQiN%#g1?lm{sX1x!#mV^vsgpl4$zl_J$gZJ*sal7N
-zQwdXaav_fe$arBCsocbZ_{<cL`2y(TlLJ|GG?ASGQHx<Z)Cj2YJjljO_TyCJMHYyk
-z?89oPi)?6WS!!Mh&<PmE!X#ksmV%j+o0ylGm>ge}T2fk+7hh5d2_AgXz+ke#tsB{9
-zEM`OfC4=37#FUhx)Z)n>nB-*fDJY%{bb~Ek6}X)Nv14-s?=?n$wc?V*lFa0Im{Eu{
-h0@ROH5*};VWG7$X6LEx@h3R=LW}+&BdOwIi005B<4}1Us
-
-delta 16
-YcmaE?xk!FPAMa*$p%aXgr;GRi06Q%PSO5S3
-
+index 2805017..1dc8035 100644
+--- a/src/generated/lsd_saveeventexecframe.cpp
++++ b/src/generated/lsd_saveeventexecframe.cpp
+@@ -109,6 +109,41 @@ static TypedField<rpg::SaveEventExecFrame, rpg::SaveEventExecFrame::EasyRpgFrame
+ 	0,
+ 	0
+ );
++static TypedField<rpg::SaveEventExecFrame, int32_t> static_easyrpg_self_scope(
++	&rpg::SaveEventExecFrame::easyrpg_self_scope,
++	LSD_Reader::ChunkSaveEventExecFrame::easyrpg_self_scope,
++	"easyrpg_self_scope",
++	0,
++	0
++);
++static TypedField<rpg::SaveEventExecFrame, int32_t> static_easyrpg_self_map_id(
++	&rpg::SaveEventExecFrame::easyrpg_self_map_id,
++	LSD_Reader::ChunkSaveEventExecFrame::easyrpg_self_map_id,
++	"easyrpg_self_map_id",
++	0,
++	0
++);
++static TypedField<rpg::SaveEventExecFrame, int32_t> static_easyrpg_self_event_id(
++	&rpg::SaveEventExecFrame::easyrpg_self_event_id,
++	LSD_Reader::ChunkSaveEventExecFrame::easyrpg_self_event_id,
++	"easyrpg_self_event_id",
++	0,
++	0
++);
++static TypedField<rpg::SaveEventExecFrame, int32_t> static_easyrpg_maniac_return_type(
++	&rpg::SaveEventExecFrame::easyrpg_maniac_return_type,
++	LSD_Reader::ChunkSaveEventExecFrame::easyrpg_maniac_return_type,
++	"easyrpg_maniac_return_type",
++	0,
++	0
++);
++static TypedField<rpg::SaveEventExecFrame, int32_t> static_easyrpg_maniac_return_address(
++	&rpg::SaveEventExecFrame::easyrpg_maniac_return_address,
++	LSD_Reader::ChunkSaveEventExecFrame::easyrpg_maniac_return_address,
++	"easyrpg_maniac_return_address",
++	0,
++	0
++);
+ 
+ 
+ template <>
+@@ -126,6 +161,11 @@ Field<rpg::SaveEventExecFrame> const* Struct<rpg::SaveEventExecFrame>::fields[]
+ 	&static_maniac_loop_info_size,
+ 	&static_maniac_loop_info,
+ 	&static_easyrpg_runtime_flags,
++	&static_easyrpg_self_scope,
++	&static_easyrpg_self_map_id,
++	&static_easyrpg_self_event_id,
++	&static_easyrpg_maniac_return_type,
++	&static_easyrpg_maniac_return_address,
+ 	NULL
+ };
+ 
 diff --git a/src/generated/lsd_saveeventexecstate.cpp b/src/generated/lsd_saveeventexecstate.cpp
-index fb9f7b3f6c75f878ea7338c6e7aa972e67572d85..71bf25422b912bb4a0550f67be2854827ece8018 100644
-GIT binary patch
-delta 323
-zcmZ2)e%pLQ2Ah~~VqRuqvUh5wXI?>RNmyc0W@1uK>f}UbStdJ$$vl!0o7b{cF$$q7
-zbIVCg2Pv5x#IXvOlse}kTv8voL?&}^?ZYj74Y!oY<olAmn}vC9GUHRDEieh6^dJ1v
-T3#8a4UlyEz$Ary`gm^gtyUTTH
-
-delta 106
-zcmca@zTSL82HRwLeiio8%)And_>#@D*`_c81#Bl5aLfSHo}3fF^d3o}$vRx?z-(#m
-kBOrRS0?!L(h$4Y0V0yh2`(#zYUNHN!AlQJ-XN34U0eSQz1^@s6
-
+index fb9f7b3..71bf254 100644
+--- a/src/generated/lsd_saveeventexecstate.cpp
++++ b/src/generated/lsd_saveeventexecstate.cpp
+@@ -55,7 +55,7 @@ static TypedField<rpg::SaveEventExecState, bool> static_keyinput_wait(
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SaveEventExecState, uint8_t> static_keyinput_variable(
++static ManiacKeyInputVariableField<rpg::SaveEventExecState> static_keyinput_variable(
+ 	&rpg::SaveEventExecState::keyinput_variable,
+ 	LSD_Reader::ChunkSaveEventExecState::keyinput_variable,
+ 	"keyinput_variable",
+@@ -69,35 +69,35 @@ static TypedField<rpg::SaveEventExecState, bool> static_keyinput_all_directions(
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SaveEventExecState, int32_t> static_keyinput_decision(
++static ManiacKeyInputFlagField<rpg::SaveEventExecState> static_keyinput_decision(
+ 	&rpg::SaveEventExecState::keyinput_decision,
+ 	LSD_Reader::ChunkSaveEventExecState::keyinput_decision,
+ 	"keyinput_decision",
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SaveEventExecState, int32_t> static_keyinput_cancel(
++static ManiacKeyInputFlagField<rpg::SaveEventExecState> static_keyinput_cancel(
+ 	&rpg::SaveEventExecState::keyinput_cancel,
+ 	LSD_Reader::ChunkSaveEventExecState::keyinput_cancel,
+ 	"keyinput_cancel",
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SaveEventExecState, int32_t> static_keyinput_2kshift_2k3numbers(
++static ManiacKeyInputFlagField<rpg::SaveEventExecState> static_keyinput_2kshift_2k3numbers(
+ 	&rpg::SaveEventExecState::keyinput_2kshift_2k3numbers,
+ 	LSD_Reader::ChunkSaveEventExecState::keyinput_2kshift_2k3numbers,
+ 	"keyinput_2kshift_2k3numbers",
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SaveEventExecState, int32_t> static_keyinput_2kdown_2k3operators(
++static ManiacKeyInputFlagField<rpg::SaveEventExecState> static_keyinput_2kdown_2k3operators(
+ 	&rpg::SaveEventExecState::keyinput_2kdown_2k3operators,
+ 	LSD_Reader::ChunkSaveEventExecState::keyinput_2kdown_2k3operators,
+ 	"keyinput_2kdown_2k3operators",
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SaveEventExecState, int32_t> static_keyinput_2kleft_2k3shift(
++static ManiacKeyInputFlagField<rpg::SaveEventExecState> static_keyinput_2kleft_2k3shift(
+ 	&rpg::SaveEventExecState::keyinput_2kleft_2k3shift,
+ 	LSD_Reader::ChunkSaveEventExecState::keyinput_2kleft_2k3shift,
+ 	"keyinput_2kleft_2k3shift",
+@@ -132,28 +132,28 @@ static TypedField<rpg::SaveEventExecState, int32_t> static_keyinput_time_variabl
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SaveEventExecState, int32_t> static_keyinput_2k3down(
++static ManiacKeyInputFlagField<rpg::SaveEventExecState> static_keyinput_2k3down(
+ 	&rpg::SaveEventExecState::keyinput_2k3down,
+ 	LSD_Reader::ChunkSaveEventExecState::keyinput_2k3down,
+ 	"keyinput_2k3down",
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SaveEventExecState, int32_t> static_keyinput_2k3left(
++static ManiacKeyInputFlagField<rpg::SaveEventExecState> static_keyinput_2k3left(
+ 	&rpg::SaveEventExecState::keyinput_2k3left,
+ 	LSD_Reader::ChunkSaveEventExecState::keyinput_2k3left,
+ 	"keyinput_2k3left",
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SaveEventExecState, int32_t> static_keyinput_2k3right(
++static ManiacKeyInputFlagField<rpg::SaveEventExecState> static_keyinput_2k3right(
+ 	&rpg::SaveEventExecState::keyinput_2k3right,
+ 	LSD_Reader::ChunkSaveEventExecState::keyinput_2k3right,
+ 	"keyinput_2k3right",
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SaveEventExecState, int32_t> static_keyinput_2k3up(
++static ManiacKeyInputFlagField<rpg::SaveEventExecState> static_keyinput_2k3up(
+ 	&rpg::SaveEventExecState::keyinput_2k3up,
+ 	LSD_Reader::ChunkSaveEventExecState::keyinput_2k3up,
+ 	"keyinput_2k3up",
 diff --git a/src/generated/lsd_savepicture.cpp b/src/generated/lsd_savepicture.cpp
-index caa8d12f618ca6bc46f03deafbc44b7b4a81acc2..31ee23c19a4256f71499fb7ab6187bdcb75f46a2 100644
-GIT binary patch
-delta 581
-zcmZqh`s2T$kyXeyF)uSQIUqB+q_im2EhjO(c=ASOvCWHE|1nCU$b}Ro<`owt7NzDT
-zSAvxsWIxU#j-tdRGdDG_I5R&FV#aD74HjV(1#X#nnZ+4k-CqQLFp8l_`edf1CRZls
-zq=MxYgmrl*^D(RF6_=z~S(T+Gm*f}OlxF6YSj3mu*(ns4B$i|*$LE4wAD@|<n4TJ+
-zl30>Bd85267ZO)dR8b8>kq#H95{BSpMs7!OsAzFPQD#YMaYkxtNj%V|qR9v4<OI<L
-zOC|#iH^!l(1j!C`jgz>Y#IR^f%}W8fo*!8`NDOF;0e0m$>;P)o?4VH1603$Qlz<x1
-U<d7`|`55GWJW4?B+M(hB0FIX1R{#J2
-
-delta 117
-zcmez4-{7^Ok#(|zqAW{Netyp8m8}05K|Ed%&rYGZB(WqjIexMOhv?=n>?>J7Qj-%{
-z#5dpO5oeivj}NL#TJQ&0mv~V@x|LOMVp(cHW^zesQL2@dTTWtn@n(BrUEa+vmGW37
-IZ&!B(0J4QCl>h($
-
+index 073c245..c5b2c5d 100644
+--- a/src/generated/lsd_savepicture.cpp
++++ b/src/generated/lsd_savepicture.cpp
+@@ -55,7 +55,7 @@ static TypedField<rpg::SavePicture, double> static_current_y(
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SavePicture, bool> static_fixed_to_map(
++static ManiacPictureFlagsField<rpg::SavePicture> static_fixed_to_map(
+ 	&rpg::SavePicture::fixed_to_map,
+ 	LSD_Reader::ChunkSavePicture::fixed_to_map,
+ 	"fixed_to_map",
+@@ -76,7 +76,7 @@ static TypedField<rpg::SavePicture, double> static_current_top_trans(
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SavePicture, bool> static_use_transparent_color(
++static ManiacPictureTransparencyField<rpg::SavePicture> static_use_transparent_color(
+ 	&rpg::SavePicture::use_transparent_color,
+ 	LSD_Reader::ChunkSavePicture::use_transparent_color,
+ 	"use_transparent_color",
+@@ -125,7 +125,7 @@ static TypedField<rpg::SavePicture, double> static_current_effect_power(
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SavePicture, double> static_current_bot_trans(
++static ManiacPictureDimensionsField<rpg::SavePicture> static_current_bot_trans(
+ 	&rpg::SavePicture::current_bot_trans,
+ 	LSD_Reader::ChunkSavePicture::current_bot_trans,
+ 	"current_bot_trans",
+@@ -167,7 +167,7 @@ static TypedField<rpg::SavePicture, int32_t> static_frames(
+ 	0,
+ 	1
+ );
+-static TypedField<rpg::SavePicture, bool> static_spritesheet_play_once(
++static ManiacPictureFinishField<rpg::SavePicture> static_spritesheet_play_once(
+ 	&rpg::SavePicture::spritesheet_play_once,
+ 	LSD_Reader::ChunkSavePicture::spritesheet_play_once,
+ 	"spritesheet_play_once",
+@@ -188,7 +188,7 @@ static TypedField<rpg::SavePicture, int32_t> static_battle_layer(
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SavePicture, rpg::SavePicture::Flags> static_flags(
++static ManiacPictureLifecycleField<rpg::SavePicture> static_flags(
+ 	&rpg::SavePicture::flags,
+ 	LSD_Reader::ChunkSavePicture::flags,
+ 	"flags",
+@@ -328,6 +328,20 @@ static TypedField<rpg::SavePicture, int32_t> static_maniac_finish_magnify_height
+ 	0,
+ 	0
+ );
++static TypedField<rpg::SavePicture, int32_t> static_maniac_spritesheet_start(
++	&rpg::SavePicture::maniac_spritesheet_start,
++	LSD_Reader::ChunkSavePicture::maniac_spritesheet_start,
++	"maniac_spritesheet_start",
++	0,
++	0
++);
++static TypedField<rpg::SavePicture, int32_t> static_maniac_spritesheet_end(
++	&rpg::SavePicture::maniac_spritesheet_end,
++	LSD_Reader::ChunkSavePicture::maniac_spritesheet_end,
++	"maniac_spritesheet_end",
++	0,
++	0
++);
+ 
+ 
+ template <>
+@@ -376,6 +390,8 @@ Field<rpg::SavePicture> const* Struct<rpg::SavePicture>::fields[] = {
+ 	&static_maniac_current_magnify_height,
+ 	&static_maniac_image_data,
+ 	&static_maniac_finish_magnify_height,
++	&static_maniac_spritesheet_start,
++	&static_maniac_spritesheet_end,
+ 	NULL
+ };
+ 
 diff --git a/src/generated/lsd_savescreen.cpp b/src/generated/lsd_savescreen.cpp
-index bdf4b76f4488f051a76e2bc0d0f9857ab9136061..443087f8608323e3d3ec5e7781b3d62248224073 100644
-GIT binary patch
-delta 1068
-zcmX?QzR_(%xcKBcR({dk#JtSJ<oK%m{M`8D(xRf&yps5e$rss0amYMmQqaSyM~913
-z39H29g`5T;t3;4x(=ziii!&fLVV3|}q=QWdx;=1{pw?h@cO_0ARZd2?2o?&J=r%zm
-zCKn1A;qnjI9&G*rTcd@=KNz+^`~$N@5?Kq(WyQ&fIjJBY;gJRU$`q$w96pN&89cd>
-z-9Z9bCp3WJmg1HK+G&hSC%TnLrUGp=oGid1z>TDLavg^}3V$JomI{)5d`V_*YJ5&=
-zS_zuLlOJ+efeaHwR-BVqnOX!2Ff5`#N2_6|MKd%WVgN9OZ4MU~W~oP34~vuvpdPj2
-tlEjkC<alIxSo*{v4bu)v2Y9rjNC#rcv*75#Zw4MElN+V5g-yJ4HUOb7mc;-7
-
-delta 16
-Ycmdn!cFKH1xcKJ1vcfErFDfMf06g0Up#T5?
-
+index 7ce4eae..443087f 100644
+--- a/src/generated/lsd_savescreen.cpp
++++ b/src/generated/lsd_savescreen.cpp
+@@ -230,6 +230,69 @@ static TypedField<rpg::SaveScreen, int32_t> static_weather_strength(
+ 	0,
+ 	0
+ );
++static TypedField<rpg::SaveScreen, double> static_maniac_zoom_current_x(
++	&rpg::SaveScreen::maniac_zoom_current_x,
++	LSD_Reader::ChunkSaveScreen::maniac_zoom_current_x,
++	"maniac_zoom_current_x",
++	0,
++	0
++);
++static TypedField<rpg::SaveScreen, double> static_maniac_zoom_finish_x(
++	&rpg::SaveScreen::maniac_zoom_finish_x,
++	LSD_Reader::ChunkSaveScreen::maniac_zoom_finish_x,
++	"maniac_zoom_finish_x",
++	0,
++	0
++);
++static TypedField<rpg::SaveScreen, double> static_maniac_zoom_current_y(
++	&rpg::SaveScreen::maniac_zoom_current_y,
++	LSD_Reader::ChunkSaveScreen::maniac_zoom_current_y,
++	"maniac_zoom_current_y",
++	0,
++	0
++);
++static TypedField<rpg::SaveScreen, double> static_maniac_zoom_finish_y(
++	&rpg::SaveScreen::maniac_zoom_finish_y,
++	LSD_Reader::ChunkSaveScreen::maniac_zoom_finish_y,
++	"maniac_zoom_finish_y",
++	0,
++	0
++);
++static TypedField<rpg::SaveScreen, double> static_maniac_zoom_current_scale(
++	&rpg::SaveScreen::maniac_zoom_current_scale,
++	LSD_Reader::ChunkSaveScreen::maniac_zoom_current_scale,
++	"maniac_zoom_current_scale",
++	0,
++	0
++);
++static TypedField<rpg::SaveScreen, double> static_maniac_zoom_finish_scale(
++	&rpg::SaveScreen::maniac_zoom_finish_scale,
++	LSD_Reader::ChunkSaveScreen::maniac_zoom_finish_scale,
++	"maniac_zoom_finish_scale",
++	0,
++	0
++);
++static TypedField<rpg::SaveScreen, int32_t> static_maniac_zoom_time_left(
++	&rpg::SaveScreen::maniac_zoom_time_left,
++	LSD_Reader::ChunkSaveScreen::maniac_zoom_time_left,
++	"maniac_zoom_time_left",
++	0,
++	0
++);
++static TypedField<rpg::SaveScreen, int32_t> static_maniac_zoom_layer(
++	&rpg::SaveScreen::maniac_zoom_layer,
++	LSD_Reader::ChunkSaveScreen::maniac_zoom_layer,
++	"maniac_zoom_layer",
++	0,
++	0
++);
++static TypedField<rpg::SaveScreen, std::vector<int32_t>> static_easyrpg_maniac_animations(
++	&rpg::SaveScreen::easyrpg_maniac_animations,
++	LSD_Reader::ChunkSaveScreen::easyrpg_maniac_animations,
++	"easyrpg_maniac_animations",
++	0,
++	0
++);
+ 
+ 
+ template <>
+@@ -264,6 +327,15 @@ Field<rpg::SaveScreen> const* Struct<rpg::SaveScreen>::fields[] = {
+ 	&static_battleanim_global,
+ 	&static_weather,
+ 	&static_weather_strength,
++	&static_maniac_zoom_current_x,
++	&static_maniac_zoom_finish_x,
++	&static_maniac_zoom_current_y,
++	&static_maniac_zoom_finish_y,
++	&static_maniac_zoom_current_scale,
++	&static_maniac_zoom_finish_scale,
++	&static_maniac_zoom_time_left,
++	&static_maniac_zoom_layer,
++	&static_easyrpg_maniac_animations,
+ 	NULL
+ };
+ 
 diff --git a/src/generated/lsd_savesystem.cpp b/src/generated/lsd_savesystem.cpp
-index b53ea34d8365e24f7f6fc9963ad7759d1e7513fb..ac0ac1c484edfc1d12e23abea6f2511ada6e425d 100644
-GIT binary patch
-delta 1894
-zcmah}%}x_h6i!1+|DaQZN<pJkL|R%KnwWwi6k<%!r~yLaj!Z7?Z98T<m6<7xQG($K
-zz_U~rZe1v(JODe5aRCb-!w4^6yg#MAb4%lH?)RN@=KOu<@2>0Mqw8R~cjy^1G?ZV`
-zs~bpPt7~??j4fDIBJifS2-$QPzIx(t>>Yrlw-OPJpCeO48+z0FyY~gLo^MorPkLc*
-zdN@!-d8}GCGHpP!*Zr+0ocG1v-SysV0d^|jzg1ybsBI8pGfO`9#72QeXg^M~lcN`m
-z?28RJoygDx`k9Gl*x1}cI*lM9B+P`vMvm3;C8=C-SgIy6O0XHd3V)K`%c%V*tufQ-
-zguDHOg~YV#F!L&!sDjl3*3m1PdnZWJPs)~Za52cLdm6sn?uT!oPqaM|+1F817nYYb
-zbE#`bWx~(f#SJoFGVBVnwW^^ObyR|LkI+a52b+lm@1g@PS#qTg8V(bW`To_lf?cNl
-z6Q87WeES$HN8&DI4sMz%{GJ-;A2*We7)!p4wNklbX*mkC%i-`~<FyhV@zlr$&B9)4
-zG*GG5EG!nQ_*)RI5yDBIhasS(M+ELL@c`b(*T*v?%}gLM7a)qVwfvYU#5LR0j1m{^
-z{lsTF<)NmYEKaF4yO_x`4LA|10S6*<!-12<T!zY2Un4X%5tw9!sdjFRXQMX%wt;M0
-z$12jbl2O416TTvWP5H+qSnQ{Rf-~R42$?R*s|C%X_okp0F|unWoOy<+{=yQD;UpVR
-z$)LC~G6$LTqhRr+rJ8uNhAozNp#5&99BU(DwgO70&xhWay|?Y6G7FkDL#>ywp=t&w
-zp=&H*0YiCP+XAkul#Gj#k~vs$XW*pA11BDDV<)@o-r-GRE6UC;8RZ@4d>BX0X&2_=
-z-u;K>V(u`C@Z&A0o|?dMC<39m;JkR?1)DCxc&wJFVSORWRroU(4GJo3gyyz;;KPCv
-zY{`iT;cYJ0@7&(~g;BD-O5<1V$hG3wFS4c`rO2Cx>GH_E6xOA__;f&?4~8F$NB;m@
-C@3$TR
-
-delta 268
-zcmdlmm+@Z{;|71W$qC$wlP|D}O>Sa~VKkh)fYp4m7<(O5lpV+xoP3-;aq?je{mBLV
-ze4A4_yxArP@bXSxC$w<$d@*Io$s70tCT})~Wi`;@;xwE*(MWyr1!h*DiR_#%PQfKb
-znR)4UlRXSqO-?YCpZwOCee*pdEiRxYiOv1?S&T5XlkYi7u;mw&Waj5h{s?r;2PbwI
-zx6x2T0wPlkv_UC1F)uSQIUcI^prIkmh|TvLn^-3Qag*3Q+r5Z+vXQs(<OMz)AS);H
-d8FOr&?Y)I@a-Tit<XygoaHD;NC-eC&0sw#-VHf}a
-
+index ce5ac87..d224b3e 100644
+--- a/src/generated/lsd_savesystem.cpp
++++ b/src/generated/lsd_savesystem.cpp
+@@ -61,11 +61,11 @@ static CountField<rpg::SaveSystem, std::vector<bool>> static_size_switches(
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SaveSystem, std::vector<bool>> static_switches(
++static ManiacGlobalSwitchesField<rpg::SaveSystem> static_switches(
+ 	&rpg::SaveSystem::switches,
+ 	LSD_Reader::ChunkSaveSystem::switches,
+ 	"switches",
+-	1,
++	0,
+ 	0
+ );
+ static CountField<rpg::SaveSystem, std::vector<int32_t>> static_size_variables(
+@@ -74,11 +74,11 @@ static CountField<rpg::SaveSystem, std::vector<int32_t>> static_size_variables(
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SaveSystem, std::vector<int32_t>> static_variables(
++static ManiacGlobalVariablesField<rpg::SaveSystem> static_variables(
+ 	&rpg::SaveSystem::variables,
+ 	LSD_Reader::ChunkSaveSystem::variables,
+ 	"variables",
+-	1,
++	0,
+ 	0
+ );
+ static TypedField<rpg::SaveSystem, int32_t> static_message_transparent(
+@@ -144,6 +144,41 @@ static TypedField<rpg::SaveSystem, bool> static_event_message_active(
+ 	0,
+ 	0
+ );
++static TypedField<rpg::SaveSystem, int32_t> static_maniac_face_start(
++	&rpg::SaveSystem::maniac_face_start,
++	LSD_Reader::ChunkSaveSystem::maniac_face_start,
++	"maniac_face_start",
++	0,
++	0
++);
++static TypedField<rpg::SaveSystem, int32_t> static_maniac_face_end(
++	&rpg::SaveSystem::maniac_face_end,
++	LSD_Reader::ChunkSaveSystem::maniac_face_end,
++	"maniac_face_end",
++	0,
++	0
++);
++static TypedField<rpg::SaveSystem, int32_t> static_maniac_face_interval(
++	&rpg::SaveSystem::maniac_face_interval,
++	LSD_Reader::ChunkSaveSystem::maniac_face_interval,
++	"maniac_face_interval",
++	0,
++	0
++);
++static TypedField<rpg::SaveSystem, int32_t> static_maniac_face_interval_range(
++	&rpg::SaveSystem::maniac_face_interval_range,
++	LSD_Reader::ChunkSaveSystem::maniac_face_interval_range,
++	"maniac_face_interval_range",
++	0,
++	0
++);
++static TypedField<rpg::SaveSystem, int32_t> static_maniac_face_frame_delay(
++	&rpg::SaveSystem::maniac_face_frame_delay,
++	LSD_Reader::ChunkSaveSystem::maniac_face_frame_delay,
++	"maniac_face_frame_delay",
++	0,
++	0
++);
+ static TypedField<rpg::SaveSystem, bool> static_music_stopping(
+ 	&rpg::SaveSystem::music_stopping,
+ 	LSD_Reader::ChunkSaveSystem::music_stopping,
+@@ -151,6 +186,20 @@ static TypedField<rpg::SaveSystem, bool> static_music_stopping(
+ 	0,
+ 	0
+ );
++static TypedField<rpg::SaveSystem, int32_t> static_maniac_face_frame_delay_range(
++	&rpg::SaveSystem::maniac_face_frame_delay_range,
++	LSD_Reader::ChunkSaveSystem::maniac_face_frame_delay_range,
++	"maniac_face_frame_delay_range",
++	0,
++	0
++);
++static TypedField<rpg::SaveSystem, int32_t> static_maniac_face_animation_flags(
++	&rpg::SaveSystem::maniac_face_animation_flags,
++	LSD_Reader::ChunkSaveSystem::maniac_face_animation_flags,
++	"maniac_face_animation_flags",
++	0,
++	0
++);
+ static TypedField<rpg::SaveSystem, rpg::Music> static_title_music(
+ 	&rpg::SaveSystem::title_music,
+ 	LSD_Reader::ChunkSaveSystem::title_music,
+@@ -410,20 +459,34 @@ static TypedField<rpg::SaveSystem, int32_t> static_save_slot(
+ 	0,
+ 	0
+ );
++static TypedField<rpg::SaveSystem, uint8_t> static_maniac_message_mouse_flags(
++	&rpg::SaveSystem::maniac_message_mouse_flags,
++	LSD_Reader::ChunkSaveSystem::maniac_message_mouse_flags,
++	"maniac_message_mouse_flags",
++	0,
++	0
++);
+ static TypedField<rpg::SaveSystem, int32_t> static_atb_mode(
+ 	&rpg::SaveSystem::atb_mode,
+ 	LSD_Reader::ChunkSaveSystem::atb_mode,
+ 	"atb_mode",
+-	0,
++	1,
+ 	1
+ );
+-static TypedField<rpg::SaveSystem, std::vector<DBString>> static_maniac_strings(
++static ManiacGlobalStringsField<rpg::SaveSystem> static_maniac_strings(
+ 	&rpg::SaveSystem::maniac_strings,
+ 	LSD_Reader::ChunkSaveSystem::maniac_strings,
+ 	"maniac_strings",
+ 	0,
+ 	0
+ );
++static TypedField<rpg::SaveSystem, bool> static_maniac_strings_utf16(
++	&rpg::SaveSystem::maniac_strings_utf16,
++	LSD_Reader::ChunkSaveSystem::maniac_strings_utf16,
++	"maniac_strings_utf16",
++	0,
++	0
++);
+ static TypedField<rpg::SaveSystem, int32_t> static_maniac_message_window_width(
+ 	&rpg::SaveSystem::maniac_message_window_width,
+ 	LSD_Reader::ChunkSaveSystem::maniac_message_window_width,
+@@ -508,14 +571,28 @@ static TypedField<rpg::SaveSystem, int32_t> static_maniac_message_hook_callback_
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SaveSystem, int32_t> static_maniac_battle_origin(
++static TypedField<rpg::SaveSystem, uint8_t> static_maniac_battle_origin(
+ 	&rpg::SaveSystem::maniac_battle_origin,
+ 	LSD_Reader::ChunkSaveSystem::maniac_battle_origin,
+ 	"maniac_battle_origin",
+ 	0,
+ 	0
+ );
+-static TypedField<rpg::SaveSystem, int32_t> static_maniac_frameskip(
++static TypedField<rpg::SaveSystem, int32_t> static_maniac_disabled_features(
++	&rpg::SaveSystem::maniac_disabled_features,
++	LSD_Reader::ChunkSaveSystem::maniac_disabled_features,
++	"maniac_disabled_features",
++	0,
++	0
++);
++static TypedField<rpg::SaveSystem, int32_t> static_maniac_fps_request(
++	&rpg::SaveSystem::maniac_fps_request,
++	LSD_Reader::ChunkSaveSystem::maniac_fps_request,
++	"maniac_fps_request",
++	0,
++	0
++);
++static TypedField<rpg::SaveSystem, uint8_t> static_maniac_frameskip(
+ 	&rpg::SaveSystem::maniac_frameskip,
+ 	LSD_Reader::ChunkSaveSystem::maniac_frameskip,
+ 	"maniac_frameskip",
+@@ -579,7 +656,14 @@ Field<rpg::SaveSystem> const* Struct<rpg::SaveSystem>::fields[] = {
+ 	&static_face_right,
+ 	&static_face_flip,
+ 	&static_event_message_active,
++	&static_maniac_face_start,
++	&static_maniac_face_end,
++	&static_maniac_face_interval,
++	&static_maniac_face_interval_range,
++	&static_maniac_face_frame_delay,
+ 	&static_music_stopping,
++	&static_maniac_face_frame_delay_range,
++	&static_maniac_face_animation_flags,
+ 	&static_title_music,
+ 	&static_battle_music,
+ 	&static_battle_end_music,
+@@ -617,8 +701,10 @@ Field<rpg::SaveSystem> const* Struct<rpg::SaveSystem>::fields[] = {
+ 	&static_background,
+ 	&static_save_count,
+ 	&static_save_slot,
++	&static_maniac_message_mouse_flags,
+ 	&static_atb_mode,
+ 	&static_maniac_strings,
++	&static_maniac_strings_utf16,
+ 	&static_maniac_message_window_width,
+ 	&static_maniac_message_window_height,
+ 	&static_maniac_message_font_name,
+@@ -632,6 +718,8 @@ Field<rpg::SaveSystem> const* Struct<rpg::SaveSystem>::fields[] = {
+ 	&static_maniac_message_hook_callback_user_variable,
+ 	&static_maniac_message_hook_callback_user_string_variable,
+ 	&static_maniac_battle_origin,
++	&static_maniac_disabled_features,
++	&static_maniac_fps_request,
+ 	&static_maniac_frameskip,
+ 	&static_maniac_picture_limit,
+ 	&static_maniac_options,
 diff --git a/src/generated/rpg_save.cpp b/src/generated/rpg_save.cpp
-index 38ead6ee377a8d1a752ed5ce08a190add11459cb..74ccc596ff683d52572291947ebfee91c6659da8 100644
-GIT binary patch
-delta 100
-zcmdna`-5*o9h;PnLT+MSW@2)Deo<z6W?o`Wd{Sawc6?H0$>fzxN)k9FFEW|qmgHlW
-Jn_S0c2>_V|CH4RS
-
-delta 11
-Scmeytx1D!G9ouAkc1r*qNCXi8
-
+index 38ead6e..74ccc59 100644
+--- a/src/generated/rpg_save.cpp
++++ b/src/generated/rpg_save.cpp
+@@ -49,6 +49,11 @@ std::ostream& operator<<(std::ostream& os, const Save& obj) {
+ 	}
+ 	os << "]";
+ 	os << ", easyrpg_data="<< obj.easyrpg_data;
++	os << ", maniac_original_bank_bytes=";
++	for (size_t i = 0; i < obj.maniac_original_bank_bytes.size(); ++i) {
++		os << (i == 0 ? "[" : ", ") << obj.maniac_original_bank_bytes[i];
++	}
++	os << "]";
+ 	os << "}";
+ 	return os;
+ }
 diff --git a/src/generated/rpg_saveeasyrpgdata.cpp b/src/generated/rpg_saveeasyrpgdata.cpp
-index 4edc3197eb7927b5aa7d6d143e7db6fad76693b1..1fedb143c93598a427d86a20221601f1aec8049d 100644
-GIT binary patch
-literal 2588
-zcmb_eU2obz5PYtG#nzQ7NC@sT5LHz|(nx8D5?-n(I-TvszSh38?#>_*@!z{P#<2(_
-zkm481x3jY|dmldU2tLyTm&2Rk-H-9`94@Y|hj0StBe)rjVR(KuE)fnK!O2b!Aq((0
-z76v9FL7;cWwFNbSMEFTC>B5=H=2}Ftg;vn6MuF!xR@!un?AY4O^gJ&THqQNSpi*zh
-z&HV26(pz$n#1#f9ptGo}bX3)@AXNB5BYM}u*9fBwCETlA2S~4popFsF(3ns@hLFn;
-zHP{&87g@d*0ZN0VmJ78UpX5mbL9Lw2kd&7&5OSh)%B@hc16j!kQ-QOR?`(AY`|9Sh
-zuvPZM#@xb;8wiE5TKKu8@-s3@Xp(G}5(5>M<vqvoJot&6<QeCSkU^4%2rl)}BiEkc
-zQ>;1=a?881>o}69XfjSl2?fuMZ_1!=$JnsfQ&b&!`V~}$np>p@gVtKWbjYwY7VfD^
-zIRRO8PE{z!|I;R>Ps+ex0Pb4++3nY%De0!ZoVtXgtZw!F0w`*PnDGc}%xa(snh6=I
-znK><}soT&p;t81r0jKb-Pp>6?1?v{kR=W?!$D$NkDQyv)@bDen2N!zacED{H77A%q
-z?t^%w8jIS&W5Z1cQZ5A#n89Sird$i|C&+v*|Gq12d*+AKZl~MHfTjhkQu2Xe-S>*J
-z5o*pr6^#<*^Mn~%vO&x=pS?FF+w%U$^(zrOd9JeRX?sGg*3ECiywL^P!7^fR5EXm8
-zLhMAtGK~hM-J+{Ow?e*4i)m)(%p}V0x<*&+U21RSA7aj4k?u2hmH#OQbYih$m%rVp
-z25?iKP!?w&hKznOsgkTXI$6Mj_%-cz=qBQ7lPtZ`CSm^E;>X%wXCJQlHRV37Uu~N`
-zUDRm@kY97{qkDN$?cMzHd_!{p)hhw}h+a8mjRm}ArEh}1EXhUj_tI!{EkT*Svv8aR
-S(3Rrll0cV&^&z@9IR5|$mNu0D
-
-delta 11
-ScmbOu@``PPA@k(NoR$C^HUvEY
-
+index 4edc319..1fedb14 100644
+--- a/src/generated/rpg_saveeasyrpgdata.cpp
++++ b/src/generated/rpg_saveeasyrpgdata.cpp
+@@ -24,6 +24,43 @@ std::ostream& operator<<(std::ostream& os, const SaveEasyRpgData& obj) {
+ 		os << (i == 0 ? "[" : ", ") << obj.windows[i];
+ 	}
+ 	os << "]";
++	os << ", maniac_self_variable_banks=";
++	for (size_t i = 0; i < obj.maniac_self_variable_banks.size(); ++i) {
++		os << (i == 0 ? "[" : ", ") << obj.maniac_self_variable_banks[i];
++	}
++	os << "]";
++	os << ", maniac_random_seed="<< obj.maniac_random_seed;
++	os << ", maniac_global_switch_raw=";
++	for (size_t i = 0; i < obj.maniac_global_switch_raw.size(); ++i) {
++		os << (i == 0 ? "[" : ", ") << obj.maniac_global_switch_raw[i];
++	}
++	os << "]";
++	os << ", maniac_global_variable_zero="<< obj.maniac_global_variable_zero;
++	os << ", maniac_global_string_zero="<< obj.maniac_global_string_zero;
++	os << ", maniac_global_string_zero_present="<< obj.maniac_global_string_zero_present;
++	os << ", maniac_global_string_empty_slots=";
++	for (size_t i = 0; i < obj.maniac_global_string_empty_slots.size(); ++i) {
++		os << (i == 0 ? "[" : ", ") << obj.maniac_global_string_empty_slots[i];
++	}
++	os << "]";
++	os << ", maniac_global_string_vector_size="<< obj.maniac_global_string_vector_size;
++	os << ", maniac_generated_common_name_cache="<< obj.maniac_generated_common_name_cache;
++	os << ", maniac_global_string_raw_bytes=";
++	for (size_t i = 0; i < obj.maniac_global_string_raw_bytes.size(); ++i) {
++		os << (i == 0 ? "[" : ", ") << obj.maniac_global_string_raw_bytes[i];
++	}
++	os << "]";
++	os << ", maniac_global_variables=";
++	for (size_t i = 0; i < obj.maniac_global_variables.size(); ++i) {
++		os << (i == 0 ? "[" : ", ") << obj.maniac_global_variables[i];
++	}
++	os << "]";
++	os << ", maniac_global_switches=";
++	for (size_t i = 0; i < obj.maniac_global_switches.size(); ++i) {
++		os << (i == 0 ? "[" : ", ") << obj.maniac_global_switches[i];
++	}
++	os << "]";
++	os << ", maniac_global_variable_vector_size="<< obj.maniac_global_variable_vector_size;
+ 	os << "}";
+ 	return os;
+ }
 diff --git a/src/generated/rpg_saveeasyrpgselfvariablebank.cpp b/src/generated/rpg_saveeasyrpgselfvariablebank.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..f4df9757a21c55de9a4a89b1324657497f2db202
-GIT binary patch
-literal 1603
-zcmbVMYirvu6#YE^iaQTR(x&!4=fT*T#{ykanlKop1lhi}wb_!9<b<r`zwi2y)FhCU
-z_=}M4IXdTD$#QStBYiL#%|=h(mZKqzrw=2zgW()z^CgUi(`AXU;0EsA^%1fFFJrDD
-z<Ou?e8B+#i2nqKRKXl+;W?RLh*g(r~*Q>yC6HBF?f*l)^>8|TW+{C%(_%d}zOmCka
-zCvLR|S=?ig3Mz{nsiIoDhLG@BA-WITQwZ}61uSH)e54^X8>X-W3KQaE0J#WIfr$}*
-zQsf8jqtIA-8Ov%t%##HCgL5VVa$drKi%_bR87@T!vT{dQbKI2s-OnF?PiK=NR@n~|
-zGXoo@A>i65?&XH$Hx!i6WLZ}heHoPUu4TC{{6I$bwDpM#Kgk0GoBHTdYFD#0)*aB8
-zglnca^Ahx!`0K>BWeJv|&KQLz2D~=r#HP8WP0;O1a)K=V3^GH-j8y%8>!_eR6kccp
-z3sNi(Ba0TK_^Vd@PKw0${<LY=4^l(F5B3@CtKB=mG_@56HZh3rl(V;D2U3=;cyOp!
-z(<T7dC`=QwUuc3vo_f^7L7_{>1uf10;mQDq0etDvP^s52r>M5tJ-EH)WuiJ#i{ONZ
-zuV6ph&;`2#cDu-0IIp?S{Dm}jhj=fIs2$LB)_#l^jqGt(IoXphSfTqTqRUPy*mXuK
-z?s*@WW@fu8{ss}PbRx|~OQ(#h+?{T7-e_%cjXwP&tKy0rZslpIdHL$9Vw;t>HSak5
-psuu_RRq2jJ&t=;ccT}Otl>n)G*3PnaKrheR`$6x;@e(~L)_-wU;V}RJ
-
-literal 0
-HcmV?d00001
-
+index 0000000..f4df975
+--- /dev/null
++++ b/src/generated/rpg_saveeasyrpgselfvariablebank.cpp
+@@ -0,0 +1,54 @@
++/* !!!! GENERATED FILE - DO NOT EDIT !!!!
++ * --------------------------------------
++ *
++ * This file is part of liblcf. Copyright (c) liblcf authors.
++ * https://github.com/EasyRPG/liblcf - https://easyrpg.org
++ *
++ * liblcf is Free/Libre Open Source Software, released under the MIT License.
++ * For the full copyright and license information, please view the COPYING
++ * file that was distributed with this source code.
++ */
++
++// Headers
++#include "lcf/rpg/saveeasyrpgselfvariablebank.h"
++
++namespace lcf {
++namespace rpg {
++
++std::ostream& operator<<(std::ostream& os, const SaveEasyRpgSelfVariableBank& obj) {
++	os << "SaveEasyRpgSelfVariableBank{";
++	os << "scope="<< obj.scope;
++	os << ", map_id="<< obj.map_id;
++	os << ", event_id="<< obj.event_id;
++	os << ", numbers=";
++	for (size_t i = 0; i < obj.numbers.size(); ++i) {
++		os << (i == 0 ? "[" : ", ") << obj.numbers[i];
++	}
++	os << "]";
++	os << ", switches=";
++	for (size_t i = 0; i < obj.switches.size(); ++i) {
++		os << (i == 0 ? "[" : ", ") << obj.switches[i];
++	}
++	os << "]";
++	os << ", strings=";
++	for (size_t i = 0; i < obj.strings.size(); ++i) {
++		os << (i == 0 ? "[" : ", ") << obj.strings[i];
++	}
++	os << "]";
++	os << ", empty_string_slots=";
++	for (size_t i = 0; i < obj.empty_string_slots.size(); ++i) {
++		os << (i == 0 ? "[" : ", ") << obj.empty_string_slots[i];
++	}
++	os << "]";
++	os << ", string_vector_size="<< obj.string_vector_size;
++	os << ", string_raw_bytes=";
++	for (size_t i = 0; i < obj.string_raw_bytes.size(); ++i) {
++		os << (i == 0 ? "[" : ", ") << obj.string_raw_bytes[i];
++	}
++	os << "]";
++	os << "}";
++	return os;
++}
++
++} // namespace rpg
++} // namespace lcf
 diff --git a/src/generated/rpg_saveeventexecframe.cpp b/src/generated/rpg_saveeventexecframe.cpp
-index a36f071cc938950dd3bda2765fc9955da6d71025..0f8892d2bc87d845d9e2550ddb3322b15b3f7a67 100644
-GIT binary patch
-delta 318
-zcmbQm_f%lRL$-Pyh1A62%A$hw_~O)@wD{uW{DM?lB^w)s{G=>BOet$F&irBpptKU2
-z#@xh$_{<dSIw5jcwJL%vO)X2!E5W6EasjJoJ<K7wiFuic$?-+0C8b4q@g<d5+={6L
-do5iTA5>rx&Qj3c*Tn|&l1F;XHZ1OcW7XY1&bO-<d
-
-delta 11
-ScmaDVFpF=)L$=8}9F_nbsRT6u
-
+index a36f071..0f8892d 100644
+--- a/src/generated/rpg_saveeventexecframe.cpp
++++ b/src/generated/rpg_saveeventexecframe.cpp
+@@ -48,6 +48,11 @@ std::ostream& operator<<(std::ostream& os, const SaveEventExecFrame& obj) {
+ 	}
+ 	os << "]";
+ 	os << ", easyrpg_runtime_flags="<< obj.easyrpg_runtime_flags;
++	os << ", easyrpg_self_scope="<< obj.easyrpg_self_scope;
++	os << ", easyrpg_self_map_id="<< obj.easyrpg_self_map_id;
++	os << ", easyrpg_self_event_id="<< obj.easyrpg_self_event_id;
++	os << ", easyrpg_maniac_return_type="<< obj.easyrpg_maniac_return_type;
++	os << ", easyrpg_maniac_return_address="<< obj.easyrpg_maniac_return_address;
+ 	os << "}";
+ 	return os;
+ }
 diff --git a/src/generated/rpg_savepicture.cpp b/src/generated/rpg_savepicture.cpp
-index afa98f985174355e45628acc0196b10754ddc02f..df8c03221495720a6d07f744dcb73281d19104a3 100644
-GIT binary patch
-delta 231
-zcmcaF)-Aa~jay7dAvZBEGch?nGdD3kH9jS=B+*vMda@mptRRNO<OC+udJNI%%vftK
-z&RQ<c{9*+g8wI6UB_J2dhMQhoP?TAcTAY!ZS`uGel2}w?s{~Y=pOmEsH4j4p4nwqH
-RrljVj;4=d#Jz0j^831ehPhbE5
-
-delta 11
-ScmeB{yf3yvjeBwsk0k&Z0|TW1
-
+index a43cb6b..a0f4786 100644
+--- a/src/generated/rpg_savepicture.cpp
++++ b/src/generated/rpg_savepicture.cpp
+@@ -73,6 +73,8 @@ std::ostream& operator<<(std::ostream& os, const SavePicture& obj) {
+ 	}
+ 	os << "]";
+ 	os << ", maniac_finish_magnify_height="<< obj.maniac_finish_magnify_height;
++	os << ", maniac_spritesheet_start="<< obj.maniac_spritesheet_start;
++	os << ", maniac_spritesheet_end="<< obj.maniac_spritesheet_end;
+ 	os << "}";
+ 	return os;
+ }
 diff --git a/src/generated/rpg_savescreen.cpp b/src/generated/rpg_savescreen.cpp
-index ccb4d89246c026876746ae51226ecba1d135d72b..85bee12d7bcb66f8b86e1d638a46f3d124ef61c2 100644
-GIT binary patch
-delta 496
-zcmeAbY8Tre!BL-^n3tKD9AA~6pBtZCT2z#pR}x=gt7K!Nke`&LhgH^^i!;Ai0jNSr
-zM*&$uT4r8maRv_EFiAAc^%#~{;<daIO+Q>a)O_r^VUn1d>rs7PoSc}Giq`>P6`1Bg
-zjDgyN+Z1F4U_*p3!*Q}AtFRApxRzw*rpD)_rj_8bHYc$%wFs-L!7`h9I2aiLzU;0$
-
-delta 11
-ScmZn{>lNA{!7*8g>ni{iOark1
-
+index 01ab1b5..85bee12 100644
+--- a/src/generated/rpg_savescreen.cpp
++++ b/src/generated/rpg_savescreen.cpp
+@@ -47,6 +47,19 @@ std::ostream& operator<<(std::ostream& os, const SaveScreen& obj) {
+ 	os << ", battleanim_global="<< obj.battleanim_global;
+ 	os << ", weather="<< obj.weather;
+ 	os << ", weather_strength="<< obj.weather_strength;
++	os << ", maniac_zoom_current_x="<< obj.maniac_zoom_current_x;
++	os << ", maniac_zoom_finish_x="<< obj.maniac_zoom_finish_x;
++	os << ", maniac_zoom_current_y="<< obj.maniac_zoom_current_y;
++	os << ", maniac_zoom_finish_y="<< obj.maniac_zoom_finish_y;
++	os << ", maniac_zoom_current_scale="<< obj.maniac_zoom_current_scale;
++	os << ", maniac_zoom_finish_scale="<< obj.maniac_zoom_finish_scale;
++	os << ", maniac_zoom_time_left="<< obj.maniac_zoom_time_left;
++	os << ", maniac_zoom_layer="<< obj.maniac_zoom_layer;
++	os << ", easyrpg_maniac_animations=";
++	for (size_t i = 0; i < obj.easyrpg_maniac_animations.size(); ++i) {
++		os << (i == 0 ? "[" : ", ") << obj.easyrpg_maniac_animations[i];
++	}
++	os << "]";
+ 	os << "}";
+ 	return os;
+ }
 diff --git a/src/generated/rpg_savesystem.cpp b/src/generated/rpg_savesystem.cpp
-index 18e0f5ba0047f69fb4ee0b90f770a1bbddf208a9..81fdffb1b4bcd1a7e98088d68710afe0f8e1c9e8 100644
-GIT binary patch
-delta 834
-zcmaiy&q~8U5XKQPC5jvTbFc`~78DE8q6aV5XIZAnB-xT|ba&J0sc+!HeE?s<l9v!X
-z=*6=qj|CsWw9%3_u|4j7zxlr1nMs<T?dLC}37mmVU9gc#1wvgnI-Oe7?X|)MMc1wU
-z;gmz}lv3&a)utKATI$d^tK|(CS19@rl-B);tBR=@0{3vK2Ne_KKPOi}h}6LV?n_;A
-z`kX~9nVq&L(qrRvnEzL<AWL3lyZn7=%R^8s;?xbmlci?n4ANt(dNiHLfH}%9qxBo9
-zo=g!Rndg^JH<J>x@@nXoWo?B~EHQh59+88&^UL<fBdM4)R_^&_nyBk!-^fn-Y3ERX
-zlZt*P8_9^=t+%_NRDcu$=J61DA$>ugY*^1>61o98)J0ISz(NxWz}%#Mm-a?dfwwWr
-iLZ&;DCULsCD=tLL>A*)$83$XjeqqB3KytkIu=WG51t|pp
-
-delta 79
-zcmcbwzgcs`Q?|(x90r?%IQO$njuJSzIYF?8dGcD(BDVa3lFa<P$rD)=C$AM?hjH_n
-W%qD+8aQ_OZO@1oIzqwc}hY<k7${pDN
-
+index 5a4ce90..d54cc6f 100644
+--- a/src/generated/rpg_savesystem.cpp
++++ b/src/generated/rpg_savesystem.cpp
+@@ -49,7 +49,14 @@ std::ostream& operator<<(std::ostream& os, const SaveSystem& obj) {
+ 	os << ", face_right="<< obj.face_right;
+ 	os << ", face_flip="<< obj.face_flip;
+ 	os << ", event_message_active="<< obj.event_message_active;
++	os << ", maniac_face_start="<< obj.maniac_face_start;
++	os << ", maniac_face_end="<< obj.maniac_face_end;
++	os << ", maniac_face_interval="<< obj.maniac_face_interval;
++	os << ", maniac_face_interval_range="<< obj.maniac_face_interval_range;
++	os << ", maniac_face_frame_delay="<< obj.maniac_face_frame_delay;
+ 	os << ", music_stopping="<< obj.music_stopping;
++	os << ", maniac_face_frame_delay_range="<< obj.maniac_face_frame_delay_range;
++	os << ", maniac_face_animation_flags="<< obj.maniac_face_animation_flags;
+ 	os << ", title_music="<< obj.title_music;
+ 	os << ", battle_music="<< obj.battle_music;
+ 	os << ", battle_end_music="<< obj.battle_end_music;
+@@ -87,12 +94,14 @@ std::ostream& operator<<(std::ostream& os, const SaveSystem& obj) {
+ 	os << ", background="<< obj.background;
+ 	os << ", save_count="<< obj.save_count;
+ 	os << ", save_slot="<< obj.save_slot;
++	os << ", maniac_message_mouse_flags="<< obj.maniac_message_mouse_flags;
+ 	os << ", atb_mode="<< obj.atb_mode;
+ 	os << ", maniac_strings=";
+ 	for (size_t i = 0; i < obj.maniac_strings.size(); ++i) {
+ 		os << (i == 0 ? "[" : ", ") << obj.maniac_strings[i];
+ 	}
+ 	os << "]";
++	os << ", maniac_strings_utf16="<< obj.maniac_strings_utf16;
+ 	os << ", maniac_message_window_width="<< obj.maniac_message_window_width;
+ 	os << ", maniac_message_window_height="<< obj.maniac_message_window_height;
+ 	os << ", maniac_message_font_name="<< obj.maniac_message_font_name;
+@@ -106,6 +115,8 @@ std::ostream& operator<<(std::ostream& os, const SaveSystem& obj) {
+ 	os << ", maniac_message_hook_callback_user_variable="<< obj.maniac_message_hook_callback_user_variable;
+ 	os << ", maniac_message_hook_callback_user_string_variable="<< obj.maniac_message_hook_callback_user_string_variable;
+ 	os << ", maniac_battle_origin="<< obj.maniac_battle_origin;
++	os << ", maniac_disabled_features="<< obj.maniac_disabled_features;
++	os << ", maniac_fps_request="<< obj.maniac_fps_request;
+ 	os << ", maniac_frameskip="<< obj.maniac_frameskip;
+ 	os << ", maniac_picture_limit="<< obj.maniac_picture_limit;
+ 	os << ", maniac_options=";
 diff --git a/src/generated/rpg_system.cpp b/src/generated/rpg_system.cpp
-index a8c7bfffb86b08cac2b1e3d80dbbf47001a5f50e..0a7558fadb802d0f2ccbff88059c2eaf5d9ac321 100644
-GIT binary patch
-delta 62
-zcmeybwnKeG8?SC|VqRuqa(qc@MM->dWnM{Qg{_i}jY57>mL8_m<b?tvoBMb_vH}1N
-Cdl;7h
-
-delta 16
-Ycmdm?{$FiF8}H<~{2ZH)^L}In06&rk3;+NC
-
+index a8c7bff..0a7558f 100644
+--- a/src/generated/rpg_system.cpp
++++ b/src/generated/rpg_system.cpp
+@@ -84,6 +84,7 @@ std::ostream& operator<<(std::ostream& os, const System& obj) {
+ 	os << ", frame_name="<< obj.frame_name;
+ 	os << ", invert_animations="<< obj.invert_animations;
+ 	os << ", show_title="<< obj.show_title;
++	os << ", maniac_text_syntax="<< obj.maniac_text_syntax;
+ 	os << ", easyrpg_alternative_exp="<< obj.easyrpg_alternative_exp;
+ 	os << ", easyrpg_battle_options=";
+ 	for (size_t i = 0; i < obj.easyrpg_battle_options.size(); ++i) {
 diff --git a/src/lcf/lsd/reader.h b/src/lcf/lsd/reader.h
 index be7a8a1..68aafbb 100644
 --- a/src/lcf/lsd/reader.h
@@ -1188,10 +2504,10 @@ index a3f9158..9e03ff9 100644
   * DatabaseVersionField class template.
   */
 diff --git a/src/reader_struct_impl.h b/src/reader_struct_impl.h
-index 87cd131..44d3a5d 100644
+index 9535009..e45c090 100644
 --- a/src/reader_struct_impl.h
 +++ b/src/reader_struct_impl.h
-@@ -109,17 +109,14 @@ void Struct<S>::WriteLcf(const S& obj, LcfWriter& stream) {
+@@ -113,17 +113,14 @@ void Struct<S>::WriteLcf(const S& obj, LcfWriter& stream) {
  	const bool db_is2k3 = stream.Is2k3();
  
  	auto ref = StructDefault<S>::make(db_is2k3);

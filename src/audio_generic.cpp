@@ -46,11 +46,11 @@ GenericAudio::GenericAudio(const Game_ConfigAudio& cfg) : AudioInterface(cfg) {
 	SetFormat(12345, AudioDecoder::Format::S8, 1);
 }
 
-void GenericAudio::BGM_Play(Filesystem_Stream::InputStream stream, int volume, int pitch, int fadein) {
-	PlayBgm(std::move(stream), volume, pitch, fadein, Player::IsPatchManiac());
+void GenericAudio::BGM_Play(Filesystem_Stream::InputStream stream, int volume, int pitch, int fadein, int balance) {
+	PlayBgm(std::move(stream), volume, pitch, fadein, Player::IsPatchManiac(), balance);
 }
 
-void GenericAudio::PlayBgm(Filesystem_Stream::InputStream stream, int volume, int pitch, int fadein, bool maniac) {
+void GenericAudio::PlayBgm(Filesystem_Stream::InputStream stream, int volume, int pitch, int fadein, bool maniac, int balance) {
 	if (!stream) {
 		Output::Warning("Couldn't play BGM {}: File not readable", stream.GetName());
 		return;
@@ -63,7 +63,7 @@ void GenericAudio::PlayBgm(Filesystem_Stream::InputStream stream, int volume, in
 			LockMutex();
 			BGM_PlayedOnceIndicator = false;
 			UnlockMutex();
-			PlayOnChannel(BGM_Channel, std::move(stream), volume, pitch, fadein, maniac);
+			PlayOnChannel(BGM_Channel, std::move(stream), volume, pitch, fadein, maniac, balance);
 			return;
 		}
 	}
@@ -133,6 +133,18 @@ int GenericAudio::BGM_GetTicks() const {
 	return ticks;
 }
 
+bool GenericAudio::BGM_GetFormat(int& frequency, AudioDecoder::Format& format, int& channels) const {
+	bool found = false;
+	LockMutex();
+	for (auto& BGM_Channel : BGM_Channels) {
+		if (BGM_Channel.GetFormat(frequency, format, channels)) {
+			found = true;
+		}
+	}
+	UnlockMutex();
+	return found;
+}
+
 void GenericAudio::BGM_Fade(int fade) {
 	LockMutex();
 	for (auto& BGM_Channel : BGM_Channels) {
@@ -153,6 +165,14 @@ void GenericAudio::BGM_Pitch(int pitch) {
 	LockMutex();
 	for (auto& BGM_Channel : BGM_Channels) {
 		BGM_Channel.SetPitch(pitch);
+	}
+	UnlockMutex();
+}
+
+void GenericAudio::BGM_Balance(int balance) {
+	LockMutex();
+	for (auto& BGM_Channel : BGM_Channels) {
+		BGM_Channel.SetBalance(balance);
 	}
 	UnlockMutex();
 }
@@ -234,12 +254,13 @@ void GenericAudio::SetFormat(int frequency, AudioDecoder::Format format, int cha
 	output_format.channels = channels;
 }
 
-bool GenericAudio::PlayOnChannel(BgmChannel& chan, Filesystem_Stream::InputStream filestream, int volume, int pitch, int fadein, bool maniac) {
+bool GenericAudio::PlayOnChannel(BgmChannel& chan, Filesystem_Stream::InputStream filestream, int volume, int pitch, int fadein, bool maniac, int balance) {
 	chan.paused = true; // Pause channel so the audio thread doesn't work on it
 	chan.stopped = false; // Unstop channel so the audio thread doesn't delete it
 
+	std::string_view name = filestream.GetName();
 	if (!filestream) {
-		Output::Warning("BGM file not readable: {}", filestream.GetName());
+		Output::Warning("BGM file not readable: {}", name);
 		return false;
 	}
 
@@ -262,6 +283,7 @@ bool GenericAudio::PlayOnChannel(BgmChannel& chan, Filesystem_Stream::InputStrea
 					midi_out.SetVolume(0);
 					midi_out.SetFade(volume, std::chrono::milliseconds(fadein));
 					midi_out.SetLooping(true);
+					midi_out.SetBalance(balance);
 					midi_out.Resume();
 					chan.paused = false;
 					chan.midi_out_used = true;
@@ -293,11 +315,12 @@ bool GenericAudio::PlayOnChannel(BgmChannel& chan, Filesystem_Stream::InputStrea
 			chan.decoder->SetFade(volume, std::chrono::milliseconds(fadein));
 		}
 		chan.decoder->SetLooping(true);
+		chan.decoder->SetBalance(balance);
 		chan.paused = false; // Unpause channel -> Play it.
 
 		return true;
 	} else {
-		Output::Warning("Couldn't play BGM {}. Format not supported", filestream.GetName());
+		Output::Warning("Couldn't play BGM {}. Format not supported", name);
 	}
 
 	return false;
@@ -348,7 +371,7 @@ void GenericAudio::Decode(uint8_t* output_buffer, int buffer_length) {
 		int samplesize = 0;
 		int frequency = 0;
 		AudioDecoder::Format sampleformat;
-		float volume;
+		float vleft, vright;
 		std::pair<float, float> balance_gains{1.0f, 1.0f};
 
 		// Mix BGM and SE together;
@@ -363,11 +386,13 @@ void GenericAudio::Decode(uint8_t* output_buffer, int buffer_length) {
 				if (currently_mixed_channel.stopped) {
 					currently_mixed_channel.decoder.reset();
 				} else {
-					volume = current_master_volume * currently_mixed_channel.AdvanceGain(buffer_duration);
+					auto gain = currently_mixed_channel.AdvanceGain(buffer_duration);
+					vleft = current_master_volume * gain.left_volume;
+					vright = current_master_volume * gain.right_volume;
 					currently_mixed_channel.decoder->GetFormat(frequency, sampleformat, channels);
 					samplesize = AudioDecoder::GetSamplesizeForFormat(sampleformat);
 
-					total_volume += volume;
+					total_volume += std::max(vleft, vright);
 
 					// determine how much data has to be read from this channel (but cap at the bounds of the scrap buffer)
 					unsigned bytes_to_read = (samplesize * channels * samples_per_frame);
@@ -396,12 +421,14 @@ void GenericAudio::Decode(uint8_t* output_buffer, int buffer_length) {
 				if (currently_mixed_channel.stopped) {
 					currently_mixed_channel.decoder.reset();
 				} else {
-					volume = current_master_volume * (currently_mixed_channel.decoder->GetVolume() / 100.0);
+					auto gain = currently_mixed_channel.decoder->GetVolume();
+					vleft = current_master_volume * gain.left_volume / 100.0f;
+					vright = current_master_volume * gain.right_volume / 100.0f;
 					balance_gains = currently_mixed_channel.balance_gains;
 					currently_mixed_channel.decoder->GetFormat(frequency, sampleformat, channels);
 					samplesize = AudioDecoder::GetSamplesizeForFormat(sampleformat);
 
-					total_volume += volume;
+					total_volume += std::max(vleft, vright);
 
 					// determine how much data has to be read from this channel (but cap at the bounds of the scrap buffer)
 					unsigned bytes_to_read = (samplesize * channels * samples_per_frame);
@@ -433,8 +460,8 @@ void GenericAudio::Decode(uint8_t* output_buffer, int buffer_length) {
 		if (channel_used) {
 			for (unsigned ii = 0; ii < (unsigned)(read_bytes / (samplesize * channels)); ii++) {
 
-				float vall = volume;
-				float valr = vall;
+				float vall = vleft;
+				float valr = vright;
 				const auto right = ii * channels + (channels > 1 ? 1 : 0);
 
 				// Convert to floating point
@@ -560,10 +587,11 @@ int GenericAudio::BgmChannel::GetTicks() const {
 	return -1;
 }
 
-float GenericAudio::BgmChannel::AdvanceGain(std::chrono::microseconds delta) {
+StereoVolume GenericAudio::BgmChannel::AdvanceGain(std::chrono::microseconds delta) {
 	if (maniac_ogg_volume < 0) {
 		decoder->Update(delta);
-		return decoder->GetVolume() / 100.0f;
+		auto gain = decoder->GetVolume();
+		return {gain.left_volume / 100.0f, gain.right_volume / 100.0f};
 	}
 
 	int progress = 100;
@@ -574,7 +602,18 @@ float GenericAudio::BgmChannel::AdvanceGain(std::chrono::microseconds delta) {
 	}
 	const int fade_percent = fading_out ? 100 - progress : progress;
 	const int effective_volume = maniac_ogg_volume * fade_percent / 100;
-	return effective_volume == 0 ? 0.0f : std::pow(10.0f, (effective_volume - 100) * 23.0f / 2000.0f);
+	const float gain = effective_volume == 0 ? 0.0f : std::pow(10.0f, (effective_volume - 100) * 23.0f / 2000.0f);
+	const auto pan = SeBalanceGains(decoder->GetBalance());
+	return {gain * pan.first, gain * pan.second};
+}
+
+bool GenericAudio::BgmChannel::GetFormat(int& frequency, AudioDecoder::Format& format, int& channels) const {
+	// Unsupported when MidiOut is used (is a device that receives MIDI messages)
+	if (!midi_out_used && decoder) {
+		decoder->GetSourceFormat(frequency, format, channels);
+		return true;
+	}
+	return false;
 }
 
 void GenericAudio::BgmChannel::SetFade(int fade) {
@@ -608,6 +647,14 @@ void GenericAudio::BgmChannel::SetPitch(int pitch) {
 		instance->midi_thread->GetMidiOut().SetPitch(pitch);
 	} else if (decoder) {
 		decoder->SetPitch(pitch);
+	}
+}
+
+void GenericAudio::BgmChannel::SetBalance(int balance) {
+	if (midi_out_used) {
+		instance->midi_thread->GetMidiOut().SetBalance(balance);
+	} else if (decoder) {
+		decoder->SetBalance(balance);
 	}
 }
 

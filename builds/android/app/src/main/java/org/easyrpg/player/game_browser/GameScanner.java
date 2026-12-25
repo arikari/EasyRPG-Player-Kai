@@ -127,7 +127,7 @@ public class GameScanner {
     private int scanFolderHash(Context context, Uri folderURI) {
         StringBuilder sb = new StringBuilder();
 
-        sb.append("3"); // Bump this when the cache layout changes
+        sb.append("4"); // Bump this when the cache layout changes
         for (String[] array : Helper.listChildrenDocuments(context, folderURI)) {
             sb.append(array[0]);
             sb.append(array[1]);
@@ -169,7 +169,13 @@ public class GameScanner {
                 myTextView.setText(String.format("%s (%d/%d)", name, j + 1, names.size()));
             });
 
-            Game[] candidates = findGames(fileURIs.get(i).toString(), names.get(i));
+            String fileURI = fileURIs.get(i).toString();
+            int encoded_slash_pos = fileURI.lastIndexOf("%2F");
+            // Encode everything from the last %2F so our native code works properly
+            String toDecode = fileURI.substring(encoded_slash_pos);
+            toDecode = Uri.decode(toDecode);
+
+            Game[] candidates = findGames(fileURI.substring(0, encoded_slash_pos) + toDecode, names.get(i));
 
             if (candidates == null) {
                 continue;

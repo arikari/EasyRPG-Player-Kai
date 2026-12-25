@@ -2,6 +2,7 @@
 #define EP_GAME_NETPLAY_H
 
 #include <optional>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -17,6 +18,7 @@ namespace lcf::rpg {
 namespace Game_Netplay {
 	// Called only for an explicitly enabled project.
 	void Command(std::string_view comment);
+	void SetOutcome(std::string outcome);
 	void Close();
 	bool InMatch();
 	bool InLiveMatch();

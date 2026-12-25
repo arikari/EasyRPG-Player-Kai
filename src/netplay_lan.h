@@ -1,6 +1,7 @@
 #ifndef EP_NETPLAY_LAN_H
 #define EP_NETPLAY_LAN_H
 
+#include "netplay_legacy.h"
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -28,10 +29,10 @@ namespace NetplayLan {
 	std::optional<int> Receive();
 	void SendFrame(int match, int frame, int input);
 	bool ReceiveFrame(std::array<int, 3>& frame);
-	void StartRecording(int match, int seed, int map, const std::array<int, 3>& rules,
-		unsigned maniac_seed, std::string_view rng, bool blind, const std::vector<int32_t>& variables);
+	void StartRecording(int match, int seed, int map, const NetplayLegacy::Start& legacy,
+		unsigned maniac_seed, std::string_view rng, std::string_view session, const std::vector<int32_t>& variables);
 	void RecordFrame(int index, const std::array<int, 2>& inputs);
-	void Terminal(int frame, int first, int second);
+	void Terminal(int frame, const std::array<int, 2>& values, std::string_view outcome);
 	std::string TakeReplay();
 	void Close();
 }

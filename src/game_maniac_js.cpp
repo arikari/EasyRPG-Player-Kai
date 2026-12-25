@@ -56,6 +56,7 @@ class Runtime {
 		if (self) delete static_cast<PictureHandle*>(JS_GetOpaque(object, self->picture_class));
 	}
 public:
+	std::string state, session;
 	Runtime() : runtime(JS_NewRuntime()), context(runtime ? JS_NewContext(runtime) : nullptr) {
 		if (!context) Output::Error("Maniac JavaScript: Could not create the runtime");
 		JS_SetContextOpaque(context, this);
@@ -105,6 +106,11 @@ public:
 		JS_SetPropertyStr(context, rm2k3, "setNextNumberInput",
 			JS_NewCFunction(context, SetNextNumberInput, "setNextNumberInput", 1));
 		if (Player::game_config.netplay_enabled) {
+			const char* fields[] = {"netplaySession", "netplayOutcome", "netplayState"};
+			for (int index = 0; index < 3; ++index) {
+				JS_SetPropertyStr(context, rm2k3, fields[index],
+					JS_NewCFunctionMagic(context, NetplayData, fields[index], 1, JS_CFUNC_generic_magic, index));
+			}
 			JS_SetPropertyStr(context, rm2k3, "setNetplayOverlay",
 				JS_NewCFunction(context, SetNetplayOverlay, "setNetplayOverlay", 1));
 			JS_SetPropertyStr(context, rm2k3, "netplayTime", JS_NewCFunction(context, NetplayTime, "netplayTime", 0));
@@ -138,6 +144,7 @@ public:
 				JS_NewCFunction(context, InputFramePrecompute, "inputFramePrecompute", 1));
 			JS_SetPropertyStr(context, rm2k3, "inputFramePrecomputeData",
 				JS_NewCFunction(context, InputFramePrecomputeData, "inputFramePrecomputeData", 0));
+			JS_SetPropertyStr(context, rm2k3, "netplayWatch", JS_NewCFunction(context, NetplayWatch, "netplayWatch", 1));
 			JS_SetPropertyStr(context, rm2k3, "requestHost", JS_NewCFunction(context, RequestHost, "requestHost", 2));
 			JS_SetPropertyStr(context, rm2k3, "pollHost", JS_NewCFunction(context, PollHost, "pollHost", 1));
 #endif
@@ -206,6 +213,20 @@ public:
 			};
 			plan.restart = flag("restart");
 			plan.silent = flag("silent");
+			plan.live = flag("live");
+			if (plan.live && next == 0) {
+				auto rng = JS_GetPropertyStr(context, result, "initialRng");
+				if (JS_IsString(rng)) {
+					auto seed = JS_GetPropertyStr(context, result, "maniacSeed");
+					if (auto text = JS_ToCString(context, rng)) {
+						plan.initial_rng = text;
+						JS_FreeCString(context, text);
+					}
+					JS_ToUint32(context, &plan.maniac_seed, seed);
+					JS_FreeValue(context, seed);
+				}
+				JS_FreeValue(context, rng);
+			}
 			plan.close = flag("close");
 			plan.precompute = flag("precompute");
 			auto seek = JS_GetPropertyStr(context, result, "seek");
@@ -417,6 +438,27 @@ private:
 		return JS_UNDEFINED;
 	}
 
+	// Only the explicitly registered string belongs to the speculative world.
+	// The JS heap, transport, frame driver and UI stay outside rollback.
+	static JSValue NetplayData(JSContext* ctx, JSValueConst, int argc, JSValueConst* argv, int field) {
+		auto& self = *static_cast<Runtime*>(JS_GetContextOpaque(ctx));
+		if (field == 2 && !argc) return JS_NewStringLen(ctx, self.state.data(), self.state.size());
+		if (!argc || !JS_IsString(argv[0])) return JS_ThrowTypeError(ctx, "Expected a string");
+		size_t length;
+		auto text = JS_ToCStringLen(ctx, &length, argv[0]);
+		if (!text) return JS_EXCEPTION;
+		const size_t limits[] = {4096, 512, 65536};
+		if (length > limits[field]) {
+			JS_FreeCString(ctx, text);
+			return JS_ThrowRangeError(ctx, "Netplay field too large");
+		}
+		if (field == 0) self.session.assign(text, length);
+		if (field == 1) Game_Netplay::SetOutcome(std::string(text, length));
+		if (field == 2) self.state.assign(text, length);
+		JS_FreeCString(ctx, text);
+		return JS_UNDEFINED;
+	}
+
 	static JSValue SetNetplayProjection(JSContext* context, JSValueConst, int argc, JSValueConst* argv) {
 		auto& self = *static_cast<Runtime*>(JS_GetContextOpaque(context));
 		const auto callback = argc > 0 ? argv[0] : JS_UNDEFINED;
@@ -625,6 +667,34 @@ private:
 #endif
 
 #ifdef PLAYER_WEB
+	// Commands are one-way. Polling returns only new room data or a batch of
+	// confirmed inputs; the game never needs to wait for a network callback.
+	static JSValue NetplayWatch(JSContext* context, JSValueConst, int argc, JSValueConst* argv) {
+		if (argc) {
+			auto json = JS_JSONStringify(context, argv[0], JS_UNDEFINED, JS_UNDEFINED);
+			if (JS_IsException(json) || JS_IsUndefined(json)) return json;
+			auto text = JS_ToCString(context, json);
+			JS_FreeValue(context, json);
+			if (!text) return JS_EXCEPTION;
+			EM_ASM({ Module.netplay?.watch?.(JSON.parse(UTF8ToString($0))); }, text);
+			JS_FreeCString(context, text);
+			return JS_UNDEFINED;
+		}
+		auto* text = reinterpret_cast<char*>(EM_ASM_PTR({
+			const update = Module.netplay?.watch?.();
+			if (!update) return 0;
+			const json = JSON.stringify(update);
+			const size = lengthBytesUTF8(json) + 1;
+			const ptr = _malloc(size);
+			if (ptr) stringToUTF8(json, ptr, size);
+			return ptr;
+		}));
+		if (!text) return JS_UNDEFINED;
+		auto result = JS_ParseJSON(context, text, std::strlen(text), "spectate");
+		std::free(text);
+		return result;
+	}
+
 	static JSValue RequestHost(JSContext* context, JSValueConst, int argc, JSValueConst* argv) {
 		auto& self = *static_cast<Runtime*>(JS_GetContextOpaque(context));
 		std::string service, payload;
@@ -1187,6 +1257,18 @@ Game_ManiacJs::InputFramePlan Game_ManiacJs::ReadInputFramePlan(int next, bool s
 	InputFramePlan plan;
 	plan.close = true;
 	return plan;
+}
+
+std::string Game_ManiacJs::CaptureNetplayState() {
+	return runtime ? runtime->state : std::string{};
+}
+
+void Game_ManiacJs::RestoreNetplayState(std::string state) {
+	if (runtime) runtime->state = std::move(state);
+}
+
+std::string Game_ManiacJs::TakeSession() {
+	return runtime ? std::exchange(runtime->session, std::string{}) : std::string{};
 }
 
 void Game_ManiacJs::Reset() {

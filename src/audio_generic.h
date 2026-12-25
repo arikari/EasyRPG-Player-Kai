@@ -43,17 +43,19 @@ public:
 	GenericAudio(const Game_ConfigAudio& cfg);
 	virtual ~GenericAudio() = default;
 
-	void BGM_Play(Filesystem_Stream::InputStream stream, int volume, int pitch, int fadein) override;
-	void PlayBgm(Filesystem_Stream::InputStream stream, int volume, int pitch, int fadein, bool maniac);
+	void BGM_Play(Filesystem_Stream::InputStream stream, int volume, int pitch, int fadein, int balance) override;
+	void PlayBgm(Filesystem_Stream::InputStream stream, int volume, int pitch, int fadein, bool maniac, int balance = 50);
 	void BGM_Pause() override;
 	void BGM_Resume() override;
 	void BGM_Stop() override;
 	bool BGM_PlayedOnce() const override;
 	bool BGM_IsPlaying() const override;
 	int BGM_GetTicks() const override;
+	bool BGM_GetFormat(int& frequency, AudioDecoder::Format& format, int& channels) const override;
 	void BGM_Fade(int fade) override;
 	void BGM_Volume(int volume) override;
 	void BGM_Pitch(int pitch) override;
+	void BGM_Balance(int balance) override;
 	std::string BGM_GetType() const override;
 
 	void SE_Play(std::unique_ptr<AudioSeCache> se, int volume, int pitch, int balance) override;
@@ -88,10 +90,12 @@ private:
 		void Stop();
 		void SetPaused(bool newPaused);
 		int GetTicks() const;
-		float AdvanceGain(std::chrono::microseconds delta);
+		StereoVolume AdvanceGain(std::chrono::microseconds delta);
+		bool GetFormat(int& frequency, AudioDecoder::Format& format, int& channels) const;
 		void SetFade(int fade);
 		void SetVolume(int volume);
 		void SetPitch(int pitch);
+		void SetBalance(int balance);
 		bool IsUsed() const;
 	};
 	struct SeChannel {
@@ -109,7 +113,7 @@ private:
 	};
 	Format output_format = {};
 
-	bool PlayOnChannel(BgmChannel& chan, Filesystem_Stream::InputStream stream, int volume, int pitch, int fadein, bool maniac);
+	bool PlayOnChannel(BgmChannel& chan, Filesystem_Stream::InputStream stream, int volume, int pitch, int fadein, bool maniac, int balance);
 	bool PlayOnChannel(SeChannel& chan, std::unique_ptr<AudioSeCache> se, int volume, int pitch, int balance);
 
 	static constexpr unsigned nr_of_se_channels = 31;

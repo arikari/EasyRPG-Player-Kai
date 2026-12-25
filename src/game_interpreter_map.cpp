@@ -50,6 +50,7 @@
 #include "scene_skill.h"
 #include "scene_load.h"
 #include "scene_name.h"
+#include "name_input_candidate.h"
 #include "scene_shop.h"
 #include "scene_debug.h"
 #include "scene_gameover.h"
@@ -59,12 +60,12 @@
 #include "graphics.h"
 #include "input.h"
 #include "main_data.h"
-#include "name_input_candidate.h"
 #include "output.h"
 #include "player.h"
 #include "util_macro.h"
 #include "game_interpreter_map.h"
 #include <lcf/reader_lcf.h>
+#include <lcf/reader_util.h>
 
 enum EnemyEncounterSubcommand {
 	eOptionEnemyEncounterVictory = 0,
@@ -247,6 +248,8 @@ bool Game_Interpreter_Map::ExecuteCommand(lcf::rpg::EventCommand const& com) {
 			return CmdSetup<&Game_Interpreter_Map::CommandOpenMainMenu, 0>(com);
 		case Cmd::OpenLoadMenu:
 			return CmdSetup<&Game_Interpreter_Map::CommandOpenLoadMenu, 0>(com);
+		case Cmd::ToggleAtbMode:
+			return CmdSetup<&Game_Interpreter_Map::CommandToggleAtbMode, 0>(com);
 		case Cmd::EasyRpg_TriggerEventAt:
 			return CmdSetup<&Game_Interpreter_Map::CommandEasyRpgTriggerEventAt, 4>(com);
 		case Cmd::EasyRpg_WaitForSingleMovement:
@@ -317,6 +320,12 @@ bool Game_Interpreter_Map::CommandEnemyEncounter(lcf::rpg::EventCommand const& c
 		? (maniac_troop_selector == 0 ? 0 : maniac_troop_selector == 1 ? 1 : 2)
 		: param(0);
 	args.troop_id = ValueOrVariable(troop_mode, param(1));
+
+	if (!lcf::ReaderUtil::GetElement(lcf::Data::troops, args.troop_id)) {
+		Output::Warning("EnemyEncounter: Invalid Monster Party ID {}", args.troop_id);
+		SetSubcommandIndex(com.indent, eOptionEnemyEncounterVictory);
+		return true;
+	}
 
 	switch (param(2)) {
 	case 0:
@@ -962,6 +971,15 @@ bool Game_Interpreter_Map::CommandOpenLoadMenu(lcf::rpg::EventCommand const& /* 
 	return false;
 }
 
+bool Game_Interpreter_Map::CommandToggleAtbMode(lcf::rpg::EventCommand const& /* com */) {
+	if (!Player::IsRPG2k3ECommands()) {
+		return true;
+	}
+
+	Main_Data::game_system->ToggleAtbMode();
+	return true;
+}
+
 bool Game_Interpreter_Map::CommandEasyRpgTriggerEventAt(lcf::rpg::EventCommand const& com) {
 	if (!Player::HasEasyRpgExtensions()) {
 		return true;
@@ -1033,8 +1051,8 @@ bool Game_Interpreter_Map::CommandEasyRpgPathfinder(lcf::rpg::EventCommand const
 		// Read from variables
 		int var = ValueOrVariable(com.parameters[11], com.parameters[12]);
 		int num_events_ids = Main_Data::game_variables->Get(var);
-		auto lst = Main_Data::game_variables->GetRange(var + 1, num_events_ids);
-		std::copy(lst.begin(), lst.end(), event_id_ignore_list.begin());
+		auto lst = Main_Data::game_variables->GetRangeView(var + 1, num_events_ids);
+		std::copy(lst.begin(), lst.end(), std::back_inserter(event_id_ignore_list));
 		ni = 13;
 	}
 	args.event_id_ignore_list = event_id_ignore_list;

@@ -16,6 +16,7 @@
  */
 
 // Headers
+#include "game_constants.h"
 #include <algorithm>
 #include <cstring>
 #include <cstdlib>
@@ -24,11 +25,12 @@
 #include <sstream>
 #include <fstream>
 #include <memory>
+#include <unordered_map>
 
 #ifdef _WIN32
 #  include "platform/windows/utils.h"
 #  include <windows.h>
-#elif defined(EMSCRIPTEN)
+#elif defined(__EMSCRIPTEN__)
 #  include <emscripten.h>
 #endif
 
@@ -47,7 +49,6 @@
 #include "game_battle.h"
 #include "game_destiny.h"
 #include "game_map.h"
-#include "game_message.h"
 #include "game_enemyparty.h"
 #include "game_ineluki.h"
 #include "game_party.h"
@@ -93,12 +94,13 @@
 #include "game_clock.h"
 #include "message_overlay.h"
 #include "audio_midi.h"
+#include "game_message.h"
 
 #if defined(__ANDROID__) && !defined(USE_LIBRETRO)
 #include "platform/android/android.h"
 #endif
 
-#ifndef EMSCRIPTEN
+#ifndef __EMSCRIPTEN__
 // This is not used on Emscripten.
 #include "exe_reader.h"
 #endif
@@ -147,7 +149,11 @@ namespace Player {
 	int rng_seed = -1;
 	Game_ConfigPlayer player_config;
 	Game_ConfigGame game_config;
-#ifdef EMSCRIPTEN
+
+	int frame_draw_accumulator = 0;
+	int frame_draw_percentage = 100;
+
+#ifdef __EMSCRIPTEN__
 	std::string emscripten_game_name;
 #endif
 	Game_Clock::time_point last_auto_screenshot;
@@ -416,7 +422,7 @@ void Player::Run() {
 	Game_Clock::ResetFrame(Game_Clock::now());
 
 	// Main loop
-#if defined(USE_LIBRETRO) || defined(EMSCRIPTEN)
+#if defined(USE_LIBRETRO) || defined(__EMSCRIPTEN__)
 	// emscripten implemented in main.cpp
 	// libretro invokes the MainLoop through a retro_run-callback
 #else
@@ -589,6 +595,11 @@ void Player::MainLoop() {
 	}
 }
 
+void Player::SetFrameSkip(int percentage) {
+	frame_draw_percentage = percentage;
+	frame_draw_accumulator = 0;
+}
+
 void Player::Pause() {
 	Audio().BGM_Pause();
 }
@@ -677,7 +688,10 @@ void Player::Update(bool update_scene) {
 		if (Main_Data::game_ineluki) {
 			Main_Data::game_ineluki->Update();
 		}
-
+		if (Main_Data::game_dynrpg) {
+			Main_Data::game_dynrpg->OnFrame(Scene::instance->type);
+		}
+		RuntimePatches::OnUpdate();
 		Scene::instance->Update();
 	}
 
@@ -688,7 +702,13 @@ void Player::Update(bool update_scene) {
 
 void Player::Draw() {
 	Graphics::Update();
-	Graphics::Draw(*DisplayUi->GetDisplaySurface());
+
+	frame_draw_accumulator += frame_draw_percentage;
+	if (frame_draw_accumulator >= 100) {
+		frame_draw_accumulator -= 100;
+		Graphics::Draw(*DisplayUi->GetDisplaySurface());
+	}
+
 	DisplayUi->UpdateDisplay();
 }
 
@@ -748,6 +768,8 @@ Game_Config Player::ParseCommandLine() {
 	auto cfg = Game_Config::Create(cp);
 
 	bool battletest_handled = false;
+
+	FileFinder::SetSaveFilesystem({});
 
 	cp.Rewind();
 	if (!cp.Done()) {
@@ -851,6 +873,16 @@ Game_Config Player::ParseCommandLine() {
 					Output::Error("Invalid --project-path {}", arg.Value(0));
 				}
 				FileFinder::SetGameFilesystem(gamefs);
+			}
+			continue;
+		}
+		if (cp.ParseNext(arg, 1, "--language-path") && arg.NumValues() > 0) {
+			if (arg.NumValues() > 0) {
+				auto langfs = FileFinder::Root().Create(FileFinder::MakeCanonical(arg.Value(0), 0));
+				if (!langfs) {
+					Output::Error("Invalid --language-path {}", arg.Value(0));
+				}
+				FileFinder::SetLanguageFilesystem(langfs);
 			}
 			continue;
 		}
@@ -966,7 +998,7 @@ Game_Config Player::ParseCommandLine() {
 			exit(0);
 			break;
 		}
-#ifdef EMSCRIPTEN
+#ifdef __EMSCRIPTEN__
 		if (cp.ParseNext(arg, 1, "--game")) {
 			if (arg.NumValues() > 0) {
 				emscripten_game_name = arg.Value(0);
@@ -992,7 +1024,8 @@ void Player::SetTargetFps(int fps) {
 void Player::CreateGameObjects() {
 	// Parse game specific settings
 	CmdlineParser cp(arguments);
-	game_config = Game_ConfigGame::Create(cp);
+	game_config = Game_ConfigGame();
+	game_config.Initialize(cp);
 
 	// Reinit MIDI
 	MidiDecoder::Reset();
@@ -1086,11 +1119,16 @@ void Player::CreateGameObjects() {
 	}
 
 	int& engine = game_config.engine;
+	std::unordered_map<Game_Constants::ConstantType, int32_t> game_constant_overrides;
 
-#ifndef EMSCRIPTEN
+#ifndef __EMSCRIPTEN__
 	// Attempt reading ExFont and version information from RPG_RT.exe (not supported on Emscripten)
 	std::unique_ptr<EXEReader> exe_reader;
-	auto exeis = FileFinder::Game().OpenFile(EXE_NAME);
+	const auto exe_file = game_config.engine_path.Get().empty() ? EXE_NAME : game_config.engine_path.Get();
+	if (!game_config.engine_path.Get().empty()) {
+		Output::Debug("Using specified .EXE '{}' for engine detection", exe_file);
+	}
+	auto exeis = FileFinder::Game().OpenFile(exe_file);
 
 	if (exeis) {
 		exe_reader.reset(new EXEReader(std::move(exeis)));
@@ -1099,12 +1137,14 @@ void Player::CreateGameObjects() {
 		if (engine == EngineNone) {
 			auto version_info = exe_reader->GetFileInfo();
 			version_info.Print();
-			bool is_patch_maniac;
-			engine = version_info.GetEngineType(is_patch_maniac);
+			int maniac_patch_version;
+			engine = version_info.GetEngineType(maniac_patch_version);
 			if (!game_config.patch_override) {
-				game_config.patch_maniac.Set(is_patch_maniac);
+				game_config.patch_maniac.Set(maniac_patch_version);
 			}
 		}
+
+		game_constant_overrides = exe_reader->GetOverriddenGameConstants();
 
 		if (engine == EngineNone) {
 			Output::Debug("Unable to detect version from exe");
@@ -1152,13 +1192,22 @@ void Player::CreateGameObjects() {
 			Output::Debug("This game uses DynRPG. Depending on the plugins used it will not run properly.");
 		}
 
-		if (!FileFinder::Game().FindFile("accord.dll").empty()) {
-			game_config.patch_maniac.Set(true);
+		if (!FileFinder::Game().FindFile("accord.dll").empty() && !Player::IsPatchManiac()) {
+			game_config.patch_maniac.Set(1);
 		}
 
 		if (!FileFinder::Game().FindFile(DESTINY_DLL).empty()) {
 			game_config.patch_destiny.Set(true);
 		}
+
+		if (!FileFinder::Game().FindFile("warp.dll").empty()) {
+			game_config.patch_powermode.Set(true);
+		}
+	}
+
+	if (game_config.patch_better_aep.Get()) {
+		// BetterAEP skips the built-in title so a map can draw a custom one
+		game_config.new_game.Set(true);
 	}
 
 	game_config.PrintActivePatches();
@@ -1172,6 +1221,13 @@ void Player::CreateGameObjects() {
 	}
 
 	ResetGameObjects();
+
+	if (!game_constant_overrides.empty()) {
+		for (auto it = game_constant_overrides.begin(); it != game_constant_overrides.end();++it) {
+			Main_Data::game_constants->OverrideGameConstant(it->first, it->second);
+		}
+		Main_Data::game_constants->PrintActiveOverrides();
+	}
 
 	LoadFonts();
 
@@ -1241,27 +1297,17 @@ void Player::RestoreBaseResolution() {
 
 void Player::ResetGameObjects() {
 	// The init order is important
+	ManiacPatch::GlobalSave::Save(true);
+
 	Main_Data::Cleanup();
+
+	Main_Data::game_constants = std::make_unique<Game_Constants>();
 
 	Main_Data::game_switches = std::make_unique<Game_Switches>();
 	Main_Data::game_switches->SetLowerLimit(lcf::Data::switches.size());
 
-	auto min_var = lcf::Data::system.easyrpg_variable_min_value;
-	if (min_var == 0) {
-		if ((Player::game_config.patch_maniac.Get() & 1) == 1) {
-			min_var = std::numeric_limits<Game_Variables::Var_t>::min();
-		} else {
-			min_var = Player::IsRPG2k3() ? Game_Variables::min_2k3 : Game_Variables::min_2k;
-		}
-	}
-	auto max_var = lcf::Data::system.easyrpg_variable_max_value;
-	if (max_var == 0) {
-		if ((Player::game_config.patch_maniac.Get() & 1) == 1) {
-			max_var = std::numeric_limits<Game_Variables::Var_t>::max();
-		} else {
-			max_var = Player::IsRPG2k3() ? Game_Variables::max_2k3 : Game_Variables::max_2k;
-		}
-	}
+	auto [min_var, max_var] = Main_Data::game_constants->GetVariableLimits();
+
 	Main_Data::game_variables = std::make_unique<Game_Variables>(min_var, max_var);
 	Main_Data::game_variables->SetLowerLimit(lcf::Data::variables.size());
 
@@ -1298,7 +1344,14 @@ void Player::ResetGameObjects() {
 
 	Main_Data::game_system->ReloadSystemGraphic();
 
+	RuntimePatches::OnResetGameObjects();
+
 	Input::ResetMask();
+
+	// Reset SetGameOption global settings
+	// Differs from Maniac Patch which simply keeps them upon reset
+	Player::SetFrameSkip(100);
+	Game_Clock::SetTargetGameFps(DEFAULT_FPS);
 }
 
 static bool DefaultLmuStartFileExists(const FilesystemView& fs) {
@@ -1616,6 +1669,7 @@ void Player::LoadSavegame(const std::string& save_name, int save_id) {
 			Game_Map::Dispose();
 
 			OnMapSaveFileReady(request, std::move(save));
+			RuntimePatches::OnLoadSavegame();
 
 			if (load_on_map) {
 				// Increment frame counter for consistency with a normal savegame load
@@ -1663,6 +1717,7 @@ void Player::SetupNewGame() {
 		: static_cast<Game_System::AtbMode>(lcf::Data::battlecommands.easyrpg_default_atb_mode));
 
 	Main_Data::game_party->SetupNewGame();
+	Main_Data::game_dynrpg->OnNewGame();
 	SetupPlayerSpawn();
 	Scene::Push(std::make_shared<Scene_Map>(0));
 }
@@ -1707,7 +1762,10 @@ void Player::SetupBattleTest() {
 		Main_Data::game_party->SetupBattleTest();
 	}
 
-	Scene::Push(Scene_Battle::Create(std::move(args)), true);
+	// Battle Test also enables Test Play mode
+	debug_flag = true;
+
+	Scene::Push(Scene_Battle::Create(std::move(args)));
 }
 
 std::string Player::GetEncoding(bool skip_ini) {
@@ -1732,7 +1790,7 @@ std::string Player::GetEncoding(bool skip_ini) {
 			if (db) {
 				std::vector<std::string> encodings = lcf::ReaderUtil::DetectEncodings(*db);
 
-#ifndef EMSCRIPTEN
+#ifndef __EMSCRIPTEN__
 				for (std::string &enc : encodings) {
 					// Heuristic: Check title graphic, system graphic, cursor SE, title BGM
 					// Pure ASCII is skipped as it provides no added value
@@ -1850,6 +1908,8 @@ Engine options:
                        rpg2k3     - RPG Maker 2003 (v1.00 - v1.04)
                        rpg2k3v105 - RPG Maker 2003 (v1.05 - v1.09a)
                        rpg2k3e    - RPG Maker 2003 (English release, v1.12)
+ --engine-path EXE    Set a custom path for the executable which is to be used
+                      by the automatic engine detection.
  --font1 FILE         Font to use for the first font. The system graphic of the
                       game determines whether font 1 or 2 is used.
  --font1-size PX      Size of font 1 in pixel. The default is 12.
@@ -1858,6 +1918,8 @@ Engine options:
  --font-path PATH     The path in which the settings scene looks for fonts.
                       The default is config-path/Font.
  --language LANG      Load the game translation in language/LANG folder.
+ --language-path PATH Use the translations at PATH instead of the translations
+                      in the language folder.
  --load-game-id N     Skip the title scene and load SaveN.lsd (N is padded to
                       two digits).
  --log-file FILE      Path to the logfile. The Player will write diagnostic
@@ -1869,6 +1931,10 @@ Engine options:
  --patch-antilag-switch SWITCH
                       Disables event page refreshing when the switch SWITCH is
                       enabled.
+ --patch-better-aep VAR
+                      Enable BetterAEP Patch by Cherry. When variable VAR is
+                      1 or 2, End Event Processing opens the load menu or
+                      quits. The title screen is skipped.
  --patch-common-this  Enable usage of "This Event" in common events in any
                       version of the engine.
  --patch-direct-menu VAR
@@ -1876,13 +1942,24 @@ Engine options:
                       VAR.
  --patch-dynrpg       Enable support of DynRPG patch by Cherry (very limited).
  --patch-easyrpg      Enable EasyRPG extensions.
+ --patch-encounter-alert [-sw SW] [-var VAR]
+                      Enable Encounter Randomness Alert Patch by KotatsuAkira.
+ --patch-explus [-var VAR [-var VAR2]]
+                      Enable EXPlus [+] Patch by bugmenot.
+ --patch-guardrevamp [-normal N] [-strong N]
+                      Enable GuardRevamp Patch by bugmenot.
  --patch-key-patch    Enable Key Patch by Ineluki.
  --patch-maniac [N]   Enable Maniac Patch by BingShan. Values for N:
                        - 1: Enable the patch (default)
                        - 2: Enable the patch but do not adjust variable ranges
                             to 32 bit.
+ --patch-monsca [-ARG VAR]...
+                      Enable MonSca Patch by bugmenot. ARG is one of: maxhp,
+                      maxsp, atk, def, spi, agi, exp, gold, item, droprate,
+                      lvlscale, plus.
  --patch-pic-unlock   Picture movement is not interrupted by messages in any
                       version of the engine.
+ --patch-powermode    Enable PowerMode 2003 Patch by Firesta.
  --patch-rpg2k3-cmds  Support all RPG Maker 2003 event commands in any version
                       of the engine.
  --picture-alpha [N]  Blend 8-bit picture alpha in Maniac picture rendering.
@@ -1908,6 +1985,8 @@ Video options:
  --fps-limit          In combination with --no-vsync sets a custom frames per
                       second limit. The default is 60 FPS. Use --no-fps-limit
                       to run with unlimited frames per second.
+ --fps-render-window  Always show the frames per second counter inside the
+                      window, also in fullscreen mode.
  --fullscreen         Start in fullscreen mode.
  --game-resolution R  Force a different game resolution. This is experimental
                       and can cause glitches or break games!
@@ -1936,6 +2015,8 @@ Video options:
  --vsync              Enables vertical sync if supported on this platform.
                       Disable with --no-vsync.
  --window             Start in windowed mode.
+ --window-zoom N      In windowed mode the window size is N times the game
+                      resolution. The default is 2.
 
 Audio options:
  --no-audio           Disable audio (in case you prefer your own music).

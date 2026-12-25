@@ -2,7 +2,7 @@
 
 EasyRPG Player - Kai 的非官方改版。
 基于 [SomiaWhiteRing/EasyRPG-Player-Kai](https://github.com/SomiaWhiteRing/EasyRPG-Player-Kai)，
-上游基于 EasyRPG Player 0.8.1.1。
+上游基于 EasyRPG Player 0.8.2。
 
 本仓库与 EasyRPG 官方项目及上游作者无隶属关系。
 软件本身的功能请参阅[官方项目](https://easyrpg.org/)说明。
@@ -34,7 +34,8 @@ EasyRPG Player - Kai 的非官方改版。
 
 ### 强制TestPlay
 
-开启 `ExtraForceTestPlay` 后，会强制启用 EasyRPG 的 TestPlay / Debug 模式，效果等同于启动时传入 `--test-play`。
+开启 `ExtraForceTestPlay` 后，会强制启用 EasyRPG 的 TestPlay / Debug 模式，
+效果等同于启动时传入 `--test-play`。
 
 关闭该开关后，仅在显式使用 `--test-play`、`TestPlay` 或在游戏浏览器中以调试方式启动游戏时启用调试模式。
 
@@ -62,11 +63,14 @@ EasyRPG Player - Kai 的非官方改版。
 | 青色框 | 确认键触发，例如 NPC 对话、宝箱和调查点 |
 | 橙色框 | 玩家或事件接触触发，例如门和传送点 |
 
-没有图像的调查点也会显示。标记随事件移动和当前生效事件页更新；例如宝箱打开后切换到空白页，便不再高亮。对话、菜单、前台剧情、转场及乘坐飞艇期间隐藏标记，并支持 Maniac 分层缩放。
+没有图像的调查点也会显示。标记随事件移动和当前生效事件页更新；例如宝箱打开后切换到空白页，便不再高亮。对话、菜单、前台剧情、转场及乘坐飞艇期间隐藏标记，
+并支持 Maniac 分层缩放。
 
-可在 `Input → Key/Button mapping → Engine → Highlight Interactions` 修改高亮键。Android 可在虚拟按键布局中添加“高亮交互位置（按住）”按钮，按住显示、松开隐藏。
+可在 `Input → Key/Button mapping → Engine → Highlight Interactions` 修改高亮键。
+Android 可在虚拟按键布局中添加“高亮交互位置（按住）”按钮，按住显示、松开隐藏。
 
-高亮依据当前生效事件页，排除已擦除、无生效页、自动执行、并行处理、空白页和普通注释页。标记表示该事件页存在交互入口，不保证当前站位能触发，或事件内部的条件分支一定产生可见反应；通过并行事件、原始键码或鼠标自行实现的交互系统无法通用识别。
+高亮依据当前生效事件页，排除已擦除、无生效页、自动执行、并行处理、空白页和普通注释页。标记表示该事件页存在交互入口，不保证当前站位能触发，
+或事件内部的条件分支一定产生可见反应；通过并行事件、原始键码或鼠标自行实现的交互系统无法通用识别。
 
 ### 加速倍率支持小数
 
@@ -80,7 +84,11 @@ EasyRPG Player - Kai 的非官方改版。
 会从游戏目录下的`Movie`文件夹查找`.avi`和`.mpg`文件，并在游戏窗口内播放。  
 视频播放结束后会继续执行后续事件。
 
-Web 版优先使用浏览器原生视频播放，失败时按需加载精简的 FFmpeg/WASM 解码器，支持 AVI 中的 DivX/Xvid、Microsoft Video 1、Cinepak、Indeo 3、Motion JPEG，以及 MPEG-1/2 等旧格式。解码器不包含编码器或转码流程，在独立 Worker 中逐帧解码，直接读取本地 Blob 切片；无需修改原游戏资源。Web 还会查找 `.mpeg`、`.mp4`、`.webm`、`.ogv` 和 `.mov`。具体范围、内存限制和构建方法见[Web 视频说明](docs/web-movies.md)。Android 尚未实现对应的视频播放后端。
+Web 版优先使用浏览器原生视频播放，失败时按需加载精简的 FFmpeg/WASM 解码器，
+支持 AVI 中的 DivX/Xvid、Microsoft Video 1、Cinepak、Indeo 3、Motion JPEG，
+以及 MPEG-1/2 等旧格式。解码器不包含编码器或转码流程，在独立 Worker 中逐帧解码，直接读取本地 Blob 切片；无需修改原游戏资源。
+Web 还会查找 `.mpeg`、`.mp4`、`.webm`、`.ogv` 和 `.mov`。
+具体范围、内存限制和构建方法见[Web 视频说明](docs/web-movies.md)。Android 尚未实现对应的视频播放后端。
 
 ### 输入式解谜自动选项化
 
@@ -92,9 +100,12 @@ Web 版优先使用浏览器原生视频播放，失败时按需加载精简的 
 
 “拼音输入法”（`ExtraPinyinInput`）默认开启，可在角色名输入界面切换到 `<拼音>` 页，使用内置词库离线选字。
 
-选择“键盘”后，Android 根据实体键盘情况、Web 根据电脑/移动端 UA 自动选择键盘或系统输入器。实体键盘下用数字或空格选词，`+/-` 或 `PgUp/PgDn` 翻页，`Esc` 退出。名字空间不足时保留输入并提示。
+选择“键盘”后，Android 根据实体键盘情况、Web 根据电脑/移动端 UA 自动选择键盘或系统输入器。实体键盘下用数字或空格选词，
+`+/-` 或 `PgUp/PgDn` 翻页，`Esc` 退出。名字空间不足时保留输入并提示。
 
-拼音候选词库来自 [rime-pinyin-simp](https://github.com/rime/rime-pinyin-simp) 的袖珍简化字拼音词典，按 Apache-2.0 授权分发；许可文本见 `resources/pinyin/LICENSE-rime-pinyin-simp.txt`。
+拼音候选词库来自 [rime-pinyin-simp](https://github.com/rime/rime-pinyin-simp)
+的袖珍简化字拼音词典，按 Apache-2.0 授权分发；许可文本见
+`resources/pinyin/LICENSE-rime-pinyin-simp.txt`。
 
 ### 兼容 `ChangePartyMember(actor 0)`
 
@@ -134,7 +145,8 @@ Windows、Web 与 Android 任一失败都不会覆盖现有 `nightly`。Nightly 
 
 ## 本地打包
 
-本地标准打包入口以 Docker Desktop 为准，和 `.github/workflows/nightly-release.yml` 共用同一套仓库内脚本，不再维护旧的本地 VS / CMake 手动 zip 流程。先启动 Docker Desktop，然后在仓库根目录运行：
+本地标准打包入口以 Docker Desktop 为准，和 `.github/workflows/nightly-release.yml`
+共用同一套仓库内脚本，不再维护旧的本地 VS / CMake 手动 zip 流程。先启动 Docker Desktop，然后在仓库根目录运行：
 
 ```powershell
 .\builds\package-docker.ps1 all
@@ -147,7 +159,10 @@ Windows、Web 与 Android 任一失败都不会覆盖现有 `nightly`。Nightly 
 .\builds\package-docker.ps1 android
 ```
 
-脚本会先构建本地打包镜像 `easyrpg-player-kai-package:ubuntu24.04`，再把仓库挂载到容器里的 `/workspace`，调用 `builds/ci/package-ubuntu-nightly.sh` 执行和 GitHub Workflow 相同的 Web / Android Nightly 构建、校验和打包逻辑。首次构建会下载并生成 EasyRPG 工具链，时间会比较长；后续会复用 `external/local-docker/` 下的工具链缓存。
+脚本会先构建本地打包镜像 `easyrpg-player-kai-package:ubuntu24.04`，再把仓库挂载到容器里的 `/workspace`，
+调用 `builds/ci/package-ubuntu-nightly.sh` 执行和 GitHub Workflow 相同的 Web / Android
+Nightly 构建、校验和打包逻辑。首次构建会下载并生成 EasyRPG 工具链，时间会比较长；
+后续会复用 `external/local-docker/` 下的工具链缓存。
 
 默认输出到 `build/artifacts/`：
 
@@ -157,7 +172,9 @@ Windows、Web 与 Android 任一失败都不会覆盖现有 `nightly`。Nightly 
 - `EasyRPG-Player-Kai-nightly-android-armeabi-v7a.apk`
 - `EasyRPG-Player-Kai-nightly-android-x86_64.apk`
 
-Web ZIP 由 VIPRPG-ZH-Archive 的运行时导入脚本接入网站。网站负责将游戏安装到 OPFS，并把 pack 与文件切片索引交给 `createEasyRpgPlayer`；不再提供独立的 `games/default/` 页面或 `indexgen.php`。
+Web ZIP 由 VIPRPG-ZH-Archive 的运行时导入脚本接入网站。网站负责将游戏安装到 OPFS，
+并把 pack 与文件切片索引交给 `createEasyRpgPlayer`；
+不再提供独立的 `games/default/` 页面或 `indexgen.php`。
 
 Windows x64 的 `Player.exe` 由 GitHub Workflow 的 `windows-2022` job 调用 `builds/ci/package-windows-nightly.ps1` 生成；它依赖 Visual Studio 2022 runner 和 `x64-windows-static` vcpkg 工具链，不在本地 Linux Docker 容器里另建一套交叉编译流程。标准分发产物以 GitHub Actions 或 Release 中的 `Player.exe` 为准。
 

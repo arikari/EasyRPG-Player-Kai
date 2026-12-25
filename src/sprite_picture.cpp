@@ -26,14 +26,15 @@
 #include "game_windows.h"
 #include "player.h"
 #include "bitmap.h"
+#include "game_map.h"
 #include "maniac_picture_renderer.h"
 
 Sprite_Picture::Sprite_Picture(int pic_id, Drawable::Flags flags)
 	: Sprite(flags),
 	pic_id(pic_id),
 	feature_spritesheet(Player::IsRPG2k3ECommands()),
-feature_priority_layers(Player::IsPatchManiac() || Player::IsMajorUpdatedVersion()),
-	feature_bottom_trans(Player::IsRPG2k3() && !Player::IsRPG2k3E())
+	feature_priority_layers(Player::IsPatchManiac() || Player::IsMajorUpdatedVersion()),
+	feature_bottom_trans(Player::IsRPG2k3() && !Player::IsRPG2k3E() && !Player::game_config.patch_powermode.Get())
 {
 	// Initialize Z value for legacy pictures. Will be overriden in OnPictureShow if
 	// priority layers feature is enabled.
@@ -49,7 +50,7 @@ void Sprite_Picture::OnPictureShow(bool reuse_pixels) {
 	if (!reuse_pixels) {
 		ResetManiacPixels();
 	}
-	last_spritesheet_frame = -1;
+	last_spritesheet_frame = std::numeric_limits<int>::min();
 	UpdatePictureZ();
 }
 
@@ -112,11 +113,7 @@ void Sprite_Picture::Draw(Bitmap& dst) {
 		return;
 	}
 
-	if (data.easyrpg_type == lcf::rpg::SavePicture::EasyRpgType_window && !Player::IsPatchManiac()) {
-		// Paint the Window on the Picture
-		const auto& window = Main_Data::game_windows->GetWindow(pic_id);
-		window.window->Draw(*bitmap.get());
-	}
+	if (pic.IsWindowAttached() && data.maniac_image_flags >> 24 != 1) PaintAttachedWindow(*bitmap);
 
 	const bool is_battle = Game_Battle::IsBattleRunning();
 
@@ -176,7 +173,7 @@ void Sprite_Picture::PresentNetplay(NetplayPose pose) {
 	SetVisible(!Player::IsPatchManiac() || priority > 0);
 }
 
-void Sprite_Picture::DrawStandard(Bitmap& dst, const lcf::rpg::SavePicture& data, int frames,
+bool Sprite_Picture::RefreshStandard(int target_width, const lcf::rpg::SavePicture& data, int frames,
 		const Tone& screen_tone, const Color& flash, int shake_x, int shake_y,
 		int reflection, int offset_x, int offset_y) {
 	const auto& bitmap = GetBitmap();
@@ -203,15 +200,33 @@ void Sprite_Picture::DrawStandard(Bitmap& dst, const lcf::rpg::SavePicture& data
 	}
 
 	if (Player::game_config.fake_resolution.Get()) {
-		SetX(x + Player::menu_offset_x);
-		SetY(y + Player::menu_offset_y);
+		if (data.fixed_to_map) {
+			// If the picture scrolls with the map, apply the black border if the map is too small
+			int offset_x = 0;
+			int map_width = Game_Map::GetTilesX() * TILE_SIZE;
+			if (map_width < Player::screen_width) {
+				offset_x += (Player::screen_width - map_width) / 2;
+			}
+			SetX(x + offset_x);
+
+			int offset_y = 0;
+			int map_height = Game_Map::GetTilesY() * TILE_SIZE;
+			if (map_height < Player::screen_height) {
+				offset_y += (Player::screen_height - map_height) / 2;
+			}
+			SetY(y + offset_y);
+		} else {
+			// If the picture doesn't scroll with the map, simulate the 340x240 screen
+			SetX(x + Player::menu_offset_x);
+			SetY(y + Player::menu_offset_y);
+		}
 	} else {
 		SetX(x);
 		SetY(y);
 	}
 	const int draw_x = GetX() + offset_x;
 	const int draw_y = GetY() + offset_y;
-	if (reflection || offset_x) SetX(reflection ? dst.GetWidth() - draw_x : draw_x);
+	if (reflection || offset_x) SetX(reflection ? target_width - draw_x : draw_x);
 	if (offset_y) SetY(draw_y);
 
 	SetZoomX(data.current_magnify / 100.0);
@@ -269,10 +284,38 @@ void Sprite_Picture::DrawStandard(Bitmap& dst, const lcf::rpg::SavePicture& data
 
 	// Don't draw anything if zoom is at zero, helps avoid a glitchy rotated sprite in the top left corner
 	if (GetZoomX() <= 0.0 || GetZoomY() <= 0.0) {
-		return;
+		return false;
 	}
-	if (top_trans != 100 || bottom_trans != 100)
-		Game_Netplay::RecordPictureDraw(pic_id, draw_x, draw_y, !netplay_pose || netplay_pose->immediate_preview);
+
+	return true;
+}
+
+void Sprite_Picture::PaintAttachedWindow(Bitmap& bitmap) {
+	const auto* window = Main_Data::game_windows->GetWindowPtr(pic_id);
+	if (window && window->window) {
+		window->window->Draw(bitmap);
+		SetDirty(true);
+		ResetManiacPixels();
+	}
+}
+
+bool Sprite_Picture::RefreshPictureState() {
+	const auto& picture = Main_Data::game_pictures->GetPicture(pic_id);
+	if (!GetBitmap() || (Game_Battle::IsBattleRunning() ? !picture.IsOnBattle() : !picture.IsOnMap())) return false;
+	if (picture.IsWindowAttached() && picture.data.maniac_image_flags >> 24 != 1) PaintAttachedWindow(*GetBitmap());
+	auto& screen = *Main_Data::game_screen;
+	return RefreshStandard(Player::screen_width, picture.data, picture.NumSpriteSheetFrames(), screen.GetTone(),
+		screen.GetFlashColor(), screen.GetShakeOffsetX(), screen.GetShakeOffsetY(), 0, 0, 0);
+}
+
+void Sprite_Picture::DrawStandard(Bitmap& dst, const lcf::rpg::SavePicture& data, int frames,
+		const Tone& tone, const Color& flash, int shake_x, int shake_y,
+		int reflection, int offset_x, int offset_y) {
+	if (!RefreshStandard(dst.GetWidth(), data, frames, tone, flash, shake_x, shake_y, reflection, offset_x, offset_y)) return;
+	if (data.current_top_trans != 100 || (feature_bottom_trans && data.current_bot_trans != 100)) {
+		Game_Netplay::RecordPictureDraw(pic_id, reflection ? dst.GetWidth() - GetX() : GetX(), GetY(),
+			!netplay_pose || netplay_pose->immediate_preview);
+	}
 	Sprite::Draw(dst);
 }
 

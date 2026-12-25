@@ -20,6 +20,10 @@ public class ScrollView extends android.widget.ScrollView {
     private WindowInsets insets = null;
     private Drawable statusBarBackground = null;
 
+    private static final int[] THEME_ATTRS = {
+        android.R.attr.colorPrimaryDark
+    };
+
     public ScrollView(Context context) {
         super(context);
         init();
@@ -64,8 +68,8 @@ public class ScrollView extends android.widget.ScrollView {
             });
 
 
-            try (TypedArray a = getContext().obtainStyledAttributes(R.styleable.StatusBarBackground)) {
-                statusBarBackground = a.getDrawable(R.styleable.StatusBarBackground_android_colorPrimaryDark);
+            try (TypedArray a = getContext().obtainStyledAttributes(THEME_ATTRS)) {
+                statusBarBackground = a.getDrawable(0);
             }
         }
     }

@@ -50,6 +50,7 @@ public:
 	 * Notifies that the map's chipset has changed.
 	 */
 	void ChipsetUpdated();
+	void RefreshTerrain();
 
 	/**
 	 * Notifies that the map's parallax has changed.

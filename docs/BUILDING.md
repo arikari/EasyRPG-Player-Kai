@@ -1,6 +1,6 @@
 # Building
 
-## Dependencies:
+## Dependencies
 
 If your operating system has a package manager, we recommend installing the
 dependencies with it.
@@ -9,55 +9,44 @@ In case you want to compile the dependencies yourself, you can find them,
 except for [liblcf], in our [buildscripts] repository.
 
 
-## Autotools Makefile method:
-
-Building requirements:
-
-- pkg-config
-- GNU make
-
-Step-by-step instructions:
-
-    tar xf easyrpg-player-0.8.1.1.tar.xz # unpack the tarball
-    cd easyrpg-player-0.8.1.1            # enter in the package directory
-    ./configure                          # find libraries, set options
-    make                                 # compile the executable
-
-Additional building requirements when using the source tree (git):
-
-- autoconf >= 2.69
-- automake >= 1.11.4
-- libtool
-
-To generate the "configure" script, run before following the above section:
-
-    autoreconf -i
-
-
-## CMake method:
+## Standard build with CMake
 
 Building requirements:
 
 - pkg-config (only on Linux)
-- CMake 3.18 or newer
+- CMake 3.22 or newer
 
 Step-by-step instructions:
 
-    tar xf easyrpg-player-0.8.1.1.tar.xz  # unpack the tarball
-    cd easyrpg-player-0.8.1.1             # enter in the package directory
-    cmake . -DCMAKE_BUILD_TYPE=Release    # configure project
+    tar xf easyrpg-player-0.8.2.tar.xz    # unpack the tarball
+    cd easyrpg-player-0.8.2               # enter in the package directory
+    cmake . -DCMAKE_BUILD_TYPE=Release -DPLAYER_BUILD_LIBLCF=ON    # configure project
     cmake --build .                       # compile the executable
     sudo cmake --build . --target install # install system-wide
 
-CMake is the only supported way to build Player for Windows. All dependencies
+CMake is the only supported way to build Player. On Windows all dependencies
 must be installed with [vcpkg].
 
 For local Windows builds, use the repository's PowerShell entry point:
 
 ```powershell
+$vcpkg = '<buildscripts>/windows/vcpkg'
 & ./builds/cmake/build-windows.ps1 -BuildDirectory C:/build/player `
-    -ConfigureArguments @('-DCMAKE_TOOLCHAIN_FILE=<buildscripts>/windows/vcpkg/scripts/buildsystems/vcpkg.cmake', '-DVCPKG_TARGET_TRIPLET=x64-windows-static', '-DPLAYER_BUILD_LIBLCF=ON')
+    -ConfigureArguments @(
+        "-DCMAKE_TOOLCHAIN_FILE=$vcpkg/scripts/buildsystems/vcpkg.cmake",
+        '-DVCPKG_TARGET_TRIPLET=x64-windows-static',
+        '-DPLAYER_BUILD_LIBLCF=ON'
+    )
 ```
+
+Kai requires liblcf 0.8.2 with the save-field changes in
+`builds/patches/liblcf-maniac-250921.patch`. With `PLAYER_BUILD_LIBLCF=ON`
+and no local checkout, CMake fetches and patches the pinned source.
+If `lib/liblcf` contains older local changes, keep it intact and select a
+separate checkout using `-DPLAYER_LIBLCF_SOURCE=C:/build/liblcf-082`.
+Check out EasyRPG/liblcf at `2df84eb9dc9ce239dc0627763f7e4c92e9a2aabb`,
+run `git apply --check` with the absolute patch path there, then apply it
+once. A successful `git apply --reverse --check` means it is already applied.
 
 Use an ASCII path for the build directory, including when using an existing
 junction. The script also creates an ASCII source junction for a fresh build
@@ -70,9 +59,7 @@ changes are required. To rebuild the existing non-UI tests, pass
 the build cache.
 
 
-## libretro core:
-
-Building for libretro is based on the CMake method.
+## libretro core
 
 Additional commands required before building:
 
@@ -87,33 +74,40 @@ Set shared libs to ON or OFF depending on which type of libraries RetroArch
 uses on the platform you are targeting.
 
 
-## Android APK:
+## Android APK
 
-Building requirements:
+Use a Git checkout of Kai. The source distribution omits the Android project.
+Install SDK platform 36, NDK 28.2.13676358, CMake 3.22.1 and a JDK compatible
+with Gradle 8.13. Build the dependencies with the Android scripts in
+[buildscripts]. The toolchain directory must contain one `<ABI>-toolchain`
+subdirectory per selected ABI.
 
-- Android SDK with NDK r21
+From `builds/android`, build an unsigned release for ARM64 with
 
-Step-by-step instructions:
+    ./gradlew -PtoolchainDirs=/path/to/android -PABI_FILTERS_RELEASE=arm64-v8a \
+        -PandroidUnsignedRelease=true \
+        -PcmakeOptions="-DPLAYER_BUILD_LIBLCF=ON" assembleRelease
 
-    tar xf easyrpg-player-0.8.1.1.tar.xz     # unpack the tarball
-    cd easyrpg-player-0.8.1.1/builds/android # enter in the android directory
-    ./gradlew -PtoolchainDirs="DIR1;DIR2" assembleRelease # create the APK
-
-Replace ``DIR1`` etc. with the path to the player dependencies. You can use
-the scripts in the ``android`` folder of our [buildscripts] to compile them.
-
-To pass additional CMake arguments use ``-PcmakeOptions``:
-
-    -PcmakeOptions="-DSOME_OPTION1=ON -DSOME_OPTION2=OFF"
-
-With the default ABI splits enabled, the release outputs are stored in
+With the default ABI splits enabled, release outputs are stored in
 `app/build/outputs/apk/release/` as per-ABI APKs such as
-`app-arm64-v8a-release-unsigned.apk` and `app-universal-release-unsigned.apk`.
+`app-arm64-v8a-release-unsigned.apk` and the Universal
+`app-universal-release-unsigned.apk`. Omit the ABI filter to build all
+configured release ABIs.
+
+The default build compiles the movie decoder with Bash and Make. If the host
+cannot run the shell script with the selected NDK, run
+`builds/android/build-movie-decoder.sh` on Linux with the same NDK version,
+target ABI and API level. Pass the resulting install directory containing
+`include` and `lib` to a single-ABI Gradle build, for example
+
+    -PcmakeOptions="-DPLAYER_BUILD_LIBLCF=ON -DPLAYER_ANDROID_MOVIE_PREFIX=C:/build/ffmpeg-arm64/install"
+
+On Windows, keep the CMake installation, SDK, Gradle cache, temporary directory
+and checkout on ASCII paths. A junction to CMake may still resolve to a
+non-ASCII path in Ninja compiler checks.
 
 
 ## Nintendo and Sony Homebrew ports (Wii (U), 3DS, Switch, PSVita/PSTV)
-
-This is based on the CMake method.
 
 Building requirements:
 
@@ -122,8 +116,7 @@ Building requirements:
 - devkitA64 for Switch
 - vitasdk for PSVita/PSTV
 
-You can get them at devkitPro: https://devkitpro.org/wiki/Getting_Started
-and vitasdk: https://vitasdk.org
+You can get them at [devkitpro.org] and [vitasdk.org].
 
 Invoke CMake with these additional parameters:
 
@@ -138,3 +131,5 @@ Switch, Wii U and 3DS support shipping games, use these parameters:
 [buildscripts]: https://github.com/EasyRPG/buildscripts
 [liblcf]: https://github.com/EasyRPG/liblcf
 [vcpkg]: https://github.com/Microsoft/vcpkg
+[devkitpro.org]: https://devkitpro.org/wiki/Getting_Started
+[vitasdk.org]: https://vitasdk.org
