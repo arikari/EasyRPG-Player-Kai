@@ -19,6 +19,7 @@ import java.io.File;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 public class SettingsManager {
@@ -38,7 +39,7 @@ public class SettingsManager {
     private static int imageSize, gameResolution;
     private static int layoutTransparency, layoutSize, fastForwardMode, fastForwardMultiplier;
     private static int musicVolume, soundVolume;
-    private static int speedModifierA;
+    private static float speedModifierA;
     private static InputLayout inputLayoutHorizontal, inputLayoutVertical;
     // Note: don't store DocumentFile as they can be nullify with a change of context
     private static Uri easyRPGFolderURI, soundFontFileURI, font1FileURI, font2FileURI;
@@ -91,7 +92,8 @@ public class SettingsManager {
         font1Size = configIni.engine.getInteger(FONT1_SIZE.toString(), 12);
         font2Size = configIni.engine.getInteger(FONT2_SIZE.toString(), 12);
 
-        speedModifierA = configIni.input.getInteger(SPEED_MODIFIER_A.toString(), 3);
+        speedModifierA = (float) configIni.input.getDouble(SPEED_MODIFIER_A.toString(), 3.0);
+        speedModifierA = Math.max(0.1f, Math.min(100.0f, speedModifierA));
 
         favoriteGamesList = new HashSet<>(sharedPref.getStringSet(FAVORITE_GAMES.toString(), new HashSet<>()));
 
@@ -507,13 +509,15 @@ public class SettingsManager {
         editor.commit();
     }
 
-    public static int getSpeedModifierA() {
+    public static float getSpeedModifierA() {
         return speedModifierA;
     }
 
-    public static void setSpeedModifierA(int speedModifierA) {
+    public static void setSpeedModifierA(float speedModifierA) {
+        speedModifierA = Math.max(0.1f, Math.min(100.0f, speedModifierA));
+        speedModifierA = Math.round(speedModifierA * 10.0f) / 10.0f;
         SettingsManager.speedModifierA = speedModifierA;
-        configIni.input.set(SPEED_MODIFIER_A.toString(), speedModifierA);
+        configIni.input.set(SPEED_MODIFIER_A.toString(), String.format(Locale.US, "%.1f", speedModifierA));
         configIni.save();
     }
 

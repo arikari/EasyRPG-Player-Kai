@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.CheckBox;
+import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -16,10 +17,14 @@ import org.easyrpg.player.R;
 import org.easyrpg.player.button_mapping.ButtonMappingActivity;
 import org.easyrpg.player.button_mapping.InputLayout;
 
+import java.util.Locale;
+
 public class SettingsInputActivity extends BaseActivity implements View.OnClickListener {
     private CheckBox enableVibrateWhenSlidingCheckbox;
-    private SeekBar layoutTransparencyLayout, layoutSizeSeekBar, fastForwardMultiplierSeekBar;
+    private SeekBar layoutTransparencyLayout, layoutSizeSeekBar;
+    private EditText fastForwardMultiplierEditText;
     private TextView layoutTransparencyTextView, layoutSizeTextView, fastForwardMultiplierTextView;
+    private float lastValidFastForwardMultiplier;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -79,31 +84,57 @@ public class SettingsInputActivity extends BaseActivity implements View.OnClickL
             }
         });
 
-        fastForwardMultiplierSeekBar = findViewById(R.id.settings_fast_forward_multiplier);
-        fastForwardMultiplierSeekBar.setProgress(SettingsManager.getSpeedModifierA() - 2);
-        fastForwardMultiplierSeekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
-                // The seekbar has values 0-98, we want 2-100
-                SettingsManager.setSpeedModifierA(seekBar.getProgress() + 2);
-            }
-
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {
-            }
-
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                String text = getString(R.string.fast_forward_factor) + " " + (fastForwardMultiplierSeekBar.getProgress() + 2) + "x";
-                fastForwardMultiplierTextView.setText(text);
+        fastForwardMultiplierEditText = findViewById(R.id.settings_fast_forward_multiplier);
+        lastValidFastForwardMultiplier = SettingsManager.getSpeedModifierA();
+        fastForwardMultiplierEditText.setText(formatFastForwardMultiplier(lastValidFastForwardMultiplier));
+        fastForwardMultiplierEditText.setOnEditorActionListener((view, actionId, event) -> {
+            commitFastForwardMultiplier();
+            return true;
+        });
+        fastForwardMultiplierEditText.setOnFocusChangeListener((view, hasFocus) -> {
+            if (!hasFocus) {
+                commitFastForwardMultiplier();
             }
         });
 
-        // The textview displays the current multiplier value
         fastForwardMultiplierTextView = findViewById(R.id.settings_fast_forward_multiplier_text_view);
-        String text = getString(R.string.fast_forward_factor) + " " + (fastForwardMultiplierSeekBar.getProgress() + 2) + "x";
-        fastForwardMultiplierTextView.setText(text);
+        fastForwardMultiplierTextView.setText(R.string.fast_forward_factor);
+    }
+
+    private String formatFastForwardMultiplier(float value) {
+        return String.format(Locale.US, "%.1f", value);
+    }
+
+    private void commitFastForwardMultiplier() {
+        if (fastForwardMultiplierEditText == null) {
+            return;
+        }
+
+        String text = fastForwardMultiplierEditText.getText().toString().trim().replace(',', '.');
+        final float value;
+        try {
+            value = Float.parseFloat(text);
+        } catch (NumberFormatException e) {
+            fastForwardMultiplierEditText.setText(formatFastForwardMultiplier(lastValidFastForwardMultiplier));
+            return;
+        }
+
+        if (Float.isNaN(value) || Float.isInfinite(value)) {
+            fastForwardMultiplierEditText.setText(formatFastForwardMultiplier(lastValidFastForwardMultiplier));
+            return;
+        }
+
+        float clamped = Math.max(0.1f, Math.min(100.0f, value));
+        clamped = Math.round(clamped * 10.0f) / 10.0f;
+        SettingsManager.setSpeedModifierA(clamped);
+        lastValidFastForwardMultiplier = clamped;
+        fastForwardMultiplierEditText.setText(formatFastForwardMultiplier(clamped));
+    }
+
+    @Override
+    protected void onPause() {
+        commitFastForwardMultiplier();
+        super.onPause();
     }
 
     private void configureLayoutTransparencySystem() {

@@ -66,15 +66,19 @@
                 android:layout_below="@id/settings_fast_forward"
                 android:layout_alignBaseline="@+id/settings_fast_forward_multiplier" />
 
-            <SeekBar
+            <EditText
                 android:id="@+id/settings_fast_forward_multiplier"
-                android:layout_width="180dp"
+                android:layout_width="120dp"
                 android:layout_height="wrap_content"
-                android:max="98"
-                android:progress="1"
                 android:layout_alignParentEnd="true"
                 android:layout_below="@id/settings_fast_forward"
-                />
+                android:gravity="end|center_vertical"
+                android:imeOptions="actionDone"
+                android:inputType="numberDecimal"
+                android:maxLength="5"
+                android:selectAllOnFocus="true"
+                android:singleLine="true"
+                android:textSize="20sp" />
         </RelativeLayout>
 
         <include layout="@layout/separator"/>

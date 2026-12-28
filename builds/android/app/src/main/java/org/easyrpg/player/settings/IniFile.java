@@ -60,6 +60,20 @@ public class IniFile {
         }
     }
 
+    public double getDouble(String section, String key, double defaultValue) {
+        String value = ini.get(section, key);
+
+        if (value == null) {
+            return defaultValue;
+        } else {
+            try {
+                return Double.parseDouble(value.trim());
+            } catch (NumberFormatException e) {
+                return defaultValue;
+            }
+        }
+    }
+
     public boolean getBoolean(String section, String key, boolean defaultValue) {
         String value = ini.get(section, key);
 
@@ -109,6 +123,10 @@ public class IniFile {
 
         public boolean getBoolean(String key, boolean defaultValue) {
             return IniFile.this.getBoolean(section, key, defaultValue);
+        }
+
+        public double getDouble(String key, double defaultValue) {
+            return IniFile.this.getDouble(section, key, defaultValue);
         }
 
         public String getString(String key, String defaultValue) {
