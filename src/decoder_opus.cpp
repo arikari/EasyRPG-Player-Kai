@@ -19,9 +19,7 @@
 
 #ifdef HAVE_OPUS
 
-#include <algorithm>
 #include <cstring>
-#include <limits>
 #include <opus/opusfile.h>
 #include "audio_decoder.h"
 #include "decoder_opus.h"
@@ -66,10 +64,6 @@ OpusAudioDecoder::~OpusAudioDecoder() {
 bool OpusAudioDecoder::Open(Filesystem_Stream::InputStream stream) {
 	this->stream = std::move(stream);
 	finished = false;
-	loop = {};
-	silent_position = -1;
-	silent_frames_remainder = 0.0;
-	loop_count = 0;
 
 	int res;
 
@@ -122,8 +116,6 @@ bool OpusAudioDecoder::Open(Filesystem_Stream::InputStream stream) {
 }
 
 bool OpusAudioDecoder::Seek(std::streamoff offset, std::ios_base::seekdir origin) {
-	silent_position = -1;
-	silent_frames_remainder = 0.0;
 	if (offset == 0 && origin == std::ios::beg) {
 		finished = false;
 
@@ -132,102 +124,14 @@ bool OpusAudioDecoder::Seek(std::streamoff offset, std::ios_base::seekdir origin
 			op_pcm_seek(oof, loop.start);
 		}
 
-		loop.to_end = loop.looping && loop.start == loop.end;
+		if (loop.looping && loop.start == loop.end) {
+			loop.to_end = true;
+		}
 
 		return true;
 	}
 
 	return false;
-}
-
-void OpusAudioDecoder::AdvanceSilent(std::chrono::duration<double> media_delta) {
-	if (!oof || media_delta.count() <= 0 || loop.to_end) {
-		return;
-	}
-
-	const int64_t total = op_pcm_total(oof, -1);
-	const int64_t loop_begin = loop.looping ? loop.start : 0;
-	const int64_t loop_end_pos = loop.looping ? loop.end : total;
-	if (total <= 0 || loop_begin < 0 || loop_end_pos <= loop_begin || loop_end_pos > total) {
-		AudioDecoderBase::AdvanceSilent(media_delta);
-		return;
-	}
-
-	int64_t pos = silent_position;
-	if (pos < 0) {
-		pos = op_pcm_tell(oof);
-	}
-	if (pos < 0) {
-		AudioDecoderBase::AdvanceSilent(media_delta);
-		return;
-	}
-	pos = std::clamp<int64_t>(pos, 0, loop_end_pos);
-
-	const uint64_t frames = ConsumeSilentFrames(media_delta.count() * frequency);
-	if (frames == 0) {
-		return;
-	}
-
-	if (loop.looping && loop.start == loop.end) {
-		if (pos >= loop_end_pos) {
-			if (looping) {
-				if (loop_count < std::numeric_limits<int>::max()) {
-					++loop_count;
-				}
-				loop.to_end = true;
-				finished = false;
-			} else {
-				finished = true;
-			}
-			silent_position = loop_end_pos;
-			return;
-		}
-
-		const uint64_t until_end = static_cast<uint64_t>(loop_end_pos - pos);
-		if (frames < until_end) {
-			silent_position = pos + static_cast<int64_t>(frames);
-			finished = false;
-			return;
-		}
-
-		silent_position = loop_end_pos;
-		if (looping) {
-			if (loop_count < std::numeric_limits<int>::max()) {
-				++loop_count;
-			}
-			loop.to_end = true;
-			finished = false;
-		} else {
-			finished = true;
-		}
-		return;
-	}
-
-	bool virtual_finished = false;
-	const uint64_t new_pos = AdvanceSilentPosition(frames, static_cast<uint64_t>(pos),
-		static_cast<uint64_t>(loop_begin), static_cast<uint64_t>(loop_end_pos), virtual_finished);
-	silent_position = static_cast<int64_t>(new_pos);
-	finished = virtual_finished;
-}
-
-void OpusAudioDecoder::ResetResamplingState() {
-	MaterializeSilentPosition();
-}
-
-bool OpusAudioDecoder::MaterializeSilentPosition() {
-	if (!oof || silent_position < 0) {
-		return true;
-	}
-
-	const int64_t pos = silent_position;
-	if (op_pcm_seek(oof, pos) != 0) {
-		error_message = "Opus: Silent seek failed";
-		return false;
-	}
-
-	silent_position = -1;
-	silent_frames_remainder = 0.0;
-	return true;
 }
 
 bool OpusAudioDecoder::IsFinished() const {
@@ -260,18 +164,11 @@ int OpusAudioDecoder::GetTicks() const {
 		return 0;
 	}
 
-	if (silent_position >= 0) {
-		return static_cast<int>(silent_position);
-	}
-
 	return static_cast<int>(op_pcm_tell(oof));
 }
 
 int OpusAudioDecoder::FillBuffer(uint8_t* buffer, int length) {
 	if (!oof)
-		return -1;
-
-	if (!MaterializeSilentPosition())
 		return -1;
 
 	if (loop.to_end) {

@@ -17,9 +17,6 @@
 
 #include "system.h"
 
-#include <algorithm>
-#include <limits>
-
 #if defined(HAVE_TREMOR) || defined(HAVE_OGGVORBIS)
 
 // Headers
@@ -67,10 +64,6 @@ OggVorbisDecoder::~OggVorbisDecoder() {
 
 bool OggVorbisDecoder::Open(Filesystem_Stream::InputStream stream) {
 	finished = false;
-	loop = {};
-	silent_position = -1;
-	silent_frames_remainder = 0.0;
-	loop_count = 0;
 	this->stream = std::move(stream);
 	if (ovf) {
 		ov_clear(ovf);
@@ -146,8 +139,6 @@ bool OggVorbisDecoder::Open(Filesystem_Stream::InputStream stream) {
 }
 
 bool OggVorbisDecoder::Seek(std::streamoff offset, std::ios_base::seekdir origin) {
-	silent_position = -1;
-	silent_frames_remainder = 0.0;
 	if (offset == 0 && origin == std::ios_base::beg) {
 		finished = false;
 
@@ -164,97 +155,6 @@ bool OggVorbisDecoder::Seek(std::streamoff offset, std::ios_base::seekdir origin
 	}
 
 	return false;
-}
-
-void OggVorbisDecoder::AdvanceSilent(std::chrono::duration<double> media_delta) {
-	if (!ovf || media_delta.count() <= 0 || loop.to_end) {
-		return;
-	}
-
-	const int64_t total = ov_pcm_total(ovf, -1);
-	const int64_t loop_begin = loop.looping ? loop.start : 0;
-	const int64_t loop_end_pos = loop.looping ? loop.end : total;
-	if (total <= 0 || loop_begin < 0 || loop_end_pos <= loop_begin || loop_end_pos > total) {
-		AudioDecoderBase::AdvanceSilent(media_delta);
-		return;
-	}
-
-	int64_t pos = silent_position;
-	if (pos < 0) {
-		pos = ov_pcm_tell(ovf);
-	}
-	if (pos < 0) {
-		AudioDecoderBase::AdvanceSilent(media_delta);
-		return;
-	}
-	pos = std::clamp<int64_t>(pos, 0, loop_end_pos);
-
-	const uint64_t frames = ConsumeSilentFrames(media_delta.count() * frequency);
-	if (frames == 0) {
-		return;
-	}
-
-	// A zero-length loop at the end keeps the stream alive with silence.
-	if (loop.looping && loop.start == loop.end) {
-		if (pos >= loop_end_pos) {
-			if (looping) {
-				if (loop_count < std::numeric_limits<int>::max()) {
-					++loop_count;
-				}
-				loop.to_end = true;
-				finished = false;
-			} else {
-				finished = true;
-			}
-			silent_position = loop_end_pos;
-			return;
-		}
-
-		const uint64_t until_end = static_cast<uint64_t>(loop_end_pos - pos);
-		if (frames < until_end) {
-			silent_position = pos + static_cast<int64_t>(frames);
-			finished = false;
-			return;
-		}
-
-		silent_position = loop_end_pos;
-		if (looping) {
-			if (loop_count < std::numeric_limits<int>::max()) {
-				++loop_count;
-			}
-			loop.to_end = true;
-			finished = false;
-		} else {
-			finished = true;
-		}
-		return;
-	}
-
-	bool virtual_finished = false;
-	const uint64_t new_pos = AdvanceSilentPosition(frames, static_cast<uint64_t>(pos),
-		static_cast<uint64_t>(loop_begin), static_cast<uint64_t>(loop_end_pos), virtual_finished);
-	silent_position = static_cast<int64_t>(new_pos);
-	finished = virtual_finished;
-}
-
-void OggVorbisDecoder::ResetResamplingState() {
-	MaterializeSilentPosition();
-}
-
-bool OggVorbisDecoder::MaterializeSilentPosition() {
-	if (!ovf || silent_position < 0) {
-		return true;
-	}
-
-	const int64_t pos = silent_position;
-	if (ov_pcm_seek(ovf, pos) != 0) {
-		error_message = "OggVorbis: Silent seek failed";
-		return false;
-	}
-
-	silent_position = -1;
-	silent_frames_remainder = 0.0;
-	return true;
 }
 
 bool OggVorbisDecoder::IsFinished() const {
@@ -287,18 +187,11 @@ int OggVorbisDecoder::GetTicks() const {
 		return 0;
 	}
 
-	if (silent_position >= 0) {
-		return static_cast<int>(silent_position);
-	}
-
 	return static_cast<int>(ov_pcm_tell(ovf));
 }
 
 int OggVorbisDecoder::FillBuffer(uint8_t* buffer, int length) {
 	if (!ovf)
-		return -1;
-
-	if (!MaterializeSilentPosition())
 		return -1;
 
 	if (loop.to_end) {

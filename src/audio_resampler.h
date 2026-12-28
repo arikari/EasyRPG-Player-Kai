@@ -236,7 +236,7 @@ public:
 	 */
 	bool SetPitch(int pitch) override;
 	bool SetPlaybackSpeed(double speed) override;
-	void AdvanceSilent(std::chrono::duration<double> media_delta) override;
+	void AdvanceSilent(std::chrono::microseconds media_delta) override;
 	void ResetResamplingState() override;
 
 private:

@@ -290,9 +290,6 @@ bool GenericAudio::PlayOnChannel(BgmChannel& chan, Filesystem_Stream::InputStrea
 	chan.stopped = false; // Unstop channel so the audio thread doesn't delete it
 	chan.silent = false;
 	chan.applied_speed = 1.0;
-	chan.fade_elapsed = {};
-	chan.fade_duration = {};
-	chan.decoder_update_remainder = {};
 	const double bgm_speed = std::max(1.0, bgm_playback_speed.load(std::memory_order_relaxed));
 
 	std::string_view name = filestream.GetName();
@@ -352,7 +349,7 @@ bool GenericAudio::PlayOnChannel(BgmChannel& chan, Filesystem_Stream::InputStrea
 		if (maniac && chan.decoder->GetType() == "ogg") {
 			chan.maniac_ogg_volume = std::clamp(volume, 0, 100);
 			chan.fade_elapsed = {};
-			chan.fade_duration = std::chrono::duration<double>(std::chrono::milliseconds(std::max(0, fadein)));
+			chan.fade_duration = std::chrono::milliseconds(std::max(0, fadein));
 			chan.fading_out = false;
 		} else {
 			chan.decoder->SetVolume(0);
@@ -395,13 +392,14 @@ void GenericAudio::Decode(uint8_t* output_buffer, int buffer_length) {
 	bool channel_active = false;
 	float total_volume = 0;
 	int samples_per_frame = buffer_length / output_format.channels / 2;
-	const std::chrono::duration<double> buffer_duration =
-		std::chrono::duration<double>(static_cast<double>(samples_per_frame) / output_format.frequency);
+	const auto buffer_duration = std::chrono::microseconds(
+		static_cast<int64_t>(samples_per_frame) * 1'000'000 / output_format.frequency);
 	const double bgm_speed = std::max(1.0, bgm_playback_speed.load(std::memory_order_relaxed));
 	const double se_speed = std::max(1.0, se_playback_speed.load(std::memory_order_relaxed));
 	const bool bgm_muted = bgm_speed > 10.0;
 	const bool se_muted = se_speed > 10.0;
-	const std::chrono::duration<double> bgm_duration = buffer_duration * bgm_speed;
+	const auto bgm_duration = std::chrono::microseconds(
+		static_cast<int64_t>(std::llround(static_cast<double>(buffer_duration.count()) * bgm_speed)));
 
 	assert(buffer_length > 0);
 
@@ -656,18 +654,9 @@ int GenericAudio::BgmChannel::GetTicks() const {
 	return -1;
 }
 
-void GenericAudio::BgmChannel::UpdateDecoder(std::chrono::duration<double> delta) {
-	decoder_update_remainder += delta;
-	const auto whole = std::chrono::duration_cast<std::chrono::microseconds>(decoder_update_remainder);
-	if (whole.count() > 0) {
-		decoder->Update(whole);
-		decoder_update_remainder -= whole;
-	}
-}
-
-StereoVolume GenericAudio::BgmChannel::AdvanceGain(std::chrono::duration<double> delta) {
+StereoVolume GenericAudio::BgmChannel::AdvanceGain(std::chrono::microseconds delta) {
 	if (maniac_ogg_volume < 0) {
-		UpdateDecoder(delta);
+		decoder->Update(delta);
 		auto gain = decoder->GetVolume();
 		return {gain.left_volume / 100.0f, gain.right_volume / 100.0f};
 	}
@@ -676,8 +665,7 @@ StereoVolume GenericAudio::BgmChannel::AdvanceGain(std::chrono::duration<double>
 	if (fade_elapsed < fade_duration) {
 		fade_elapsed = std::min(fade_elapsed + delta, fade_duration);
 		// RPG_RT rounds the fade percentage first, then truncates the effective volume.
-		progress = static_cast<int>(
-			(fade_elapsed.count() * 100.0 + fade_duration.count() * 0.5) / fade_duration.count());
+		progress = static_cast<int>((fade_elapsed.count() * 100 + fade_duration.count() / 2) / fade_duration.count());
 	}
 	const int fade_percent = fading_out ? 100 - progress : progress;
 	const int effective_volume = maniac_ogg_volume * fade_percent / 100;
@@ -693,12 +681,12 @@ void GenericAudio::BgmChannel::SetPlaybackSpeed(double speed) {
 	}
 }
 
-void GenericAudio::BgmChannel::AdvanceSilent(std::chrono::duration<double> delta) {
+void GenericAudio::BgmChannel::AdvanceSilent(std::chrono::microseconds delta) {
 	if (midi_out_used || !decoder) {
 		return;
 	}
 	if (maniac_ogg_volume < 0) {
-		UpdateDecoder(delta);
+		decoder->Update(delta);
 	} else if (fade_elapsed < fade_duration) {
 		fade_elapsed = std::min(fade_elapsed + delta, fade_duration);
 	}
@@ -736,7 +724,7 @@ void GenericAudio::BgmChannel::SetFade(int fade) {
 			decoder->SetFade(0, std::chrono::milliseconds(fade));
 		} else if (!fading_out) {
 			fade_elapsed = {};
-			fade_duration = std::chrono::duration<double>(std::chrono::milliseconds(std::max(0, fade)));
+			fade_duration = std::chrono::milliseconds(std::max(0, fade));
 			fading_out = true;
 		}
 	}

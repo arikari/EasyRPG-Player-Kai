@@ -20,9 +20,7 @@
 #ifdef HAVE_LIBMPG123
 
 // Headers
-#include <algorithm>
 #include <cassert>
-#include <limits>
 #include <lcf/scope_guard.h>
 #include "decoder_mpg123.h"
 #include "output.h"
@@ -96,9 +94,6 @@ bool Mpg123Decoder::Open(Filesystem_Stream::InputStream stream) {
 	}
 	
 	finished = false;
-	silent_position = -1;
-	silent_frames_remainder = 0.0;
-	loop_count = 0;
 
 	this->stream = std::move(stream);
 	err = mpg123_open_handle(handle.get(), &this->stream);
@@ -116,66 +111,8 @@ bool Mpg123Decoder::Open(Filesystem_Stream::InputStream stream) {
 
 bool Mpg123Decoder::Seek(std::streamoff offset, std::ios_base::seekdir origin) {
 	finished = false;
-	silent_position = -1;
-	silent_frames_remainder = 0.0;
-	return mpg123_seek(handle.get(), static_cast<off_t>(offset),
-		Filesystem_Stream::CppSeekdirToCSeekdir(origin)) >= 0;
-}
+	mpg123_seek_frame(handle.get(), offset, Filesystem_Stream::CppSeekdirToCSeekdir(origin));
 
-void Mpg123Decoder::AdvanceSilent(std::chrono::duration<double> media_delta) {
-	if (!handle || media_delta.count() <= 0) {
-		return;
-	}
-
-	const int64_t total = static_cast<int64_t>(mpg123_length(handle.get()));
-	long rate = 0;
-	int channels = 0;
-	int format = 0;
-	if (total <= 0 || mpg123_getformat(handle.get(), &rate, &channels, &format) != MPG123_OK || rate <= 0) {
-		AudioDecoderBase::AdvanceSilent(media_delta);
-		return;
-	}
-
-	int64_t current = silent_position;
-	if (current < 0) {
-		current = static_cast<int64_t>(mpg123_tell(handle.get()));
-	}
-	if (current < 0) {
-		AudioDecoderBase::AdvanceSilent(media_delta);
-		return;
-	}
-
-	const uint64_t frames = ConsumeSilentFrames(
-		media_delta.count() * static_cast<double>(rate));
-	if (frames == 0) {
-		return;
-	}
-
-	const uint64_t position = static_cast<uint64_t>(std::clamp<int64_t>(current, 0, total));
-	bool virtual_finished = false;
-	const uint64_t next = AdvanceSilentPosition(frames, position, 0, static_cast<uint64_t>(total), virtual_finished);
-	silent_position = static_cast<int64_t>(next);
-	finished = virtual_finished;
-}
-
-void Mpg123Decoder::ResetResamplingState() {
-	MaterializeSilentPosition();
-}
-
-bool Mpg123Decoder::MaterializeSilentPosition() {
-	if (!handle || silent_position < 0) {
-		silent_position = -1;
-		return handle != nullptr;
-	}
-
-	const int64_t target = silent_position;
-	if (mpg123_seek(handle.get(), static_cast<off_t>(target), SEEK_SET) < 0) {
-		error_message = "mpg123: Silent seek failed";
-		return false;
-	}
-
-	silent_position = -1;
-	silent_frames_remainder = 0.0;
 	return true;
 }
 
@@ -261,10 +198,6 @@ bool Mpg123Decoder::SetFormat(int freq, AudioDecoder::Format fmt, int channels) 
 }
 
 int Mpg123Decoder::GetTicks() const {
-	if (silent_position >= 0) {
-		return static_cast<int>(silent_position);
-	}
-
 	return static_cast<int>(mpg123_tell(handle.get()));
 }
 
@@ -307,14 +240,6 @@ bool Mpg123Decoder::IsMp3(Filesystem_Stream::InputStream& stream) {
 }
 
 int Mpg123Decoder::FillBuffer(uint8_t* buffer, int length) {
-	if (!MaterializeSilentPosition()) {
-		return -1;
-	}
-
-	if (finished) {
-		return 0;
-	}
-
 	int err;
 	size_t done = 0;
 	size_t decoded = 0;

@@ -3,12 +3,8 @@
 
 #if defined(WANT_DRWAV) || defined(HAVE_LIBSNDFILE)
 
-#include "audio_decoder_midi.h"
 #include "audio_generic.h"
-#include "audio_midi.h"
 #include "audio_secache.h"
-#include "decoder_mpg123.h"
-#include "decoder_oggvorbis.h"
 #include "filesystem_stream.h"
 
 #include <algorithm>
@@ -16,9 +12,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
-#include <fstream>
-#include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
@@ -119,36 +112,6 @@ Filesystem_Stream::InputStream MakeWavStream(const std::string& name,
 	auto wav = MakeWavData(2, left, right, frames);
 	return Filesystem_Stream::InputStream(
 		new Filesystem_Stream::InputMemoryStreamBuf(std::move(wav)), name);
-}
-
-class CountingMidiDecoder final : public MidiDecoder {
-public:
-	int fill_calls = 0;
-	int message_calls = 0;
-	bool SupportsMidiMessages() override { return true; }
-	int FillBuffer(uint8_t* buffer, int length) override {
-		++fill_calls;
-		std::memset(buffer, 0, length);
-		return length;
-	}
-	void SendMidiMessage(uint32_t) override { ++message_calls; }
-	std::string GetName() override { return "counting"; }
-};
-
-Filesystem_Stream::InputStream MakeMidiStream(uint32_t tempo = 500000) {
-	std::vector<uint8_t> midi = {
-		'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xE0,
-		'M', 'T', 'r', 'k', 0, 0, 0, 20,
-		0x00, 0xFF, 0x51, 0x03,
-		static_cast<uint8_t>((tempo >> 16) & 0xFF),
-		static_cast<uint8_t>((tempo >> 8) & 0xFF),
-		static_cast<uint8_t>(tempo & 0xFF),
-		0x00, 0x90, 0x3C, 0x64,
-		0x83, 0x60, 0x80, 0x3C, 0x00,
-		0x00, 0xFF, 0x2F, 0x00
-	};
-	return Filesystem_Stream::InputStream(
-		new Filesystem_Stream::InputMemoryStreamBuf(std::move(midi)), "test.mid");
 }
 
 void CheckPcm(const PcmBlock& pcm, double left, double right) {
@@ -439,147 +402,6 @@ TEST_CASE_FIXTURE(AudioFixture, "Muted fast-forward advances loops and resumes a
 	}
 	CHECK(audible);
 	audio.BGM_Stop();
-}
-
-TEST_CASE_FIXTURE(AudioFixture, "Muted fast-forward advances source time without per-buffer drift") {
-	const std::string name = "audio-test-ff-no-drift.wav";
-	const int frames = 200000;
-	audio.SetMediaAcceleration({100.0, 1.0});
-	audio.PlayBgm(MakeWavStream(name, 1000, 2000, frames), 100, 100, 0, false, 50);
-	bool all_silent = true;
-	for (int i = 0; i < 1000; ++i) {
-		all_silent &= Silent(audio.Callback());
-	}
-	CHECK(all_silent);
-	// 1000 callbacks at 100x advance exactly 6,400,000 frames. The 200000
-	// frame loop therefore ends at its starting position, not one second behind.
-	CHECK(audio.BGM_GetTicks() <= 1);
-	audio.BGM_Stop();
-}
-
-#if defined(HAVE_LIBMPG123)
-TEST_CASE("Muted MP3 fast-forward keeps a valid looping position") {
-	std::ifstream file(std::string(EP_TEST_PATH) + "/audio/fast_forward.mp3", std::ios::binary);
-	std::vector<uint8_t> bytes(
-		(std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-	REQUIRE(!bytes.empty());
-
-	Mpg123Decoder decoder;
-	Filesystem_Stream::InputStream stream(
-		new Filesystem_Stream::InputMemoryStreamBuf(std::move(bytes)), "fast_forward.mp3");
-	REQUIRE(decoder.Open(std::move(stream)));
-	REQUIRE(decoder.SetFormat(8000, AudioDecoderBase::Format::S16, 1));
-	decoder.SetLooping(true);
-
-	decoder.AdvanceSilent(std::chrono::duration<double>(10.0));
-	CHECK(decoder.GetLoopCount() > 0);
-	const int position = decoder.GetTicks();
-	CHECK(position >= 0);
-
-	decoder.ResetResamplingState();
-	std::array<uint8_t, 256> pcm{};
-	CHECK(decoder.Decode(pcm.data(), static_cast<int>(pcm.size())) > 0);
-}
-#endif
-
-#if defined(HAVE_TREMOR) || defined(HAVE_OGGVORBIS)
-TEST_CASE("Muted OGG fast-forward keeps loop position lazily") {
-	std::ifstream file(std::string(EP_TEST_PATH) + "/audio/fast_forward.ogg", std::ios::binary);
-	std::vector<uint8_t> bytes(
-		(std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-	REQUIRE(!bytes.empty());
-
-	OggVorbisDecoder decoder;
-	Filesystem_Stream::InputStream stream(
-		new Filesystem_Stream::InputMemoryStreamBuf(std::move(bytes)), "fast_forward.ogg");
-	REQUIRE(decoder.Open(std::move(stream)));
-	decoder.SetLooping(true);
-
-	// The fixture has 2000 source frames at 8000 Hz. Advancing 80008 frames
-	// means 40 loops plus 8 frames, without decoding PCM while muted.
-	decoder.AdvanceSilent(std::chrono::duration<double>(10.001));
-	CHECK(decoder.GetLoopCount() == 40);
-	CHECK(decoder.GetTicks() == 8);
-
-	decoder.ResetResamplingState();
-	std::array<uint8_t, 128> pcm{};
-	CHECK(decoder.Decode(pcm.data(), static_cast<int>(pcm.size())) == 128);
-	CHECK(decoder.GetTicks() == 72);
-}
-#endif
-
-TEST_CASE_FIXTURE(AudioFixture, "Repeated muted fast-forward cycles do not accumulate audio latency") {
-	const std::string name = "audio-test-ff-repeated-cycles.wav";
-	constexpr int frames = 200000;
-	audio.PlayBgm(MakeWavStream(name, 1000, 2000, frames), 100, 100, 0, false, 50);
-
-	int expected = 0;
-	for (int cycle = 0; cycle < 10; ++cycle) {
-		audio.SetMediaAcceleration({100.0, 1.0});
-		for (int i = 0; i < 100; ++i) {
-			CHECK(Silent(audio.Callback()));
-		}
-		expected = (expected + 100 * 6400) % frames;
-
-		audio.SetMediaAcceleration({1.0, 1.0});
-		auto distance = [&](int actual) {
-			const int diff = std::abs(actual - expected);
-			return std::min(diff, frames - diff);
-		};
-		CHECK(distance(audio.BGM_GetTicks()) <= 1);
-
-		for (int i = 0; i < 2; ++i) {
-			audio.Callback();
-		}
-		expected = (expected + 2 * block_frames) % frames;
-		CHECK(distance(audio.BGM_GetTicks()) <= 1);
-	}
-
-	CHECK(audio.BGM_PlayedOnce());
-	audio.BGM_Stop();
-}
-
-TEST_CASE("Muted MIDI fast-forward preserves loop timing without rendering PCM") {
-	constexpr uint32_t tempo = 500123;
-	auto device = std::make_unique<CountingMidiDecoder>();
-	auto* device_ptr = device.get();
-	AudioDecoderMidi decoder(std::move(device));
-	REQUIRE(decoder.Open(MakeMidiStream(tempo)));
-	decoder.SetLooping(true);
-	decoder.AdvanceSilent(std::chrono::duration<double>(10.0));
-	CHECK(device_ptr->fill_calls == 0);
-	CHECK(device_ptr->message_calls > 0);
-	// 10 seconds spans 19 full loops plus 497663 us with this non-divisible
-	// loop length. Every wrap must keep the leftover time.
-	CHECK(decoder.GetLoopCount() == 19);
-	CHECK(decoder.GetTicks() >= 476);
-	CHECK(decoder.GetTicks() <= 478);
-}
-
-TEST_CASE("Audible MIDI rendering keeps loop phase across buffers") {
-	constexpr uint32_t tempo = 500123;
-	auto device = std::make_unique<CountingMidiDecoder>();
-	auto* device_ptr = device.get();
-	AudioDecoderMidi decoder(std::move(device));
-	REQUIRE(decoder.Open(MakeMidiStream(tempo)));
-	decoder.SetLooping(true);
-	decoder.SetPitch(100);
-	decoder.SetPlaybackSpeed(1.0);
-	REQUIRE(decoder.SetFormat(EP_MIDI_FREQ, AudioDecoderBase::Format::S16, 2));
-
-	std::array<uint8_t, 4096> buffer{};
-	int frames_left = EP_MIDI_FREQ * 10;
-	while (frames_left > 0) {
-		const int frames = std::min(1024, frames_left);
-		const int bytes = decoder.Decode(buffer.data(), frames * 4);
-		REQUIRE(bytes == frames * 4);
-		frames_left -= frames;
-	}
-
-	CHECK(device_ptr->fill_calls > 0);
-	CHECK(decoder.GetLoopCount() == 19);
-	CHECK(decoder.GetTicks() >= 476);
-	CHECK(decoder.GetTicks() <= 478);
 }
 
 TEST_CASE_FIXTURE(AudioFixture, "Silent BGM advances decode position at the media speed") {
