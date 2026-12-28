@@ -177,9 +177,11 @@ Windows 使用 DirectShow 播放视频，Android 通过内置 FFmpeg 解码桥�
 （例如 `# 2026.9.1`），下面填写当前版本的 Markdown 更新日志。月份为 1–12，
 序号从 1 开始，均不补零；CI 会校验格式和非空日志。
 
-每次提交到 `main`，或手动运行 **Build and Release**，都会自动构建 Windows、Web 与
-Android，并更新 GitHub Releases 中标记为预发布的 `nightly` 版本。Release 标题为
-`EasyRPG Player Kai Nightly`，移动标签 `nightly` 指向当次成功构建的提交。
+推送到 `my-feature-stable`，或手动运行 **Build and Release**，都会自动构建
+Windows、Web 与 Android，并更新 GitHub Releases 中标记为预发布的 `nightly` 版本。
+Release 标题为 `EasyRPG Player Kai Nightly`，移动标签 `nightly` 指向当次成功构建的提交。
+日常提交到 `main` 只运行 Lint；需要发布 Nightly 时，再将 `main` 合入
+`my-feature-stable`。
 
 Nightly 的发布日志、`release-manifest.json`、提交来源和文件校验表均按上游格式生成。
 Android 同时上传 `arm64-v8a`、`armeabi-v7a`、`x86_64` 三个 ABI 专用 APK 与

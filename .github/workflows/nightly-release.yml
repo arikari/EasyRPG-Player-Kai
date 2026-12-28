@@ -3,7 +3,7 @@ name: Build and Release
 on:
   push:
     branches:
-      - main
+      - my-feature-stable
   workflow_dispatch:
 
 permissions:
@@ -18,7 +18,7 @@ defaults:
     shell: pwsh
 
 env:
-  TRACKED_BRANCH: main
+  TRACKED_BRANCH: my-feature-stable
   WINDOWS_ASSET_NAME: Player.exe
   WEB_ASSET_NAME: EasyRPG-Player-Kai-nightly-web.zip
   ANDROID_ASSET_NAME: EasyRPG-Player-Kai-nightly-android.apk
@@ -28,7 +28,7 @@ env:
 
 jobs:
   windows:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/my-feature-stable'
     name: Build Windows
     runs-on: windows-2022
     env:
@@ -84,7 +84,7 @@ jobs:
           if-no-files-found: error
 
   web:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/my-feature-stable'
     name: Build Web
     runs-on: ubuntu-24.04
 
@@ -120,7 +120,7 @@ jobs:
           if-no-files-found: error
 
   android:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/my-feature-stable'
     name: Build Android
     runs-on: ubuntu-24.04
 
@@ -185,7 +185,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/my-feature-stable'
     name: Publish Nightly and new versions
     runs-on: ubuntu-24.04
     timeout-minutes: 30
