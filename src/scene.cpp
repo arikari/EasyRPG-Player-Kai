@@ -18,6 +18,7 @@
 // Headers
 #include <cassert>
 #include "async_handler.h"
+#include "cache.h"
 #include "scene.h"
 #include "graphics.h"
 #include "input.h"
@@ -333,7 +334,12 @@ std::shared_ptr<Scene> Scene::Find(SceneType type) {
 }
 
 void Scene::DrawBackground(Bitmap& dst) {
-	dst.Fill(Main_Data::game_system->GetBackgroundColor());
+	auto system = Cache::SystemOrBlack();
+	if (system) {
+		dst.Fill(system->GetBackgroundColor());
+	} else {
+		dst.Fill(Main_Data::game_system->GetBackgroundColor());
+	}
 	if (Main_Data::game_dynrpg) {
 		Main_Data::game_dynrpg->OnSystemBackgroundDrawn(dst);
 	}

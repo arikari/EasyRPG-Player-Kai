@@ -97,6 +97,7 @@ struct Game_ConfigPlayer {
 	BoolConfigParam extra_message_history{ "对话历史记录", "按下~键/鼠标滚轮上滚查看对话历史", "Player", "ExtraMessageHistory", true };
 	BoolConfigParam extra_mouse_support{ "鼠标功能补完", "添加符合Galgame直觉的鼠标支持", "Player", "ExtraMouseSupport", kDefaultExtraMouseSupport };
 	BoolConfigParam extra_movie_playback{ "兼容视频播放", "使用平台内置解码器播放游戏中插入的视频", "Player", "ExtraMoviePlayback", true };
+	PathConfigParam extra_system_theme{ "主题", "选择 EasyRPG Player 界面使用的 System 图像", "Player", "ExtraSystemTheme", "" };
 	BoolConfigParam extra_fast_forward_bgm{ "快进时加速 BGM", "快进时按实际仿真倍率加速背景音乐；倍率超过 10 倍时静音但继续推进播放位置", "Player", "ExtraFastForwardBgm", false };
 	BoolConfigParam extra_fast_forward_se{ "快进时加速 SE", "快进时按实际仿真倍率加速音效；倍率超过 10 倍时静音", "Player", "ExtraFastForwardSe", false };
 	BoolConfigParam extra_fast_forward_movie{ "快进时加速视频（含影片声音）", "快进时按实际仿真倍率加速事件影片及影片声音；倍率超过 10 倍时静音影片声音", "Player", "ExtraFastForwardMovie", false };
@@ -225,6 +226,12 @@ struct Game_Config {
 	 * By default this is config/Font
 	 */
 	static FilesystemView GetFontFilesystem();
+
+	/**
+	 * Returns the filesystem view to the System theme directory.
+	 * By default this is config/System
+	 */
+	static FilesystemView GetSystemFilesystem();
 
 	/**
 	 * Returns a handle to the global config file for reading.

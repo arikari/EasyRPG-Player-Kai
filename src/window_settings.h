@@ -47,6 +47,8 @@ public:
 		eLicense,
 		eEngine,
 		eExtra,
+		eExtraFastForward,
+		eExtraTheme,
 		eEngineFont1,
 		eEngineFont2,
 		eSave,
@@ -151,6 +153,8 @@ private:
 	void RefreshAudioSoundfont();
 	void RefreshEngine();
 	void RefreshExtra();
+	void RefreshExtraFastForward();
+	void RefreshExtraTheme();
 	void RefreshEngineFont(bool mincho);
 	void RefreshLicense();
 

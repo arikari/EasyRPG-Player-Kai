@@ -532,7 +532,7 @@ std::string_view Game_System::GetSystemName() {
 
 void Game_System::OnChangeSystemGraphicReady(FileRequestResult* result) {
 	Cache::SetSystemName(result->file);
-	bg_color = Cache::SystemOrBlack()->GetBackgroundColor();
+	bg_color = Cache::SystemOrBlack(false, false)->GetBackgroundColor();
 
 	Scene_Map* scene = (Scene_Map*)Scene::Find(Scene::Map).get();
 	if (!scene || !scene->spriteset)

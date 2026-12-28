@@ -462,6 +462,11 @@ void Player::Init(std::vector<std::string> args) {
 	Input::AddRecordingData(Input::RecordingData::CommandLine, command_line);
 
 	player_config = std::move(cfg.player);
+#ifndef __ANDROID__
+	Cache::SetThemeSystemName(player_config.extra_system_theme.Get());
+#else
+	Cache::SetThemeSystemName("");
+#endif
 	UpdateDebugFlag();
 
 	last_auto_screenshot = Game_Clock::now();

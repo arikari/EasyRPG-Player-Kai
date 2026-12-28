@@ -31,6 +31,7 @@
 #include "output.h"
 #include "baseui.h"
 #include "bitmap.h"
+#include "cache.h"
 #include "player.h"
 #include "system.h"
 #include "audio.h"
@@ -147,6 +148,12 @@ void Window_Settings::Refresh() {
 			break;
 		case eExtra:
 			RefreshExtra();
+			break;
+		case eExtraFastForward:
+			RefreshExtraFastForward();
+			break;
+		case eExtraTheme:
+			RefreshExtraTheme();
 			break;
 		case eEngineFont1:
 			RefreshEngineFont(false);
@@ -473,10 +480,10 @@ void Window_Settings::RefreshExtra() {
 	});
 	AddOption(cfg.extra_mouse_support, [&cfg]() { cfg.extra_mouse_support.Toggle(); });
 	AddOption(cfg.extra_movie_playback, [&cfg]() { cfg.extra_movie_playback.Toggle(); });
-	AddOption(cfg.extra_fast_forward_bgm, [&cfg]() { cfg.extra_fast_forward_bgm.Toggle(); });
-	AddOption(cfg.extra_fast_forward_se, [&cfg]() { cfg.extra_fast_forward_se.Toggle(); });
-	cfg.extra_fast_forward_movie.SetLocked(!cfg.extra_movie_playback.Get());
-	AddOption(cfg.extra_fast_forward_movie, [&cfg]() { cfg.extra_fast_forward_movie.Toggle(); });
+	AddOption(MenuItem("附加快进功能", "配置快进时的 BGM、SE 与视频加速", ""), [this]() { Push(eExtraFastForward); });
+#ifndef __ANDROID__
+	AddOption(MenuItem("主题", "选择 EasyRPG Player 界面使用的 System 图像", ""), [this]() { Push(eExtraTheme); });
+#endif
 	AddOption(cfg.extra_name_input_choices, [&cfg]() { cfg.extra_name_input_choices.Toggle(); });
 	AddOption(cfg.extra_pinyin_input, [&cfg]() { cfg.extra_pinyin_input.Toggle(); });
 	AddOption(cfg.extra_interaction_highlight, [&cfg]() { cfg.extra_interaction_highlight.Toggle(); });
@@ -485,6 +492,61 @@ void Window_Settings::RefreshExtra() {
 		cfg.extra_force_testplay.Toggle();
 		Player::UpdateDebugFlag();
 	});
+}
+
+void Window_Settings::RefreshExtraFastForward() {
+	auto& cfg = Player::player_config;
+
+	AddOption(cfg.extra_fast_forward_bgm, [&cfg]() { cfg.extra_fast_forward_bgm.Toggle(); });
+	AddOption(cfg.extra_fast_forward_se, [&cfg]() { cfg.extra_fast_forward_se.Toggle(); });
+	cfg.extra_fast_forward_movie.SetLocked(!cfg.extra_movie_playback.Get());
+	AddOption(cfg.extra_fast_forward_movie, [&cfg]() { cfg.extra_fast_forward_movie.Toggle(); });
+}
+
+void Window_Settings::RefreshExtraTheme() {
+#ifdef __ANDROID__
+	Pop();
+#else
+	auto fs = Game_Config::GetSystemFilesystem();
+	if (!fs) {
+		Pop();
+		return;
+	}
+
+	fs.ClearCache();
+
+	auto& cfg = Player::player_config;
+	const std::string current = Utils::LowerCase(cfg.extra_system_theme.Get());
+
+	AddOption(MenuItem("<Built-in System>", "Use the built-in System graphic", current.empty() ? "[x]" : ""), [this, &cfg]() {
+		cfg.extra_system_theme.Set("");
+		Cache::SetThemeSystemName("");
+		Pop();
+	});
+
+	auto list = fs.ListDirectory();
+	assert(list);
+	for (const auto& item: *list) {
+		const std::string filename_lower = Utils::LowerCase(item.first);
+		const bool is_image = EndsWith(filename_lower, ".png") || EndsWith(filename_lower, ".bmp");
+		if (item.second.type != DirectoryTree::FileType::Regular || !is_image) {
+			continue;
+		}
+
+		const bool selected = !current.empty() && current == filename_lower;
+		AddOption(MenuItem(item.second.name, "Use this custom System graphic", selected ? "[x]" : ""),
+			[this, &cfg, fs, name = item.second.name]() {
+				cfg.extra_system_theme.Set(name);
+				Cache::SetThemeSystemName(name);
+				Pop();
+			});
+	}
+
+#ifdef SUPPORT_FILE_BROWSER
+	AddOption(MenuItem("<Open System directory>", "Open the System directory in a file browser", ""),
+		[fs]() { DisplayUi->OpenURL(fs.GetFullPath()); });
+#endif
+#endif
 }
 
 void Window_Settings::RefreshEngineFont(bool mincho) {

@@ -289,6 +289,8 @@ void Scene_Settings::vUpdate() {
 		case Window_Settings::eLicense:
 		case Window_Settings::eEngine:
 		case Window_Settings::eExtra:
+		case Window_Settings::eExtraFastForward:
+		case Window_Settings::eExtraTheme:
 		case Window_Settings::eInputButtonCategory:
 		case Window_Settings::eInputListButtonsGame:
 		case Window_Settings::eInputListButtonsEngine:
