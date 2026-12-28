@@ -63,6 +63,7 @@ public:
 	bool SetManiacVolume(int volume) override;
 	int GetManiacVolume() const override;
 	virtual void Update() override;
+	void SetMediaAcceleration(const MediaAccelerationState& state) override;
 
 	void vGetConfig(Game_ConfigAudio&) const override {}
 
@@ -87,6 +88,8 @@ private:
 		std::chrono::microseconds fade_elapsed{};
 		std::chrono::microseconds fade_duration{};
 		bool fading_out = false;
+		double applied_speed = 1.0;
+		bool silent = false;
 		void Stop();
 		void SetPaused(bool newPaused);
 		int GetTicks() const;
@@ -96,6 +99,9 @@ private:
 		void SetVolume(int volume);
 		void SetPitch(int pitch);
 		void SetBalance(int balance);
+		void SetPlaybackSpeed(double speed);
+		void AdvanceSilent(std::chrono::microseconds delta);
+		void ResetResamplingState();
 		bool IsUsed() const;
 	};
 	struct SeChannel {
@@ -105,6 +111,8 @@ private:
 		bool paused;
 		bool stopped;
 		std::pair<float, float> balance_gains{1.0f, 1.0f};
+		double applied_speed = 1.0;
+		void SetPlaybackSpeed(double speed);
 	};
 	struct Format {
 		int frequency;
@@ -129,6 +137,8 @@ private:
 	std::vector<float> mixer_buffer = {};
 
 	std::unique_ptr<GenericAudioMidiOut> midi_thread;
+	std::atomic<double> bgm_playback_speed{1.0};
+	std::atomic<double> se_playback_speed{1.0};
 };
 
 #endif

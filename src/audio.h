@@ -27,6 +27,11 @@
 #include "audio_secache.h"
 #include "game_config.h"
 
+struct MediaAccelerationState {
+	double bgm_speed = 1.0;
+	double se_speed = 1.0;
+};
+
 /**
  * Base Audio class.
  */
@@ -55,6 +60,12 @@ struct AudioInterface {
 	 * Update audio. Must be called each frame.
 	 */
 	virtual void Update() = 0;
+
+	/**
+	 * Update the requested media playback speeds for fast-forward support.
+	 * Speeds are >= 1.0; values above 10.0 are treated as muted by capable backends.
+	 */
+	virtual void SetMediaAcceleration(const MediaAccelerationState& state) { (void)state; }
 
 	/**
 	 * Plays a background music.

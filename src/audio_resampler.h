@@ -235,6 +235,9 @@ public:
 	 * @return true if pitch was set, false otherwise
 	 */
 	bool SetPitch(int pitch) override;
+	bool SetPlaybackSpeed(double speed) override;
+	void AdvanceSilent(std::chrono::microseconds media_delta) override;
+	void ResetResamplingState() override;
 
 private:
 	/**
@@ -258,7 +261,9 @@ private:
 
 	std::unique_ptr<AudioDecoderBase> wrapped_decoder;
 	bool pitch_handled_by_decoder = false;
+	bool speed_handled_by_decoder = false;
 	int pitch = 100;
+	double playback_speed = 1.0;
 	int sampling_quality;
 	int lasterror;
 	bool finished;

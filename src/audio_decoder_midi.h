@@ -139,6 +139,9 @@ public:
 	 * @return true if pitch was set, false otherwise
 	 */
 	bool SetPitch(int pitch) override;
+	bool SetPlaybackSpeed(double speed) override;
+	void AdvanceSilent(std::chrono::microseconds media_delta) override;
+	void SetOutputMuted(bool muted);
 
 	/**
 	 * @return Position in the stream in midi ticks.
@@ -167,6 +170,7 @@ private:
 	static constexpr int midi_default_tempo = 500000;
 
 	int FillBuffer(uint8_t* buffer, int length) override;
+	float OutputVolume() const { return output_muted ? 0.0f : volume; }
 
 	void SendMessageToAllChannels(uint32_t midi_msg);
 
@@ -180,7 +184,9 @@ private:
 	int ChannelPan(int desired_pan) const;
 
 	std::chrono::microseconds mtime = std::chrono::microseconds(0);
-	float pitch = 1.0f;
+	float pitch = 100.0f;
+	double playback_speed = 1.0;
+	bool output_muted = false;
 	bool paused = false;
 	float volume = 0.0f;
 	float global_volume = 1.0f; // only used by midiout

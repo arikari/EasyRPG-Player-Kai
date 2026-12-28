@@ -20,8 +20,13 @@
 
 #ifdef USE_AUDIO_RESAMPLER
 
+#include <algorithm>
 #include <cassert>
+#include <cmath>
+#include <cstdint>
 #include <cstring>
+#include <limits>
+#include <numeric>
 #include "audio_resampler.h"
 #include "output.h"
 
@@ -396,6 +401,45 @@ bool AudioResampler::SetPitch(int pitch_) {
 	return true;
 }
 
+bool AudioResampler::SetPlaybackSpeed(double speed) {
+	playback_speed = std::max(0.01, speed);
+	speed_handled_by_decoder = wrapped_decoder && wrapped_decoder->SetPlaybackSpeed(playback_speed);
+	return true;
+}
+
+void AudioResampler::AdvanceSilent(std::chrono::microseconds media_delta) {
+	if (!wrapped_decoder) {
+		return;
+	}
+
+	std::chrono::microseconds source_delta = media_delta;
+	if (!pitch_handled_by_decoder) {
+		const double pitch_scale = static_cast<double>(std::max(1, pitch)) / STANDARD_PITCH;
+		const double source_seconds = std::chrono::duration<double>(media_delta).count() * pitch_scale;
+		source_delta = std::chrono::microseconds(
+			static_cast<int64_t>(std::llround(source_seconds * 1'000'000.0)));
+	}
+
+	wrapped_decoder->AdvanceSilent(source_delta);
+	finished = wrapped_decoder->IsFinished();
+}
+
+void AudioResampler::ResetResamplingState() {
+	conversion_data.input_frames = 0;
+	conversion_data.input_frames_used = 0;
+	#if defined(HAVE_LIBSPEEXDSP)
+		conversion_data.output_frames_gen = 0;
+		if (conversion_state) {
+			speex_resampler_reset_mem(conversion_state);
+		}
+	#elif defined(HAVE_LIBSAMPLERATE)
+		if (conversion_state) {
+			src_reset(conversion_state);
+		}
+	#endif
+	finished = wrapped_decoder ? wrapped_decoder->IsFinished() : true;
+}
+
 int AudioResampler::FillBuffer(uint8_t* buffer, int length) {
 	int amount_filled = 0;
 
@@ -404,7 +448,9 @@ int AudioResampler::FillBuffer(uint8_t* buffer, int length) {
 		bytes_to_read /= 2;
 	}
 
-	if ((input_rate == output_rate) && ((pitch == STANDARD_PITCH) || pitch_handled_by_decoder)) {
+	if ((input_rate == output_rate) &&
+		((pitch == STANDARD_PITCH) || pitch_handled_by_decoder) &&
+		((std::abs(playback_speed - 1.0) < 1e-9) || speed_handled_by_decoder)) {
 		// Do only format conversion
 		amount_filled = FillBufferSameRate(buffer, bytes_to_read);
 	} else {
@@ -571,13 +617,31 @@ int AudioResampler::FillBufferDifferentRate(uint8_t* buffer, int length) {
 			conversion_data.input_frames_used = conversion_data.input_frames;
 			conversion_data.output_frames_gen = conversion_data.output_frames;
 
-			//libspeexdsp defines a sample rate conversion with a fraction (input/output)
-			numerator = input_rate*pitch;
-			denominator = output_rate * STANDARD_PITCH;
-			if (pitch_handled_by_decoder) {
-				numerator = input_rate;
-				denominator = output_rate;
+			// libspeexdsp defines a sample rate conversion with a fraction
+			// (input/output). Quantize the playback speed to 1/1000 so
+			// Maniac FPS ratios such as 1.5x remain representable.
+			uint64_t speed_num = 1;
+			uint64_t speed_den = 1;
+			if (!speed_handled_by_decoder) {
+				speed_num = static_cast<uint64_t>(std::max<long long>(1, std::llround(playback_speed * 1000.0)));
+				speed_den = 1000;
 			}
+			const uint64_t pitch_num = pitch_handled_by_decoder ? 1 : static_cast<uint64_t>(std::max(1, pitch));
+			const uint64_t pitch_den = pitch_handled_by_decoder ? 1 : STANDARD_PITCH;
+			uint64_t rate_num = static_cast<uint64_t>(input_rate) * pitch_num * speed_num;
+			uint64_t rate_den = static_cast<uint64_t>(output_rate) * pitch_den * speed_den;
+			const uint64_t divisor = std::gcd(rate_num, rate_den);
+			if (divisor != 0) {
+				rate_num /= divisor;
+				rate_den /= divisor;
+			}
+			if (rate_num > std::numeric_limits<spx_uint32_t>::max() ||
+				rate_den > std::numeric_limits<spx_uint32_t>::max()) {
+				error_message = "Audio resampler rate is out of range";
+				return ERROR;
+			}
+			numerator = static_cast<spx_uint32_t>(rate_num);
+			denominator = static_cast<spx_uint32_t>(rate_den);
 			if (conversion_data.ratio_num != numerator || conversion_data.ratio_denom != denominator) {
 				speex_resampler_set_rate_frac(conversion_state, numerator, denominator, input_rate, output_rate);
 				conversion_data.ratio_num = numerator;
@@ -604,11 +668,12 @@ int AudioResampler::FillBufferDifferentRate(uint8_t* buffer, int length) {
 		#elif defined(HAVE_LIBSAMPLERATE)
 			conversion_data.data_in = (float*)internal_buffer;
 			conversion_data.data_out = (float*)buffer;
-			if (pitch_handled_by_decoder) {
-				conversion_data.src_ratio = (output_rate*1.0) / input_rate;
+			conversion_data.src_ratio = static_cast<double>(output_rate) / input_rate;
+			if (!pitch_handled_by_decoder) {
+				conversion_data.src_ratio *= static_cast<double>(STANDARD_PITCH) / std::max(1, pitch);
 			}
-			else {
-				conversion_data.src_ratio = (output_rate*STANDARD_PITCH *1.0) / (input_rate*pitch*1.0);
+			if (!speed_handled_by_decoder) {
+				conversion_data.src_ratio /= playback_speed;
 			}
 			conversion_data.end_of_input = (wrapped_decoder->IsFinished()) ? 1 : 0;
 

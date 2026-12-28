@@ -16,7 +16,11 @@
  */
 
 // Headers
+#include <algorithm>
+#include <array>
 #include <cassert>
+#include <cmath>
+#include <cstdint>
 #include <cstring>
 #include "audio_decoder_base.h"
 #include "output.h"
@@ -29,6 +33,103 @@ float AudioDecoderBase::AdjustVolume(float volume) {
 		return 100.0f * std::pow(10.0f, -(35.0f / 20.0f) * (1.0f - volume / 100.0f));
 	}
 	return 0.0f;
+}
+
+int AudioDecoderBase::GetSamplesizeForFormat(Format format) {
+	switch (format) {
+		case Format::S8:
+		case Format::U8:
+			return 1;
+		case Format::S16:
+		case Format::U16:
+			return 2;
+		case Format::S32:
+		case Format::U32:
+		case Format::F32:
+			return 4;
+	}
+	assert(false && "Bad format");
+	return -1;
+}
+
+bool AudioDecoderBase::SetPlaybackSpeed(double) {
+	return false;
+}
+
+void AudioDecoderBase::ResetResamplingState() {
+}
+
+void AudioDecoderBase::AdvanceSilent(std::chrono::microseconds media_delta) {
+	if (media_delta.count() <= 0) {
+		return;
+	}
+
+	int frequency = 0;
+	Format format = Format::S16;
+	int channels = 0;
+	GetFormat(frequency, format, channels);
+	const int sample_size = GetSamplesizeForFormat(format);
+	if (frequency <= 0 || channels <= 0 || sample_size <= 0) {
+		return;
+	}
+	const int frame_size = channels * sample_size;
+	const double frames_to_advance =
+		std::chrono::duration<double>(media_delta).count() * frequency;
+	if (!(frames_to_advance > 0.0)) {
+		return;
+	}
+
+	uint64_t remaining = static_cast<uint64_t>(std::llround(frames_to_advance));
+	if (remaining == 0) {
+		return;
+	}
+
+	constexpr size_t scratch_size = 16384;
+	std::array<uint8_t, scratch_size> scratch{};
+	const size_t max_frames = std::max<size_t>(1, scratch_size / frame_size);
+	int no_progress = 0;
+
+	while (remaining > 0) {
+		const uint64_t chunk_frames = std::min<uint64_t>(remaining, max_frames);
+		const int chunk_bytes = static_cast<int>(chunk_frames * frame_size);
+		const int bytes_read = FillBuffer(scratch.data(), chunk_bytes);
+		if (bytes_read < 0) {
+			error_message = GetError();
+			return;
+		}
+
+		const uint64_t consumed_frames =
+			static_cast<uint64_t>(std::min(bytes_read, chunk_bytes)) / frame_size;
+		remaining -= std::min<uint64_t>(remaining, consumed_frames);
+
+		const bool finished = IsFinished();
+		if (finished && looping) {
+			++loop_count;
+			if (!Seek(0, std::ios_base::beg)) {
+				error_message = "Audio decoder rewind failed";
+				return;
+			}
+			if (consumed_frames == 0) {
+				if (++no_progress > 1000) {
+					return;
+				}
+			} else {
+				no_progress = 0;
+			}
+			continue;
+		}
+
+		if (remaining == 0) {
+			break;
+		}
+		if (consumed_frames == 0) {
+			if (finished || ++no_progress > 1000) {
+				return;
+			}
+		} else {
+			no_progress = 0;
+		}
+	}
 }
 
 int AudioDecoderBase::Decode(uint8_t* buffer, int length) {

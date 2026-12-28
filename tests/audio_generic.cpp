@@ -72,8 +72,7 @@ struct AudioFixture {
 	TestAudio audio{cfg};
 };
 
-std::unique_ptr<AudioSeCache> MakeSe(const std::string& name, int channels,
-	int16_t left, int16_t right, int frames = block_frames * 4) {
+std::vector<uint8_t> MakeWavData(int channels, int16_t left, int16_t right, int frames) {
 	std::vector<uint8_t> wav;
 	const auto u16 = [&](uint16_t value) {
 		wav.push_back(value & 0xff);
@@ -97,9 +96,22 @@ std::unique_ptr<AudioSeCache> MakeSe(const std::string& name, int channels,
 		u16(static_cast<uint16_t>(left));
 		if (channels == 2) u16(static_cast<uint16_t>(right));
 	}
+	return wav;
+}
+
+std::unique_ptr<AudioSeCache> MakeSe(const std::string& name, int channels,
+	int16_t left, int16_t right, int frames = block_frames * 4) {
+	auto wav = MakeWavData(channels, left, right, frames);
 	Filesystem_Stream::InputStream stream(
 		new Filesystem_Stream::InputMemoryStreamBuf(std::move(wav)), name);
 	return AudioSeCache::Create(std::move(stream), name);
+}
+
+Filesystem_Stream::InputStream MakeWavStream(const std::string& name,
+	int16_t left, int16_t right, int frames) {
+	auto wav = MakeWavData(2, left, right, frames);
+	return Filesystem_Stream::InputStream(
+		new Filesystem_Stream::InputMemoryStreamBuf(std::move(wav)), name);
 }
 
 void CheckPcm(const PcmBlock& pcm, double left, double right) {
@@ -312,6 +324,58 @@ TEST_CASE_FIXTURE(AudioFixture, "SE publication stop and EOF race against Decode
 	REQUIRE(cached);
 	audio.SE_Play(std::move(cached), 100, 100, 50);
 	CheckPcm(audio.Callback(), 256, 512);
+}
+#endif
+
+TEST_CASE_FIXTURE(AudioFixture, "Fast-forward threshold keeps 10x audible and mutes above 10x") {
+	const std::string se_name = "audio-test-ff-se.wav";
+	audio.SetMediaAcceleration({1.0, 10.0});
+	auto se = MakeSe(se_name, 2, 1000, 2000);
+	REQUIRE(se);
+	audio.SE_Play(std::move(se), 100, 100, 50);
+	CheckPcm(audio.Callback(), 1000, 2000);
+	audio.SE_Stop();
+
+	audio.SetMediaAcceleration({1.0, 10.0001});
+	se = MakeSe(se_name, 2, 1000, 2000);
+	REQUIRE(se);
+	audio.SE_Play(std::move(se), 100, 100, 50);
+	CHECK(Silent(audio.Callback()));
+
+	audio.SetMediaAcceleration({1.0, 1.0});
+	const std::string bgm_name = "audio-test-ff-bgm.wav";
+	audio.SetMediaAcceleration({10.0, 1.0});
+	audio.PlayBgm(MakeWavStream(bgm_name, 1000, 2000, sample_rate * 4), 100, 100, 0, false, 50);
+	CHECK_FALSE(Silent(audio.Callback()));
+	audio.BGM_Stop();
+
+	audio.SetMediaAcceleration({10.0001, 1.0});
+	audio.PlayBgm(MakeWavStream(bgm_name, 1000, 2000, sample_rate * 4), 100, 100, 0, false, 50);
+	CHECK(Silent(audio.Callback()));
+	CHECK(audio.BGM_GetTicks() > 0);
+	audio.BGM_Stop();
+}
+
+#ifdef USE_AUDIO_RESAMPLER
+TEST_CASE_FIXTURE(AudioFixture, "Accelerated BGM advances its decode position faster") {
+	const std::string name = "audio-test-ff-speed.wav";
+	const int frames = sample_rate * 4;
+
+	auto measure = [&](double speed) {
+		audio.SetMediaAcceleration({speed, 1.0});
+		audio.PlayBgm(MakeWavStream(name, 1000, 2000, frames), 100, 100, 0, false, 50);
+		for (int i = 0; i < 32; ++i) {
+			audio.Callback();
+		}
+		const int ticks = audio.BGM_GetTicks();
+		audio.BGM_Stop();
+		return ticks;
+	};
+
+	const int ticks_1x = measure(1.0);
+	const int ticks_3x = measure(3.0);
+	CHECK(ticks_1x > 0);
+	CHECK(ticks_3x > ticks_1x * 2);
 }
 #endif
 
