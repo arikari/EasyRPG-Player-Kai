@@ -83,6 +83,7 @@ private:
 	std::unique_ptr<Window_Command_Horizontal> input_mode_window;
 	std::unique_ptr<Window_Command> picker_window;
 	std::unique_ptr<Window_NumberInput> number_window;
+	std::unique_ptr<Window_FixedDecimalInput> decimal_window;
 	std::unique_ptr<Window_Help> font_size_window;
 
 	std::unique_ptr<Sprite> title;

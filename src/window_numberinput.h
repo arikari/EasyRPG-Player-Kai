@@ -41,7 +41,7 @@ public:
 	/**
 	 * Updates the Window's contents.
 	 */
-	void Refresh();
+	virtual void Refresh();
 
 	/**
 	 * Returns the number value.
@@ -106,6 +106,44 @@ protected:
 	bool plus;
 
 	void ResetIndex();
+};
+
+/**
+ * Number input with a fixed single decimal digit.
+ *
+ * The internal digit buffer stores tenths (for example, 438 displays as
+ * 043.8). This input is opt-in and is currently used only by the
+ * fast-forward speed settings.
+ */
+class Window_FixedDecimalInput : public Window_NumberInput {
+public:
+	Window_FixedDecimalInput(int ix, int iy, int iwidth = 128, int iheight = 32);
+
+	/**
+	 * Sets the allowed value range in normal units (for example 0.1 to 100.0).
+	 */
+	void SetRange(double min_value, double max_value);
+
+	/**
+	 * Sets the current value in normal units.
+	 */
+	void SetValue(double value);
+
+	/**
+	 * Returns the current value in normal units.
+	 */
+	double GetValue() const;
+
+	void Refresh() override;
+	void UpdateCursorRect() override;
+	void Update() override;
+
+private:
+	static constexpr int decimal_gap = 8;
+	int64_t min_tenths = 1;
+	int64_t max_tenths = 1000;
+
+	static int64_t ToTenths(double value);
 };
 
 #endif

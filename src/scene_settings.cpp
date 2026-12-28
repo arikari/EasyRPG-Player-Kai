@@ -244,8 +244,9 @@ void Scene_Settings::vUpdate() {
 	if (Input::IsTriggered(Input::CANCEL) && opt_mode != Window_Settings::eInputButtonAdd) {
 		Main_Data::game_system->SePlay(Main_Data::game_system->GetSystemSE(Game_System::SFX_Cancel));
 
-		if (number_window) {
+		if (number_window || decimal_window) {
 			number_window.reset();
+			decimal_window.reset();
 			auto& option = options_window->GetCurrentOption();
 			option.current_value = option.original_value;
 			option.action();
@@ -363,6 +364,21 @@ void Scene_Settings::UpdateMain() {
 }
 
 void Scene_Settings::UpdateOptions() {
+	if (decimal_window) {
+		decimal_window->Update();
+		auto& option = options_window->GetCurrentOption();
+		option.current_value = ClampOptionValue(decimal_window->GetValue(), option);
+		option.action();
+
+		if (Input::IsTriggered(Input::DECISION)) {
+			options_window->Refresh();
+			decimal_window.reset();
+			options_window->SetActive(true);
+			Main_Data::game_system->SePlay(Main_Data::game_system->GetSystemSE(Game_System::SFX_Decision));
+		}
+		return;
+	}
+
 	if (number_window) {
 		number_window->Update();
 		auto& option = options_window->GetCurrentOption();
@@ -399,19 +415,32 @@ void Scene_Settings::UpdateOptions() {
 				option.action();
 				options_window->Refresh();
 			} else if (option.mode == Window_Settings::eOptionRangeInput) {
-				if (option.step_value < 1.0) {
-					return;
+				if (option.input_decimal_places > 0) {
+					decimal_window = std::make_unique<Window_FixedDecimalInput>(0, 0, 128, 32);
+					decimal_window->SetRange(option.min_value, option.max_value);
+					decimal_window->SetValue(option.current_value);
+					decimal_window->SetX(options_window->GetX() + options_window->GetWidth() / 2 - decimal_window->GetWidth() / 2);
+					decimal_window->SetY(options_window->GetY() + options_window->GetHeight() / 2 - decimal_window->GetHeight() / 2);
+					decimal_window->SetZ(options_window->GetZ() + 1);
+					decimal_window->SetOpacity(255);
+					decimal_window->SetActive(true);
+					help_window->SetText(fmt::format("Input a value from {} to {} (last digit is tenths)", option.min_value, option.max_value));
+					options_window->SetActive(false);
+				} else {
+					if (option.step_value < 1.0) {
+						return;
+					}
+					number_window.reset(new Window_NumberInput(0, 0, 128, 32));
+					number_window->SetNumber(static_cast<int>(option.current_value));
+					number_window->SetMaxDigits(static_cast<int>(std::log10(option.max_value)) + 1);
+					number_window->SetX(options_window->GetX() + options_window->GetWidth() / 2 - number_window->GetWidth() / 2);
+					number_window->SetY(options_window->GetY() + options_window->GetHeight() / 2 - number_window->GetHeight() / 2);
+					number_window->SetZ(options_window->GetZ() + 1);
+					number_window->SetOpacity(255);
+					number_window->SetActive(true);
+					help_window->SetText(fmt::format("Input a value from {} to {}", option.min_value, option.max_value));
+					options_window->SetActive(false);
 				}
-				number_window.reset(new Window_NumberInput(0, 0, 128, 32));
-				number_window->SetNumber(static_cast<int>(option.current_value));
-				number_window->SetMaxDigits(static_cast<int>(std::log10(option.max_value)) + 1);
-				number_window->SetX(options_window->GetX() + options_window->GetWidth() / 2 - number_window->GetWidth() / 2);
-				number_window->SetY(options_window->GetY() + options_window->GetHeight() / 2 - number_window->GetHeight() / 2);
-				number_window->SetZ(options_window->GetZ() + 1);
-				number_window->SetOpacity(255);
-				number_window->SetActive(true);
-				help_window->SetText(fmt::format("Input a value from {} to {}", option.min_value, option.max_value));
-				options_window->SetActive(false);
 			} else if (option.mode == Window_Settings::eOptionPicker) {
 				picker_window.reset(new Window_Command(option.options_text));
 				picker_window->SetX(options_window->GetX() + options_window->GetWidth() / 2 - picker_window->GetWidth() / 2);
