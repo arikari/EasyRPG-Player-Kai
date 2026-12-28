@@ -41,6 +41,9 @@ public:
 
 	bool Seek(std::streamoff offset, std::ios_base::seekdir origin) override;
 
+	void AdvanceSilent(std::chrono::duration<double> media_delta) override;
+	void ResetResamplingState() override;
+
 	bool IsFinished() const override;
 
 	void GetFormat(int& frequency, AudioDecoder::Format& format, int& channels) const override;
@@ -52,6 +55,7 @@ public:
 	static bool IsMp3(Filesystem_Stream::InputStream& stream);
 private:
 	int FillBuffer(uint8_t* buffer, int length) override;
+	bool MaterializeSilentPosition();
 
 #ifdef HAVE_LIBMPG123
 	std::unique_ptr<mpg123_handle, decltype(&mpg123_delete)> handle;
@@ -59,6 +63,7 @@ private:
 	Filesystem_Stream::InputStream stream;
 	int err = 0;
 	bool finished = false;
+	int64_t silent_position = -1;
 
 	long samplerate = 0;
 };

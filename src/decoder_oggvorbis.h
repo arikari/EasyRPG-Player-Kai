@@ -45,6 +45,9 @@ public:
 
 	bool Seek(std::streamoff offset, std::ios_base::seekdir origin) override;
 
+	void AdvanceSilent(std::chrono::duration<double> media_delta) override;
+	void ResetResamplingState() override;
+
 	bool IsFinished() const override;
 
 	void GetFormat(int& frequency, AudioDecoder::Format& format, int& channels) const override;
@@ -54,6 +57,7 @@ public:
 	int GetTicks() const override;
 private:
 	int FillBuffer(uint8_t* buffer, int length) override;
+	bool MaterializeSilentPosition();
 
 #if defined(HAVE_TREMOR) || defined(HAVE_OGGVORBIS)
 	OggVorbis_File *ovf = nullptr;
@@ -61,6 +65,7 @@ private:
 
 	Filesystem_Stream::InputStream stream;
 	bool finished = false;
+	int64_t silent_position = -1;
 	int frequency = 44100;
 	int channels = 2;
 

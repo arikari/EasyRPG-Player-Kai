@@ -39,6 +39,9 @@ public:
 
 	bool Seek(std::streamoff offset, std::ios_base::seekdir origin) override;
 
+	void AdvanceSilent(std::chrono::duration<double> media_delta) override;
+	void ResetResamplingState() override;
+
 	bool IsFinished() const override;
 
 	void GetFormat(int& frequency, AudioDecoder::Format& format, int& channels) const override;
@@ -48,12 +51,14 @@ public:
 	int GetTicks() const override;
 private:
 	int FillBuffer(uint8_t* buffer, int length) override;
+	bool MaterializeSilentPosition();
 
 #ifdef HAVE_OPUS
 	OggOpusFile* oof = nullptr;
 #endif
 	Filesystem_Stream::InputStream stream;
 	bool finished = false;
+	int64_t silent_position = -1;
 	int frequency = 48000;
 	int channels = 2;
 

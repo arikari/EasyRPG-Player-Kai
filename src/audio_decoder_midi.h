@@ -140,7 +140,7 @@ public:
 	 */
 	bool SetPitch(int pitch) override;
 	bool SetPlaybackSpeed(double speed) override;
-	void AdvanceSilent(std::chrono::microseconds media_delta) override;
+	void AdvanceSilent(std::chrono::duration<double> media_delta) override;
 	void SetOutputMuted(bool muted);
 
 	/**
@@ -170,6 +170,9 @@ private:
 	static constexpr int midi_default_tempo = 500000;
 
 	int FillBuffer(uint8_t* buffer, int length) override;
+	void AdvanceMidiClock(double delta_us);
+	void AdvanceMidiTimeline(int64_t delta_us, bool skip_silent_loops);
+	void RewindMidiLoop();
 	float OutputVolume() const { return output_muted ? 0.0f : volume; }
 
 	void SendMessageToAllChannels(uint32_t midi_msg);
@@ -184,6 +187,7 @@ private:
 	int ChannelPan(int desired_pan) const;
 
 	std::chrono::microseconds mtime = std::chrono::microseconds(0);
+	double midi_time_remainder_us = 0.0;
 	float pitch = 100.0f;
 	double playback_speed = 1.0;
 	bool output_muted = false;

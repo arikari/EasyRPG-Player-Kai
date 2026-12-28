@@ -407,24 +407,24 @@ bool AudioResampler::SetPlaybackSpeed(double speed) {
 	return true;
 }
 
-void AudioResampler::AdvanceSilent(std::chrono::microseconds media_delta) {
+void AudioResampler::AdvanceSilent(std::chrono::duration<double> media_delta) {
 	if (!wrapped_decoder) {
 		return;
 	}
 
-	std::chrono::microseconds source_delta = media_delta;
 	if (!pitch_handled_by_decoder) {
 		const double pitch_scale = static_cast<double>(std::max(1, pitch)) / STANDARD_PITCH;
-		const double source_seconds = std::chrono::duration<double>(media_delta).count() * pitch_scale;
-		source_delta = std::chrono::microseconds(
-			static_cast<int64_t>(std::llround(source_seconds * 1'000'000.0)));
+		media_delta *= pitch_scale;
 	}
 
-	wrapped_decoder->AdvanceSilent(source_delta);
+	wrapped_decoder->AdvanceSilent(media_delta);
 	finished = wrapped_decoder->IsFinished();
 }
 
 void AudioResampler::ResetResamplingState() {
+	if (wrapped_decoder) {
+		wrapped_decoder->ResetResamplingState();
+	}
 	conversion_data.input_frames = 0;
 	conversion_data.input_frames_used = 0;
 	#if defined(HAVE_LIBSPEEXDSP)

@@ -44,6 +44,9 @@ public:
 
 	bool Seek(std::streamoff offset, std::ios_base::seekdir origin) override;
 
+	void AdvanceSilent(std::chrono::duration<double> media_delta) override;
+	void ResetResamplingState() override;
+
 	bool IsFinished() const override;
 
 	void GetFormat(int& frequency, AudioDecoder::Format& format, int& channels) const override;
@@ -54,8 +57,10 @@ public:
 
 private:
 	int FillBuffer(uint8_t* buffer, int length) override;
+	bool MaterializeSilentPosition();
 	Filesystem_Stream::InputStream stream;
 	bool finished = false;
+	int64_t silent_position = -1;
 	int decoded_samples = 0;
 	bool init = false;
 	drwav handle = {};

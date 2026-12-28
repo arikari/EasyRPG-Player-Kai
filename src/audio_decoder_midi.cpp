@@ -144,6 +144,9 @@ bool AudioDecoderMidi::Open(Filesystem_Stream::InputStream stream) {
 	file_buffer_pos = 0;
 	file_buffer = Utils::ReadStream(stream);
 	loop_count = 0;
+	loops_to_end = false;
+	midi_time_remainder_us = 0.0;
+	silent_frames_remainder = 0.0;
 
 	if (!seq->load(this, read_func)) {
 		error_message = "Midi: Error reading file";
@@ -235,6 +238,7 @@ bool AudioDecoderMidi::Seek(std::streamoff offset, std::ios_base::seekdir origin
 
 	if (offset == 0 && origin == std::ios_base::beg) {
 		mtime = seq->rewind_to_loop()->time;
+		midi_time_remainder_us = 0.0;
 		reset_tempos_after_loop();
 
 		// When the loop points to the end of the track keep it alive to match
@@ -285,7 +289,12 @@ void AudioDecoderMidi::UpdateMidi(std::chrono::microseconds delta) {
 	}
 
 	const double time_scale = static_cast<double>(pitch) / 100.0 * playback_speed;
-	mtime += std::chrono::microseconds(static_cast<int64_t>(std::llround(delta.count() * time_scale)));
+	const double accumulated = midi_time_remainder_us + static_cast<double>(delta.count()) * time_scale;
+	const int64_t whole_us = static_cast<int64_t>(std::llround(accumulated));
+	midi_time_remainder_us = accumulated - static_cast<double>(whole_us);
+	if (whole_us > 0) {
+		AdvanceMidiTimeline(whole_us, output_muted && playback_speed > 10.0);
+	}
 
 	if (Audio().BGM_GetGlobalVolume() / 100.0f != global_volume) {
 		global_volume = Audio().BGM_GetGlobalVolume() / 100.0f;
@@ -296,14 +305,6 @@ void AudioDecoderMidi::UpdateMidi(std::chrono::microseconds delta) {
 	}
 
 	Update(delta);
-
-	seq->play(mtime, this);
-
-	if (IsFinished() && looping) {
-		mtime = seq->rewind_to_loop()->time;
-		reset_tempos_after_loop();
-		loop_count += 1;
-	}
 }
 
 void AudioDecoderMidi::GetFormat(int& freq, AudioDecoderBase::Format& format, int& channels) const {
@@ -343,17 +344,114 @@ void AudioDecoderMidi::SetOutputMuted(bool muted) {
 	}
 }
 
-void AudioDecoderMidi::AdvanceSilent(std::chrono::microseconds media_delta) {
+void AudioDecoderMidi::AdvanceMidiClock(double delta_us) {
+	const double accumulated = midi_time_remainder_us + delta_us;
+	const int64_t whole = static_cast<int64_t>(std::llround(accumulated));
+	midi_time_remainder_us = accumulated - static_cast<double>(whole);
+	mtime += std::chrono::microseconds(whole);
+}
+
+void AudioDecoderMidi::AdvanceSilent(std::chrono::duration<double> media_delta) {
 	if (paused || loops_to_end || media_delta.count() <= 0) {
 		return;
 	}
-	// media_delta already contains the acceleration multiplier. Temporarily
-	// suppress the audible tempo multiplier while the base implementation
-	// feeds/advances the MIDI decoder and discards its PCM output.
-	const double saved_speed = playback_speed;
-	playback_speed = 1.0;
-	AudioDecoderBase::AdvanceSilent(media_delta);
-	playback_speed = saved_speed;
+
+	// The outer caller already applied the acceleration multiplier. Only the
+	// decoder-handled pitch factor remains to map output time to MIDI time.
+	const double pitch_scale = std::max(0.01, static_cast<double>(pitch) / 100.0);
+	const double delta_us =
+		std::chrono::duration<double, std::micro>(media_delta).count() * pitch_scale;
+	const double accumulated = midi_time_remainder_us + delta_us;
+	const int64_t whole_us = static_cast<int64_t>(std::llround(accumulated));
+	midi_time_remainder_us = accumulated - static_cast<double>(whole_us);
+	if (whole_us <= 0) {
+		return;
+	}
+
+	AdvanceMidiTimeline(whole_us, true);
+
+	if (!mididec->SupportsMidiMessages()) {
+		const auto target_time = loops_to_end ? seq->get_total_time() : mtime;
+		mididec->Seek(tempo.back().GetSamples(target_time), std::ios_base::beg);
+	}
+}
+
+void AudioDecoderMidi::AdvanceMidiTimeline(int64_t delta_us, bool skip_silent_loops) {
+	if (delta_us <= 0 || loops_to_end) {
+		return;
+	}
+
+	int64_t remaining = delta_us;
+	while (remaining > 0) {
+		const auto total = seq->get_total_time();
+
+		if (mtime < total) {
+			const int64_t to_end = (total - mtime).count();
+			if (remaining < to_end) {
+				mtime += std::chrono::microseconds(remaining);
+				seq->play(mtime, this);
+				return;
+			}
+
+			remaining -= to_end;
+		} else if (remaining <= 0) {
+			return;
+		}
+
+		// Play through the final event at total; sequencer::play uses a strict
+		// time comparison, so a one microsecond epsilon is required to finish.
+		mtime = total + 1us;
+		seq->play(mtime, this);
+
+		if (!looping) {
+			return;
+		}
+
+		RewindMidiLoop();
+		if (loops_to_end) {
+			return;
+		}
+
+		const int64_t loop_duration = (total - mtime).count();
+		if (loop_duration <= 0) {
+			loops_to_end = true;
+			return;
+		}
+
+		if (skip_silent_loops && remaining >= loop_duration) {
+			const int64_t full_loops = remaining / loop_duration;
+			remaining %= loop_duration;
+			if (full_loops > 0) {
+				const int64_t room = std::numeric_limits<int>::max() - loop_count;
+				if (full_loops >= room) {
+					loop_count = std::numeric_limits<int>::max();
+				} else {
+					loop_count += static_cast<int>(full_loops);
+				}
+			}
+			if (remaining == 0) {
+				return;
+			}
+		}
+
+		if (remaining < loop_duration) {
+			mtime += std::chrono::microseconds(remaining);
+			seq->play(mtime, this);
+			return;
+		}
+
+		// Audible native MIDI output must dispatch each loop's events instead of
+		// skipping whole loops. Continue until the remaining interval is consumed.
+	}
+}
+
+void AudioDecoderMidi::RewindMidiLoop() {
+	mtime = seq->rewind_to_loop()->time;
+	reset_tempos_after_loop();
+	if (loop_count < std::numeric_limits<int>::max()) {
+		++loop_count;
+	}
+	loops_to_end = mtime >= seq->get_total_time();
 }
 
 int AudioDecoderMidi::GetTicks() const {
@@ -381,42 +479,100 @@ int AudioDecoderMidi::FillBuffer(uint8_t* buffer, int length) {
 		return length;
 	}
 
-	if (!mididec->SupportsMidiMessages()) {
-		// Fast path for synths that consume events directly instead of MIDI messages.
-		double delta = static_cast<double>(length / bytes_per_sample) / (frequency * 100.0 / pitch);
-		delta *= playback_speed;
-		mtime += std::chrono::microseconds(static_cast<int64_t>(std::llround(delta * 1'000'000.0)));
-		seq->play(mtime, this);
-		return mididec->FillBuffer(buffer, length);
+	if (length < bytes_per_sample) {
+		return 0;
 	}
 
-	int samples_max = length / bytes_per_sample;
-	int written = 0;
+	const int total_frames = length / bytes_per_sample;
+	int frames_left = total_frames;
+	int written_frames = 0;
+	const double frame_delta_us =
+		(1'000'000.0 / frequency) * (100.0 / pitch) * playback_speed;
+	if (!(frame_delta_us > 0.0)) {
+		memset(buffer, '\0', length);
+		return length;
+	}
 
-	// Advance the MIDI playback in smaller steps to achieve a good message resolution
-	// Otherwise the MIDI sounds off because messages are processed too late.
-	while (samples_max > 0) {
-		// Process MIDI messages
-		size_t samples = std::min(samples_per_play, samples_max);
-		double delta = static_cast<double>(samples) / (frequency * 100.0 / pitch);
-		delta *= playback_speed;
-		mtime += std::chrono::microseconds(static_cast<int64_t>(std::llround(delta * 1'000'000.0)));
-		seq->play(mtime, this);
+	while (frames_left > 0 && !loops_to_end) {
+		const int chunk_frames = std::min(samples_per_play, frames_left);
+		const double current_us =
+			static_cast<double>(mtime.count()) + midi_time_remainder_us;
+		const auto total_time = seq->get_total_time();
+		const double total_us = static_cast<double>(total_time.count());
+		const double chunk_us = chunk_frames * frame_delta_us;
+		const bool crosses_end = current_us + chunk_us > total_us + 1e-6;
 
-		// Write audio samples
-		int len = samples * bytes_per_sample;
-		int res = mididec->FillBuffer(buffer + written, len);
-		written += res;
+		if (crosses_end) {
+			int frames_before_end = 0;
+			const double remaining_to_end = total_us - current_us;
+			if (remaining_to_end > 1e-9) {
+				frames_before_end = static_cast<int>(
+					std::ceil(remaining_to_end / frame_delta_us - 1e-9));
+				frames_before_end = std::clamp(frames_before_end, 0, chunk_frames);
+			}
 
-		if (samples < samples_per_play || res < len) {
-			// Done
-			break;
+			if (frames_before_end > 0) {
+				AdvanceMidiClock(frames_before_end * frame_delta_us);
+				seq->play(std::min(mtime, total_time), this);
+
+				const int len = frames_before_end * bytes_per_sample;
+				const int res = mididec->FillBuffer(
+					buffer + written_frames * bytes_per_sample, len);
+				if (res < 0) {
+					return -1;
+				}
+				written_frames += res / bytes_per_sample;
+				frames_left -= frames_before_end;
+				if (res < len) {
+					return written_frames * bytes_per_sample;
+				}
+			}
+
+			const double exact_after =
+				static_cast<double>(mtime.count()) + midi_time_remainder_us;
+			mtime = total_time + 1us;
+			midi_time_remainder_us = 0.0;
+			seq->play(mtime, this);
+
+			if (!looping) {
+				break;
+			}
+
+			const double overshoot = std::max(0.0, exact_after - total_us);
+			RewindMidiLoop();
+			if (loops_to_end) {
+				break;
+			}
+
+			const double rewound_clock = static_cast<double>(mtime.count()) + overshoot;
+			const int64_t rewound_whole = static_cast<int64_t>(std::floor(rewound_clock));
+			mtime = std::chrono::microseconds(rewound_whole);
+			midi_time_remainder_us = rewound_clock - static_cast<double>(rewound_whole);
+			seq->play(mtime, this);
+
+			if (!mididec->SupportsMidiMessages()) {
+				mididec->Seek(tempo.back().GetSamples(mtime), std::ios_base::beg);
+			}
+			continue;
 		}
 
-		samples_max -= samples;
+		AdvanceMidiClock(chunk_us);
+		seq->play(mtime, this);
+
+		const int len = chunk_frames * bytes_per_sample;
+		const int res = mididec->FillBuffer(
+			buffer + written_frames * bytes_per_sample, len);
+		if (res < 0) {
+			return -1;
+		}
+		written_frames += res / bytes_per_sample;
+		frames_left -= chunk_frames;
+		if (res < len) {
+			break;
+		}
 	}
 
-	return written;
+	return written_frames * bytes_per_sample;
 }
 
 void AudioDecoderMidi::SendMessageToAllChannels(uint32_t midi_msg) {

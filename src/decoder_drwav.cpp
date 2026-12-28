@@ -16,6 +16,8 @@
  */
 
 // Headers
+#include <algorithm>
+#include <limits>
 #include "decoder_drwav.h"
 
 #ifdef WANT_DRWAV
@@ -62,6 +64,11 @@ drwav_bool32 tell_func(void* userdata, drwav_int64* cursor) {
 
 bool DrWavDecoder::Open(Filesystem_Stream::InputStream stream_) {
 	this->stream = std::move(stream_);
+	finished = false;
+	decoded_samples = 0;
+	silent_position = -1;
+	silent_frames_remainder = 0.0;
+	loop_count = 0;
 #if DRWAV_VERSION_MINOR < 14
 	init = drwav_init_ex(&handle, read_func, seek_func, nullptr, &this->stream, nullptr, DRWAV_SEQUENTIAL, nullptr) == DRWAV_TRUE;
 #else
@@ -71,6 +78,8 @@ bool DrWavDecoder::Open(Filesystem_Stream::InputStream stream_) {
 }
 
 bool DrWavDecoder::Seek(std::streamoff offset, std::ios_base::seekdir origin) {
+	silent_position = -1;
+	silent_frames_remainder = 0.0;
 	if (origin == std::ios_base::beg) {
 		finished = false;
 		drwav_seek_to_pcm_frame(&handle, offset);
@@ -82,6 +91,56 @@ bool DrWavDecoder::Seek(std::streamoff offset, std::ios_base::seekdir origin) {
 
 bool DrWavDecoder::IsFinished() const {
 	return finished;
+}
+
+void DrWavDecoder::AdvanceSilent(std::chrono::duration<double> media_delta) {
+	if (!init || media_delta.count() <= 0) {
+		return;
+	}
+
+	const drwav_uint64 total = handle.totalPCMFrameCount;
+	if (total == 0 || handle.sampleRate == 0) {
+		AudioDecoderBase::AdvanceSilent(media_delta);
+		return;
+	}
+
+	const uint64_t frames = ConsumeSilentFrames(
+		media_delta.count() * static_cast<double>(handle.sampleRate));
+	if (frames == 0) {
+		return;
+	}
+
+	const int64_t current = silent_position >= 0 ? silent_position : decoded_samples;
+	const uint64_t position = static_cast<uint64_t>(std::clamp<int64_t>(current, 0, total));
+	bool virtual_finished = false;
+	const uint64_t next = AdvanceSilentPosition(frames, position, 0, total, virtual_finished);
+	silent_position = static_cast<int64_t>(next);
+	finished = virtual_finished;
+}
+
+void DrWavDecoder::ResetResamplingState() {
+	MaterializeSilentPosition();
+}
+
+bool DrWavDecoder::MaterializeSilentPosition() {
+	if (silent_position < 0) {
+		return true;
+	}
+	if (!init) {
+		silent_position = -1;
+		return false;
+	}
+
+	const int64_t target = std::min<int64_t>(silent_position, handle.totalPCMFrameCount);
+	if (drwav_seek_to_pcm_frame(&handle, static_cast<drwav_uint64>(target)) != DRWAV_TRUE) {
+		error_message = "dr_wav: Silent seek failed";
+		return false;
+	}
+
+	silent_position = -1;
+	silent_frames_remainder = 0.0;
+	decoded_samples = static_cast<int>(std::min<int64_t>(target, std::numeric_limits<int>::max()));
+	return true;
 }
 
 void DrWavDecoder::GetFormat(int& frequency, AudioDecoder::Format& format, int& channels) const {
@@ -100,11 +159,19 @@ int DrWavDecoder::GetTicks() const {
 		return 0;
 	}
 
+	if (silent_position >= 0) {
+		return static_cast<int>(silent_position);
+	}
+
 	return decoded_samples;
 }
 
 int DrWavDecoder::FillBuffer(uint8_t* buffer, int length) {
 	if (!init) {
+		return -1;
+	}
+
+	if (!MaterializeSilentPosition()) {
 		return -1;
 	}
 

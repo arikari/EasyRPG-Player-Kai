@@ -22,6 +22,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 #include "audio_decoder_base.h"
 #include "output.h"
 #include "system.h"
@@ -59,7 +60,81 @@ bool AudioDecoderBase::SetPlaybackSpeed(double) {
 void AudioDecoderBase::ResetResamplingState() {
 }
 
-void AudioDecoderBase::AdvanceSilent(std::chrono::microseconds media_delta) {
+uint64_t AudioDecoderBase::ConsumeSilentFrames(double frames) {
+	if (!(frames > 0.0)) {
+		return 0;
+	}
+
+	const double accumulated = frames + silent_frames_remainder;
+	const double rounded = std::round(accumulated);
+	if (rounded <= 0.0) {
+		silent_frames_remainder = accumulated;
+		return 0;
+	}
+
+	silent_frames_remainder = accumulated - rounded;
+	return static_cast<uint64_t>(rounded);
+}
+
+uint64_t AudioDecoderBase::AdvanceSilentPosition(uint64_t frames, uint64_t position,
+	uint64_t loop_begin, uint64_t loop_end, bool& finished) {
+	finished = false;
+
+	if (frames == 0) {
+		return position;
+	}
+
+	if (loop_end <= loop_begin) {
+		finished = true;
+		return loop_end;
+	}
+
+	if (position > loop_end) {
+		position = loop_end;
+	}
+
+	if (position == loop_end) {
+		if (!looping) {
+			finished = true;
+			return loop_end;
+		}
+		if (loop_count < std::numeric_limits<int>::max()) {
+			++loop_count;
+		}
+		position = loop_begin;
+	}
+
+	const uint64_t until_end = loop_end - position;
+	if (frames < until_end) {
+		return position + frames;
+	}
+
+	frames -= until_end;
+	if (!looping) {
+		finished = true;
+		return loop_end;
+	}
+
+	if (loop_count < std::numeric_limits<int>::max()) {
+		++loop_count;
+	}
+
+	const uint64_t loop_length = loop_end - loop_begin;
+	const uint64_t full_loops = frames / loop_length;
+	if (full_loops > 0) {
+		const uint64_t remaining_loops =
+			static_cast<uint64_t>(std::numeric_limits<int>::max() - loop_count);
+		if (full_loops >= remaining_loops) {
+			loop_count = std::numeric_limits<int>::max();
+		} else {
+			loop_count += static_cast<int>(full_loops);
+		}
+	}
+
+	return loop_begin + frames % loop_length;
+}
+
+void AudioDecoderBase::AdvanceSilent(std::chrono::duration<double> media_delta) {
 	if (media_delta.count() <= 0) {
 		return;
 	}
@@ -73,13 +148,7 @@ void AudioDecoderBase::AdvanceSilent(std::chrono::microseconds media_delta) {
 		return;
 	}
 	const int frame_size = channels * sample_size;
-	const double frames_to_advance =
-		std::chrono::duration<double>(media_delta).count() * frequency;
-	if (!(frames_to_advance > 0.0)) {
-		return;
-	}
-
-	uint64_t remaining = static_cast<uint64_t>(std::llround(frames_to_advance));
+	uint64_t remaining = ConsumeSilentFrames(media_delta.count() * frequency);
 	if (remaining == 0) {
 		return;
 	}

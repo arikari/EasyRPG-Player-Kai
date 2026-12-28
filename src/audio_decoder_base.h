@@ -273,7 +273,7 @@ public:
 	 * Advances the source decode position by media_delta without producing
 	 * resampled/mixed output. The argument is already scaled by acceleration.
 	 */
-	virtual void AdvanceSilent(std::chrono::microseconds media_delta);
+	virtual void AdvanceSilent(std::chrono::duration<double> media_delta);
 
 	/**
 	 * Reset any resampler history after leaving silent decode mode.
@@ -336,9 +336,20 @@ protected:
 	std::string error_message;
 	std::string music_type;
 
+	uint64_t ConsumeSilentFrames(double frames);
+
+	/**
+	 * Advances a frame position through a (possibly partial) loop range
+	 * without decoding audio. Positions at the end of a looping range wrap
+	 * immediately, matching the audible decoder loop behaviour.
+	 */
+	uint64_t AdvanceSilentPosition(uint64_t frames, uint64_t position,
+		uint64_t loop_begin, uint64_t loop_end, bool& finished);
+
 	bool looping = false;
 	int loop_count = 0;
 	int balance = 50;
+	double silent_frames_remainder = 0.0;
 
 	int Decode(uint8_t* buffer, int length, int recursion_depth);
 };

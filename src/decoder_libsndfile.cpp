@@ -20,7 +20,9 @@
 #ifdef HAVE_LIBSNDFILE
 
 // Headers
+#include <algorithm>
 #include <cassert>
+#include <limits>
 #include <sys/stat.h>
 #include "decoder_libsndfile.h"
 #include "output.h"
@@ -81,10 +83,15 @@ bool LibsndfileDecoder::Open(Filesystem_Stream::InputStream stream) {
 	output_format=Format::S16;
 	finished=false;
 	decoded_samples = 0;
+	silent_position = -1;
+	silent_frames_remainder = 0.0;
+	loop_count = 0;
 	return soundfile!=0;
 }
 
 bool LibsndfileDecoder::Seek(std::streamoff offset, std::ios_base::seekdir origin) {
+	silent_position = -1;
+	silent_frames_remainder = 0.0;
 	finished = false;
 	if(soundfile == 0)
 		return false;
@@ -96,6 +103,60 @@ bool LibsndfileDecoder::Seek(std::streamoff offset, std::ios_base::seekdir origi
 
 bool LibsndfileDecoder::IsFinished() const {
 	return finished;
+}
+
+void LibsndfileDecoder::AdvanceSilent(std::chrono::duration<double> media_delta) {
+	if (soundfile == 0 || media_delta.count() <= 0) {
+		return;
+	}
+
+	const int64_t total = soundinfo.frames;
+	if (total <= 0 || soundinfo.samplerate <= 0 || soundinfo.channels <= 0) {
+		AudioDecoderBase::AdvanceSilent(media_delta);
+		return;
+	}
+
+	const uint64_t frames = ConsumeSilentFrames(
+		media_delta.count() * static_cast<double>(soundinfo.samplerate));
+	if (frames == 0) {
+		return;
+	}
+
+	int64_t current = silent_position;
+	if (current < 0) {
+		current = decoded_samples / soundinfo.channels;
+	}
+	const uint64_t position = static_cast<uint64_t>(std::clamp<int64_t>(current, 0, total));
+	bool virtual_finished = false;
+	const uint64_t next = AdvanceSilentPosition(frames, position, 0, static_cast<uint64_t>(total), virtual_finished);
+	silent_position = static_cast<int64_t>(next);
+	finished = virtual_finished;
+}
+
+void LibsndfileDecoder::ResetResamplingState() {
+	MaterializeSilentPosition();
+}
+
+bool LibsndfileDecoder::MaterializeSilentPosition() {
+	if (silent_position < 0) {
+		return true;
+	}
+	if (soundfile == 0) {
+		silent_position = -1;
+		return false;
+	}
+
+	const int64_t target = std::clamp<int64_t>(silent_position, 0, soundinfo.frames);
+	if (sf_seek(soundfile, target, SEEK_SET) < 0) {
+		error_message = "libsndfile: Silent seek failed";
+		return false;
+	}
+
+	silent_position = -1;
+	silent_frames_remainder = 0.0;
+	const int64_t samples = target * soundinfo.channels;
+	decoded_samples = static_cast<int>(std::min<int64_t>(samples, std::numeric_limits<int>::max()));
+	return true;
 }
 
 void LibsndfileDecoder::GetFormat(int& frequency, AudioDecoder::Format& format, int& channels) const {
@@ -123,6 +184,9 @@ bool LibsndfileDecoder::SetFormat(int freq, AudioDecoder::Format fmt, int channe
 
 int LibsndfileDecoder::FillBuffer(uint8_t* buffer, int length) {
 	if(soundfile == 0)
+		return -1;
+
+	if (!MaterializeSilentPosition())
 		return -1;
 
 	int decoded;
@@ -169,6 +233,10 @@ int LibsndfileDecoder::FillBuffer(uint8_t* buffer, int length) {
 int LibsndfileDecoder::GetTicks() const {
 	if (soundfile == 0) {
 		return 0;
+	}
+
+	if (silent_position >= 0) {
+		return static_cast<int>(silent_position);
 	}
 
 	return decoded_samples / soundinfo.channels;
