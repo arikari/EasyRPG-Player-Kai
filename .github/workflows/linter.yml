@@ -8,56 +8,96 @@ jobs:
   lint:
     name: YAML, CMake & Markdown
     runs-on: ubuntu-latest
+    # This repository only allows GitHub-owned or arikari-owned actions pinned
+    # to full-length commit SHAs, so changed-file detection and lint tools run
+    # as CLI commands instead of third-party actions.
     steps:
       - name: Clone Repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
 
       - name: Install tools
         run: |
-          pip install yamllint
-          pip install cmakelint
+          python -m pip install yamllint cmakelint
+          npm install --global markdownlint-cli2@0.23.2
 
-      - uses: tj-actions/changed-files@v47
-        if: '!cancelled()'
-        id: changed-files-yaml
-        with:
-          files: |
-            **/*.yaml
-            **/*.yml
+      - name: Collect changed files
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/changed-files.z"
+          zero_sha="0000000000000000000000000000000000000000"
+          base_sha="$BASE_SHA"
+          if [[ -z "$base_sha" || "$base_sha" == "$zero_sha" ]] ||
+             ! git cat-file -e "${base_sha}^{commit}" 2>/dev/null; then
+            default_ref="origin/${DEFAULT_BRANCH}"
+            if git rev-parse --verify --quiet "${default_ref}^{commit}" >/dev/null; then
+              base_sha="$(git merge-base "$default_ref" "$HEAD_SHA" || true)"
+            else
+              base_sha=""
+            fi
+          fi
+          if [[ -n "$base_sha" ]] &&
+             git cat-file -e "${base_sha}^{commit}" 2>/dev/null; then
+            git diff --name-only --diff-filter=ACMRTUXB -z "$base_sha" "$HEAD_SHA" > "$output"
+          elif git rev-parse --verify --quiet "${HEAD_SHA}^" >/dev/null; then
+            git diff --name-only --diff-filter=ACMRTUXB -z "${HEAD_SHA}^" "$HEAD_SHA" > "$output"
+          else
+            git ls-files -z > "$output"
+          fi
+
       - name: Lint YAML files
-        if: steps.changed-files-yaml.outputs.any_changed == 'true'
+        shell: bash
         run: |
-          yamllint -d "{extends: relaxed, rules: {line-length: {max: 100}}}" \
-            ${{ steps.changed-files-yaml.outputs.all_changed_files }}
-          # we often have extra long lines, so relaxing the check (from 80)
+          set -euo pipefail
+          mapfile -d '' -t changed < "$RUNNER_TEMP/changed-files.z"
+          files=()
+          for file in "${changed[@]}"; do
+            case "$file" in
+              *.yaml|*.yml) files+=("$file") ;;
+            esac
+          done
+          if ((${#files[@]} == 0)); then
+            echo "No changed YAML files."
+            exit 0
+          fi
+          yamllint -d "{extends: relaxed, rules: {line-length: {max: 100}}}" "${files[@]}"
 
-      - uses: tj-actions/changed-files@v47
-        if: '!cancelled()'
-        id: changed-files-cmake
-        with:
-          files: |
-            **/*.cmake
-            **/CMakeLists.txt
       - name: Lint CMake files
-        if: steps.changed-files-cmake.outputs.any_changed == 'true'
+        shell: bash
         run: |
-          cmakelint --filter=-whitespace/tabs --linelength=120 \
-            ${{ steps.changed-files-cmake.outputs.all_changed_files }}
-          # we often have extra long lines, so relaxing the check (from 80)
-          # also do not warn about tabstops
+          set -euo pipefail
+          mapfile -d '' -t changed < "$RUNNER_TEMP/changed-files.z"
+          files=()
+          for file in "${changed[@]}"; do
+            case "$file" in
+              *.cmake|CMakeLists.txt|*/CMakeLists.txt) files+=("$file") ;;
+            esac
+          done
+          if ((${#files[@]} == 0)); then
+            echo "No changed CMake files."
+            exit 0
+          fi
+          cmakelint --filter=-whitespace/tabs --linelength=120 "${files[@]}"
 
-      - uses: tj-actions/changed-files@v47
-        if: '!cancelled()'
-        id: changed-files-md
-        with:
-          files: '**/*.md'
-          separator: ","
       - name: Lint Markdown files
-        if: steps.changed-files-md.outputs.any_changed == 'true'
-        uses: DavidAnson/markdownlint-cli2-action@v24
-        with:
-          config: '.github/config.markdownlint-cli2.jsonc'
-          globs: ${{ steps.changed-files-md.outputs.all_changed_files }}
-          separator: ","
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' -t changed < "$RUNNER_TEMP/changed-files.z"
+          files=()
+          for file in "${changed[@]}"; do
+            case "$file" in
+              *.md) files+=("$file") ;;
+            esac
+          done
+          if ((${#files[@]} == 0)); then
+            echo "No changed Markdown files."
+            exit 0
+          fi
+          markdownlint-cli2 "${files[@]}" --config .github/config.markdownlint-cli2.jsonc
