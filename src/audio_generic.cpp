@@ -52,10 +52,20 @@ GenericAudio::GenericAudio(const Game_ConfigAudio& cfg) : AudioInterface(cfg) {
 void GenericAudio::SetMediaAcceleration(const MediaAccelerationState& state) {
 	const double bgm_speed = std::max(1.0, state.bgm_speed);
 	const double se_speed = std::max(1.0, state.se_speed);
-	bgm_playback_speed.store(bgm_speed, std::memory_order_relaxed);
-	se_playback_speed.store(se_speed, std::memory_order_relaxed);
+	const bool bgm_changed = std::abs(bgm_playback_speed.load(std::memory_order_relaxed) - bgm_speed) > 1e-9;
+	const bool se_changed = std::abs(se_playback_speed.load(std::memory_order_relaxed) - se_speed) > 1e-9;
+	if (!bgm_changed && !se_changed) {
+		return;
+	}
 
-	if (midi_thread) {
+	if (bgm_changed) {
+		bgm_playback_speed.store(bgm_speed, std::memory_order_relaxed);
+	}
+	if (se_changed) {
+		se_playback_speed.store(se_speed, std::memory_order_relaxed);
+	}
+
+	if (midi_thread && bgm_changed) {
 		midi_thread->LockMutex();
 		auto& midi = midi_thread->GetMidiOut();
 		midi.SetPlaybackSpeed(bgm_speed);
@@ -432,7 +442,7 @@ void GenericAudio::Decode(uint8_t* output_buffer, int buffer_length) {
 					if (bgm_muted) {
 						currently_mixed_channel.AdvanceSilent(bgm_duration);
 						currently_mixed_channel.silent = true;
-						if (!currently_mixed_channel.stopped) {
+						if (!currently_mixed_channel.stopped && currently_mixed_channel.decoder) {
 							BGM_PlayedOnceIndicator = currently_mixed_channel.decoder->GetLoopCount() > 0;
 						}
 						continue;
