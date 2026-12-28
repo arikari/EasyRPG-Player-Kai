@@ -322,6 +322,22 @@ void Scene::PopUntil(SceneType type) {
 	DEBUG_VALIDATE("PopUntil");
 }
 
+bool Scene::IsPlayerThemeContext() {
+	for (const auto& scene: instances) {
+		switch (scene->type) {
+			case Null:
+			case Logo:
+			case GameBrowser:
+			case Settings:
+			case LanguageMenu:
+				break;
+			default:
+				return false;
+		}
+	}
+	return true;
+}
+
 std::shared_ptr<Scene> Scene::Find(SceneType type) {
 	std::vector<std::shared_ptr<Scene> >::const_reverse_iterator it;
 	for (it = instances.rbegin() ; it != instances.rend(); ++it) {
