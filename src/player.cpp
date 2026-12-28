@@ -18,6 +18,7 @@
 // Headers
 #include "game_constants.h"
 #include <algorithm>
+#include <charconv>
 #include <cstring>
 #include <cstdlib>
 #include <iostream>
@@ -66,6 +67,7 @@
 #include "game_targets.h"
 #include "game_windows.h"
 #include "graphics.h"
+#include <lcf/encoder.h>
 #include <lcf/inireader.h>
 #include "input.h"
 #include <lcf/ldb/chunks.h>
@@ -164,6 +166,60 @@ namespace {
 
 	// Overwritten by --encoding
 	std::string forced_encoding;
+
+	constexpr auto INI_ENCODING_PRIMARY_SECTION = "EasyRPG";
+	constexpr auto INI_ENCODING_COMPAT_SECTION = "RPG_RT";
+	constexpr auto INI_ENCODING_KEY = "Encoding";
+
+	// [EasyRPG] Encoding is the primary setting and authoritative write
+	// location. [RPG_RT] Encoding is only a fallback when the primary key is
+	// absent; an invalid primary value must not fall back to the compatibility
+	// key.
+	std::string ReadEncodingFromIni(std::istream& ini_stream) {
+		lcf::INIReader ini(ini_stream);
+		if (ini.ParseError() == -1) {
+			return {};
+		}
+
+		const bool has_primary = ini.HasValue(INI_ENCODING_PRIMARY_SECTION, INI_ENCODING_KEY);
+		const bool has_compat = ini.HasValue(INI_ENCODING_COMPAT_SECTION, INI_ENCODING_KEY);
+		if (!has_primary && !has_compat) {
+			return {};
+		}
+
+		const auto selected = Utils::TrimWhitespace(
+			has_primary
+				? ini.Get(INI_ENCODING_PRIMARY_SECTION, INI_ENCODING_KEY, "")
+				: ini.Get(INI_ENCODING_COMPAT_SECTION, INI_ENCODING_KEY, ""));
+
+		if (has_primary && has_compat) {
+			const auto compat = Utils::TrimWhitespace(
+				ini.Get(INI_ENCODING_COMPAT_SECTION, INI_ENCODING_KEY, ""));
+			if (selected != compat) {
+				Output::Warning("[EasyRPG] Encoding='{}' overrides differing [RPG_RT] Encoding='{}' in {}",
+					selected, compat, INI_NAME);
+			}
+		}
+
+		if (selected.empty()) {
+			return {};
+		}
+
+		int codepage = 0;
+		const auto parsed = std::from_chars(selected.data(), selected.data() + selected.size(), codepage);
+		if (parsed.ec != std::errc() || parsed.ptr != selected.data() + selected.size() || codepage <= 0) {
+			return {};
+		}
+
+		std::string result = lcf::ReaderUtil::CodepageToEncoding(codepage);
+		if (!lcf::Encoder(result).IsOk()) {
+			Output::Warning("Unable to initialize codepage {} from RPG_RT.ini; using automatic encoding detection",
+				codepage);
+			return {};
+		}
+
+		return result;
+	}
 
 	int DetectEncodingFromCurrentDirectory() {
 		auto gamefs = FileFinder::Root().Create("");
@@ -1779,7 +1835,7 @@ std::string Player::GetEncoding(bool skip_ini) {
 		std::string ini = FileFinder::Game().FindFile(INI_NAME);
 		auto ini_stream = FileFinder::Game().OpenInputStream(ini);
 		if (ini_stream) {
-			encoding = lcf::ReaderUtil::GetEncoding(ini_stream);
+			encoding = ReadEncodingFromIni(ini_stream);
 		}
 	}
 

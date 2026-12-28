@@ -588,6 +588,11 @@ Options in section _RPG_RT_:
 *WinH*=_HEIGHT_::
   Set a custom screen height.
 
+*Encoding*=_ENCODING_::
+  Compatibility alias for *[EasyRPG] Encoding*. It is read only when the primary
+  *[EasyRPG] Encoding* key is absent. An invalid value falls back to automatic
+  detection instead of using this alias.
+
 NOTE: These resolution options were invented by the Maniac Patch but they are
 processed even when the patch is disabled. Using a custom resolution disables
 *--game-resolution*.
@@ -595,7 +600,12 @@ processed even when the patch is disabled. Using a custom resolution disables
 Options in section _EasyRPG_:
 
 *Encoding*=_ENCODING_::
-  Same as *--encoding*.
+  Same as *--encoding*. This is the primary encoding setting and authoritative
+  write location. When this key is missing, *[RPG_RT] Encoding* is read as a
+  compatibility fallback. A supported positive numeric code page is used
+  directly; empty, *auto*, and invalid values use automatic detection. When
+  both keys are present and differ, this key takes precedence and a warning is
+  logged.
 
 Example:
 
