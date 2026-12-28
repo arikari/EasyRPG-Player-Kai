@@ -47,7 +47,15 @@ EasyRPG Player - Kai 的非官方改版。
 
 ### Web 播放器
 
-本分支的 Web ZIP 专供 VIPRPG-ZH-Archive 使用。站点通过 `player-host.js` 的 `createEasyRpgPlayer({ runtimeBase, workId, packages })` 启动游戏和音频两个 Worker，将已经安装的 OPFS pack 挂载为 WORKERFS。文件读取使用有容量上限的内存缓存；游戏 Worker 输出 OffscreenCanvas/WebGL2，音频 Worker 复用原生解码器与混音器并直接供给 AudioWorklet，游戏帧阻塞不会停止持续供音（见[音频架构](docs/web-audio.md)）。部署时须完整保留 ZIP 中的 JS、WASM 和许可文件，包括按需加载的视频模块（见[视频部署说明](docs/web-movies.md)）。不需要 SharedArrayBuffer 或跨源隔离。销毁播放文档前必须等待返回对象的 `stop()` 完成，以确认 IDBFS 存档已经写入并结束两个 Worker。
+本分支的 Web ZIP 专供 VIPRPG-ZH-Archive 使用。站点通过 `player-host.js` 的
+`createEasyRpgPlayer({ runtimeBase, workId, packages })` 启动游戏和音频两个 Worker，
+将已经安装的 OPFS pack 挂载为 WORKERFS。文件读取使用有容量上限的内存缓存；
+游戏 Worker 输出 OffscreenCanvas/WebGL2，音频 Worker 复用原生解码器与混音器并直接供给
+AudioWorklet，游戏帧阻塞不会停止持续供音（见[音频架构](docs/web-audio.md)）。
+部署时须完整保留 ZIP 中的 JS、WASM 和许可文件，包括按需加载的视频模块
+（见[视频部署说明](docs/web-movies.md)）。不需要 SharedArrayBuffer 或跨源隔离。
+销毁播放文档前必须等待返回对象的 `stop()` 完成，以确认 IDBFS 存档已经写入并结束两个
+Worker。
 
 ### 添加对话历史记录
 
@@ -86,7 +94,9 @@ Android 可在虚拟按键布局中添加“高亮交互位置（按住）”按
 
 ### 快进媒体加速
 
-可在 `F1 → 追加功能` 分别启用 BGM、SE、视频（含影片内嵌声音）的快进加速，三项互不依赖且默认关闭。配置键分别为 `ExtraFastForwardBgm`、`ExtraFastForwardSe`、`ExtraFastForwardMovie`，均位于 `[Player]` 段。
+可在 `F1 → 追加功能` 分别启用 BGM、SE、视频（含影片内嵌声音）的快进加速，
+三项互不依赖且默认关闭。配置键分别为 `ExtraFastForwardBgm`、
+`ExtraFastForwardSe`、`ExtraFastForwardMovie`，均位于 `[Player]` 段。
 
 媒体有效倍率按实际仿真速度计算，并包含 Maniac 目标帧率：
 
@@ -94,7 +104,12 @@ Android 可在虚拟按键布局中添加“高亮交互位置（按住）”按
 media_speed = max(1.0, fast_forward_factor × target_game_fps / 60)
 ```
 
-`10.0×` 及以下可听并按倍率加速；严格大于 `10.0×` 时静音，但仍按同一媒体时间推进。BGM 静默期间不会经过重采样/混音输出，循环次数、位置与淡入淡出继续推进，恢复可听时重建重采样状态；SE 在静音档位不启动。Windows 影片通过 DirectShow 变速与静音，滤镜不支持时回退到 1 倍可听播放。Android 影片在可听档位使用 SDL3 音频频率比加速，在高倍率静音档位关闭音频解码并使用关键帧定位、有界丢帧和有界每帧解码预算。网联对局强制 1 倍游戏速度时，媒体也保持 1 倍可听播放。
+`10.0×` 及以下可听并按倍率加速；严格大于 `10.0×` 时静音，但仍按同一媒体时间推进。
+BGM 静默期间不会经过重采样/混音输出，循环次数、位置与淡入淡出继续推进，恢复可听时重建
+重采样状态；SE 在静音档位不启动。Windows 影片通过 DirectShow 变速与静音，滤镜不支持时
+回退到 1 倍可听播放。Android 影片在可听档位使用 SDL3 音频频率比加速，在高倍率静音档位
+关闭音频解码并使用关键帧定位、有界丢帧和有界每帧解码预算。网联对局强制 1 倍游戏速度时，
+媒体也保持 1 倍可听播放。
 
 ### 兼容视频播放
 
@@ -106,7 +121,9 @@ Web 版优先使用浏览器原生视频播放，失败时按需加载精简的 
 支持 AVI 中的 DivX/Xvid、Microsoft Video 1、Cinepak、Indeo 3、Motion JPEG，
 以及 MPEG-1/2 等旧格式。解码器不包含编码器或转码流程，在独立 Worker 中逐帧解码，直接读取本地 Blob 切片；无需修改原游戏资源。
 Web 还会查找 `.mpeg`、`.mp4`、`.webm`、`.ogv` 和 `.mov`。
-具体范围、内存限制和构建方法见[Web 视频说明](docs/web-movies.md)。Windows 使用 DirectShow 播放视频，Android 通过内置 FFmpeg 解码桥接播放事件影片并使用 SDL3 输出音频。
+具体范围、内存限制和构建方法见[Web 视频说明](docs/web-movies.md)。
+Windows 使用 DirectShow 播放视频，Android 通过内置 FFmpeg 解码桥接播放事件影片，
+并使用 SDL3 输出音频。
 
 ### 输入式解谜自动选项化
 
@@ -139,11 +156,16 @@ Web 还会查找 `.mpeg`、`.mp4`、`.webm`、`.ogv` 和 `.mov`。
 
 ### PictureAlpha 透明混合
 
-为 Maniac 图片加入 8 位 Alpha 透明混合，默认启用；设置 `[Patch] PictureAlpha=0` 或使用 `--picture-alpha 0` / `--no-picture-alpha` 可禁用。
+为 Maniac 图片加入 8 位 Alpha 透明混合，默认启用；
+设置 `[Patch] PictureAlpha=0` 或使用 `--picture-alpha 0` /
+`--no-picture-alpha` 可禁用。
 
 ### WQY 符号字形调整
 
-保留 76 项 WQY 符号手工字形修改，并将 `U+00D7`（×）、`U+00F7`（÷）、`U+2013`（–）调整为半角步进；手工修改保存在 `resources/wenquanyi/symbol_overrides.json`，可通过生成脚本复现。`U+00B7`（·）由上游采用 Shinonome 半角字形。
+保留 76 项 WQY 符号手工字形修改，并将 `U+00D7`（×）、`U+00F7`（÷）、
+`U+2013`（–）调整为半角步进；手工修改保存在
+`resources/wenquanyi/symbol_overrides.json`，可通过生成脚本复现。
+`U+00B7`（·）由上游采用 Shinonome 半角字形。
 
 ### 移除内置推荐 SoundFont
 
@@ -151,15 +173,29 @@ Web 还会查找 `.mpeg`、`.mp4`、`.webm`、`.ogv` 和 `.mov`。
 
 ## 版本与自动发布
 
-在仓库根目录编辑 [RELEASE.md](RELEASE.md)：第一行填写 `# 年.月.当月序号`（例如 `# 2026.9.1`），下面填写当前版本的 Markdown 更新日志。月份为 1–12，序号从 1 开始，均不补零；CI 会校验格式和非空日志。
+在仓库根目录编辑 [RELEASE.md](RELEASE.md)：第一行填写 `# 年.月.当月序号`
+（例如 `# 2026.9.1`），下面填写当前版本的 Markdown 更新日志。月份为 1–12，
+序号从 1 开始，均不补零；CI 会校验格式和非空日志。
 
-每次提交到 `main`，或手动运行 **Build and Release**，都会自动构建 Windows、Web 与 Android，并更新 GitHub Releases 中标记为预发布的 `nightly` 版本。Release 标题为 `EasyRPG Player Kai Nightly`，移动标签 `nightly` 指向当次成功构建的提交。
+每次提交到 `main`，或手动运行 **Build and Release**，都会自动构建 Windows、Web 与
+Android，并更新 GitHub Releases 中标记为预发布的 `nightly` 版本。Release 标题为
+`EasyRPG Player Kai Nightly`，移动标签 `nightly` 指向当次成功构建的提交。
 
-Nightly 的发布日志、`release-manifest.json`、提交来源和文件校验表均按上游格式生成。Android 同时上传 `arm64-v8a`、`armeabi-v7a`、`x86_64` 三个 ABI 专用 APK 与包含三者的 Universal APK（`EasyRPG-Player-Kai-nightly-android.apk`）。所有平台固定使用同一个提交，全部成功后才发布；过时构建会跳过发布，等待新提交的构建。
+Nightly 的发布日志、`release-manifest.json`、提交来源和文件校验表均按上游格式生成。
+Android 同时上传 `arm64-v8a`、`armeabi-v7a`、`x86_64` 三个 ABI 专用 APK 与
+包含三者的 Universal APK（`EasyRPG-Player-Kai-nightly-android.apk`）。
+所有平台固定使用同一个提交，全部成功后才发布；过时构建会跳过发布，等待新提交的构建。
 
-Windows、Web 与 Android 任一失败都不会覆盖现有 `nightly`。Nightly 会被后续成功构建覆盖，复现问题时请同时记录版本号与提交 SHA；历史构建受 GitHub Actions 产物保留期限制。
+Windows、Web 与 Android 任一失败都不会覆盖现有 `nightly`。
+Nightly 会被后续成功构建覆盖，复现问题时请同时记录版本号与提交 SHA；
+历史构建受 GitHub Actions 产物保留期限制。
 
-这里的年月版本表示 Kai 分发版本；EasyRPG 上游基础版本以及 Android 的递增 versionCode 仍由各自构建配置管理。Android Nightly 默认使用仓库内的公开 `nightly-debug.keystore` 对非调试 Release APK 签名，不需要额外 Secrets；如需使用正式签名，可配置四个 `ANDROID_RELEASE_*` Secrets，方法见 [Android 发布签名](builds/android/release-signing.md)。不要在未确认签名兼容性的情况下混用不同签名。
+这里的年月版本表示 Kai 分发版本；EasyRPG 上游基础版本以及 Android 的递增 versionCode
+仍由各自构建配置管理。Android Nightly 默认使用仓库内的公开 `nightly-debug.keystore`
+对非调试 Release APK 签名，不需要额外 Secrets；如需使用正式签名，可配置四个
+`ANDROID_RELEASE_*` Secrets，方法见
+[Android 发布签名](builds/android/release-signing.md)。
+不要在未确认签名兼容性的情况下混用不同签名。
 
 ## 本地打包
 
@@ -194,11 +230,20 @@ Web ZIP 由 VIPRPG-ZH-Archive 的运行时导入脚本接入网站。网站负�
 并把 pack 与文件切片索引交给 `createEasyRpgPlayer`；
 不再提供独立的 `games/default/` 页面或 `indexgen.php`。
 
-Windows x64 的 `Player.exe` 由 GitHub Workflow 的 `windows-2022` job 调用 `builds/ci/package-windows-nightly.ps1` 生成；它依赖 Visual Studio 2022 runner 和 `x64-windows-static` vcpkg 工具链，不在本地 Linux Docker 容器里另建一套交叉编译流程。标准分发产物以 GitHub Actions 或 Release 中的 `Player.exe` 为准。
+Windows x64 的 `Player.exe` 由 GitHub Workflow 的 `windows-2022` job 调用
+`builds/ci/package-windows-nightly.ps1` 生成；它依赖 Visual Studio 2022 runner 和
+`x64-windows-static` vcpkg 工具链，不在本地 Linux Docker 容器里另建一套交叉编译流程。
+标准分发产物以 GitHub Actions 或 Release 中的 `Player.exe` 为准。
 
-Android Nightly 默认使用仓库内的公开 `nightly-debug.keystore` 对非调试 Release APK 签名；如设置了四个 `ANDROID_RELEASE_*` 环境变量或 Actions Secrets，则优先使用正式签名，见 [Android 发布签名](builds/android/release-signing.md)。普通开发仍可在 `builds/android` 中使用 `assembleDebug`。
+Android Nightly 默认使用仓库内的公开 `nightly-debug.keystore` 对非调试 Release APK
+签名；如设置了四个 `ANDROID_RELEASE_*` 环境变量或 Actions Secrets，则优先使用正式
+签名，见 [Android 发布签名](builds/android/release-signing.md)。
+普通开发仍可在 `builds/android` 中使用 `assembleDebug`。
 
-Android 同时产出 `arm64-v8a`、`armeabi-v7a`、`x86_64` 三个 ABI 专用 APK 与包含三者的 Universal APK；Universal APK 沿用上游文件名 `EasyRPG-Player-Kai-nightly-android.apk`。所有 APK 均使用压缩的原生库并检查 100 MB 下载大小限制。
+Android 同时产出 `arm64-v8a`、`armeabi-v7a`、`x86_64` 三个 ABI 专用 APK 与
+包含三者的 Universal APK；Universal APK 沿用上游文件名
+`EasyRPG-Player-Kai-nightly-android.apk`。
+所有 APK 均使用压缩的原生库并检查 100 MB 下载大小限制。
 
 ## 许可证
 
