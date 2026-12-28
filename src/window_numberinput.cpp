@@ -26,6 +26,8 @@
 #include "font.h"
 #include "player.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <fmt/format.h>
 
@@ -187,4 +189,74 @@ void Window_NumberInput::Update() {
 
 void Window_NumberInput::ResetIndex() {
 	index = digits_max - 1 + int(show_operator);
+}
+
+int64_t Window_FixedDecimalInput::ToTenths(double value) {
+	return static_cast<int64_t>(std::llround(value * 10.0));
+}
+
+Window_FixedDecimalInput::Window_FixedDecimalInput(int ix, int iy, int iwidth, int iheight)
+	: Window_NumberInput(ix, iy, iwidth, iheight) {
+	digits_max = 4;
+	show_operator = false;
+	number = min_tenths;
+	ResetIndex();
+	UpdateCursorRect();
+	Refresh();
+}
+
+void Window_FixedDecimalInput::SetRange(double min_value, double max_value) {
+	const int64_t min_raw = std::max<int64_t>(0, ToTenths(min_value));
+	const int64_t max_raw = std::max<int64_t>(min_raw, ToTenths(max_value));
+	min_tenths = std::min<int64_t>(min_raw, 9999);
+	max_tenths = std::min<int64_t>(max_raw, 9999);
+	number = std::clamp(number, min_tenths, max_tenths);
+	Refresh();
+}
+
+void Window_FixedDecimalInput::SetValue(double value) {
+	number = std::clamp(ToTenths(value), min_tenths, max_tenths);
+	ResetIndex();
+	UpdateCursorRect();
+	Refresh();
+}
+
+double Window_FixedDecimalInput::GetValue() const {
+	return static_cast<double>(number) / 10.0;
+}
+
+void Window_FixedDecimalInput::Refresh() {
+	contents->Clear();
+
+	const auto digits = fmt::format("{0:0{1}d}", number, digits_max);
+	const int spacing = cursor_width - 2;
+	int x = 12;
+
+	for (int i = 0; i < digits_max; ++i) {
+		if (i == digits_max - 1) {
+			contents->TextDraw(x - 1, 2, Font::ColorDefault, ".");
+			x += decimal_gap;
+		}
+
+		char c[2] = { digits[i], '\0' };
+		contents->TextDraw(x, 2, Font::ColorDefault, c);
+		x += spacing;
+	}
+}
+
+void Window_FixedDecimalInput::UpdateCursorRect() {
+	int x = index * (cursor_width - 2) + 8;
+	if (index == digits_max - 1) {
+		x += decimal_gap;
+	}
+	cursor_rect = { x, 0, cursor_width, 16 };
+}
+
+void Window_FixedDecimalInput::Update() {
+	const int64_t before = number;
+	Window_NumberInput::Update();
+	if (number != before) {
+		number = std::clamp(number, min_tenths, max_tenths);
+		Refresh();
+	}
 }

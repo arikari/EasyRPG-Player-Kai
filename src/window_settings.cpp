@@ -219,7 +219,7 @@ void Window_Settings::AddOption(const Param& param,
 
 template <typename T, typename Action>
 void Window_Settings::AddOption(const RangeConfigParam<T>& param,
-		Action&& action
+		Action&& action, int input_decimal_places
 	) {
 	if (!param.IsOptionVisible()) {
 		return;
@@ -236,6 +236,7 @@ void Window_Settings::AddOption(const RangeConfigParam<T>& param,
 	if constexpr (std::is_floating_point_v<T>) {
 		opt.step_value = 0.1;
 	}
+	opt.input_decimal_places = input_decimal_places;
 	if (!param.IsLocked()) {
 		opt.action = std::forward<Action>(action);
 	}
@@ -665,8 +666,8 @@ void Window_Settings::RefreshInput() {
 	AddOption(cfg.gamepad_swap_ab_and_xy, [&cfg](){ cfg.gamepad_swap_ab_and_xy.Toggle(); Input::ResetTriggerKeys(); });
 	AddOption(cfg.gamepad_swap_analog, [&cfg](){ cfg.gamepad_swap_analog.Toggle(); Input::ResetTriggerKeys(); });
 	AddOption(cfg.gamepad_swap_dpad_with_buttons, [&cfg](){ cfg.gamepad_swap_dpad_with_buttons.Toggle(); Input::ResetTriggerKeys(); });
-	AddOption(cfg.speed_modifier_a, [this, &cfg](){ cfg.speed_modifier_a.Set(GetCurrentOption().current_value); });
-	AddOption(cfg.speed_modifier_b, [this, &cfg](){ cfg.speed_modifier_b.Set(GetCurrentOption().current_value); });
+	AddOption(cfg.speed_modifier_a, [this, &cfg](){ cfg.speed_modifier_a.Set(GetCurrentOption().current_value); }, 1);
+	AddOption(cfg.speed_modifier_b, [this, &cfg](){ cfg.speed_modifier_b.Set(GetCurrentOption().current_value); }, 1);
 }
 
 void Window_Settings::RefreshButtonCategory() {

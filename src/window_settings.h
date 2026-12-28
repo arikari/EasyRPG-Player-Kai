@@ -75,6 +75,7 @@ public:
 		double min_value;
 		double max_value;
 		double step_value = 1.0;
+		int input_decimal_places = 0;
 		std::vector<int> options_index;
 		std::vector<std::string> options_text;
 		std::vector<std::string> options_help;
@@ -133,7 +134,7 @@ private:
 
 	template <typename T, typename Action>
 	void AddOption(const RangeConfigParam<T>& p,
-			Action&& action
+			Action&& action, int input_decimal_places = 0
 	);
 
 	template <typename T, typename Action, size_t S>
