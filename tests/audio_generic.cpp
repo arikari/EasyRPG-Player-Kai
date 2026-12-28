@@ -364,6 +364,69 @@ TEST_CASE_FIXTURE(AudioFixture, "Fast-forward threshold keeps 10x audible and mu
 	audio.BGM_Stop();
 }
 
+TEST_CASE_FIXTURE(AudioFixture, "BGM and SE acceleration remain independent") {
+	audio.SetMediaAcceleration({20.0, 10.0});
+	audio.PlayBgm(MakeWavStream("audio-test-ff-independent-bgm.wav", 1000, 2000, sample_rate * 4),
+		100, 100, 0, false, 50);
+	auto se = MakeSe("audio-test-ff-independent-se.wav", 2, 3000, 6000);
+	REQUIRE(se);
+	audio.SE_Play(std::move(se), 100, 100, 50);
+	CHECK_FALSE(Silent(audio.Callback()));
+	audio.SE_Stop();
+	audio.BGM_Stop();
+	audio.SetMediaAcceleration({1.0, 1.0});
+}
+
+TEST_CASE_FIXTURE(AudioFixture, "Muted fast-forward advances loops and resumes audible BGM") {
+	const int frames = std::max(block_frames * 2, sample_rate / 20);
+	audio.SetMediaAcceleration({20.0, 1.0});
+	audio.PlayBgm(MakeWavStream("audio-test-ff-loop.wav", 1000, 2000, frames),
+		100, 100, 0, false, 50);
+	for (int i = 0; i < 16; ++i) {
+		CHECK(Silent(audio.Callback()));
+	}
+	CHECK(audio.BGM_PlayedOnce());
+	const int paused_ticks = audio.BGM_GetTicks();
+	audio.BGM_Pause();
+	CHECK(Silent(audio.Callback()));
+	CHECK(audio.BGM_GetTicks() == paused_ticks);
+	audio.BGM_Resume();
+	for (int i = 0; i < 2; ++i) {
+		CHECK(Silent(audio.Callback()));
+	}
+
+	audio.SetMediaAcceleration({1.0, 1.0});
+	bool audible = false;
+	for (int i = 0; i < 8; ++i) {
+		audible |= !Silent(audio.Callback());
+	}
+	CHECK(audible);
+	audio.BGM_Stop();
+}
+
+TEST_CASE_FIXTURE(AudioFixture, "Silent BGM advances decode position at the media speed") {
+	const int frames = sample_rate * 10;
+	auto measure = [&](double speed) {
+		audio.SetMediaAcceleration({speed, 1.0});
+		audio.PlayBgm(MakeWavStream("audio-test-ff-silent.wav", 1000, 2000, frames),
+			100, 100, 0, false, 50);
+		for (int i = 0; i < 16; ++i) {
+			const auto pcm = audio.Callback();
+			if (speed > 10.0) {
+				CHECK(Silent(pcm));
+			}
+		}
+		const int ticks = audio.BGM_GetTicks();
+		audio.BGM_Stop();
+		return ticks;
+	};
+
+	const int ticks_1x = measure(1.0);
+	const int ticks_20x = measure(20.0);
+	CHECK(ticks_1x > 0);
+	CHECK(ticks_20x > ticks_1x * 10);
+}
+
 #ifdef USE_AUDIO_RESAMPLER
 TEST_CASE_FIXTURE(AudioFixture, "Accelerated BGM advances its decode position faster") {
 	const std::string name = "audio-test-ff-speed.wav";

@@ -27,6 +27,21 @@ TEST_CASE("Fast-forward media options default off and load from INI") {
 	CHECK(config.player.extra_fast_forward_movie.Get());
 }
 
+TEST_CASE("Fast-forward media options accept Android ini4j formatting") {
+	const std::string ini = "[Player]\n"
+		"ExtraFastForwardBgm = 1\n"
+		"ExtraFastForwardSe = 0\n"
+		"ExtraFastForwardMovie = 1\n";
+	Filesystem_Stream::InputStream stream(
+		new Filesystem_Stream::InputMemoryStreamBuf(std::vector<uint8_t>(ini.begin(), ini.end())), "config.ini");
+	Game_Config config;
+	config.LoadFromStream(stream);
+
+	CHECK(config.player.extra_fast_forward_bgm.Get());
+	CHECK_FALSE(config.player.extra_fast_forward_se.Get());
+	CHECK(config.player.extra_fast_forward_movie.Get());
+}
+
 TEST_CASE("Fast-forward media options serialize under Player") {
 	Game_ConfigPlayer cfg;
 	REQUIRE(cfg.extra_fast_forward_bgm.Set(true));
