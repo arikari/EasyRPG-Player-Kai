@@ -202,6 +202,11 @@ add_library(${PROJECT_NAME} OBJECT
 	src/game_netplay.cpp
 	src/game_netplay.h
 	src/netplay_rollback.h
+	src/netplay_party_commands.h
+	src/netplay_v2_catalog.h
+	src/netplay_v2_commands.h
+	src/netplay_party_timeline.h
+	src/netplay_party_transport.h
 	src/game_config_game.h
 	src/game_constants.h
 	src/game_constants.cpp
@@ -652,7 +657,8 @@ if(APPLE AND NOT IOS AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvOS")
 endif()
 
 if(PLAYER_TARGET_PLATFORM STREQUAL "Web")
-	target_sources(${PROJECT_NAME} PRIVATE src/platform/emscripten/ui.cpp src/platform/emscripten/ui.h
+	target_sources(${PROJECT_NAME} PRIVATE src/netplay_party_web.cpp
+		src/platform/emscripten/ui.cpp src/platform/emscripten/ui.h
 		src/platform/emscripten/audio.cpp src/platform/emscripten/audio.h)
 	target_compile_definitions(${PROJECT_NAME} PUBLIC PLAYER_WEB=1)
 elseif(PLAYER_TARGET_PLATFORM STREQUAL "SDL3")
@@ -925,6 +931,7 @@ if(WIN32)
 	target_compile_definitions(${PROJECT_NAME} PUBLIC SUPPORT_MOVIES=1 HAVE_DIRECTSHOW=1)
 	target_sources(${PROJECT_NAME} PRIVATE
 		src/netplay_lan.cpp
+		src/netplay_party_lan.cpp
 		src/netplay_lan.h
 		src/registry.cpp
 		src/platform/windows/utils.cpp
