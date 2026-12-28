@@ -32,6 +32,9 @@ public:
 
 	virtual bool Open(std::string_view path, std::string& error_message) = 0;
 	virtual void Update(const Rect& dst_rect) = 0;
+	virtual void SetPlaybackRate(double rate, bool mute_audio) { (void)rate; (void)mute_audio; }
+	virtual double GetAppliedPlaybackRate() const { return 1.0; }
+	virtual bool IsAudioMuted() const { return false; }
 	virtual void Stop() = 0;
 	virtual bool IsPlaying() const = 0;
 	virtual bool HasError() const;
