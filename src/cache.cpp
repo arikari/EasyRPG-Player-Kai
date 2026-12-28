@@ -366,14 +366,6 @@ namespace {
 		return LoadBitmap<T>(f, s.transparent, extra_flags);
 	}
 
-bool IsPlayerThemeContext() {
-#ifndef __ANDROID__
-	return !Scene::Find(Scene::Title) && !Scene::Find(Scene::Map) && !Scene::Find(Scene::Battle);
-#else
-	return false;
-#endif
-}
-
 BitmapRef LoadThemeSystemBitmap(std::string_view filename, bool transparent, uint32_t extra_flags) {
 	const auto key = MakeHashKey("ThemeSystem", filename, transparent, extra_flags);
 	auto it = cache.find(key);
@@ -756,7 +748,7 @@ BitmapRef Cache::SysBlack() {
 
 BitmapRef Cache::SystemOrBlack(bool bg_preserve_transparent_color, bool allow_theme) {
 #ifndef __ANDROID__
-	if (allow_theme && !theme_system_name.empty() && IsPlayerThemeContext()) {
+	if (allow_theme && !theme_system_name.empty() && Scene::IsPlayerThemeContext()) {
 		if (auto theme = Cache::ThemeSystem(bg_preserve_transparent_color)) {
 			return theme;
 		}

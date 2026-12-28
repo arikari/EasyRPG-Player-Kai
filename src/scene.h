@@ -194,6 +194,13 @@ public:
 	 */
 	static std::shared_ptr<Scene> Find(SceneType type);
 
+	/**
+	 * Returns true when the active scene stack consists only of EasyRPG Player
+	 * chrome scenes (logo, game browser, pre-game settings and language UI).
+	 * Used to keep an external System theme out of the game itself.
+	 */
+	static bool IsPlayerThemeContext();
+
 	// Don't write to the following values directly when you want to change
 	// the scene! Use Push and Pop instead!
 
