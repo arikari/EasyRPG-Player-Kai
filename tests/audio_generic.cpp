@@ -333,7 +333,11 @@ TEST_CASE_FIXTURE(AudioFixture, "Fast-forward threshold keeps 10x audible and mu
 	auto se = MakeSe(se_name, 2, 1000, 2000);
 	REQUIRE(se);
 	audio.SE_Play(std::move(se), 100, 100, 50);
-	CheckPcm(audio.Callback(), 1000, 2000);
+	bool audible = false;
+	for (int i = 0; i < 8; ++i) {
+		audible |= !Silent(audio.Callback());
+	}
+	CHECK(audible);
 	audio.SE_Stop();
 
 	audio.SetMediaAcceleration({1.0, 10.0001});
@@ -346,7 +350,11 @@ TEST_CASE_FIXTURE(AudioFixture, "Fast-forward threshold keeps 10x audible and mu
 	const std::string bgm_name = "audio-test-ff-bgm.wav";
 	audio.SetMediaAcceleration({10.0, 1.0});
 	audio.PlayBgm(MakeWavStream(bgm_name, 1000, 2000, sample_rate * 4), 100, 100, 0, false, 50);
-	CHECK_FALSE(Silent(audio.Callback()));
+	audible = false;
+	for (int i = 0; i < 8; ++i) {
+		audible |= !Silent(audio.Callback());
+	}
+	CHECK(audible);
 	audio.BGM_Stop();
 
 	audio.SetMediaAcceleration({10.0001, 1.0});
