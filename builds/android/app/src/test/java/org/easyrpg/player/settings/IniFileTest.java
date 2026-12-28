@@ -22,7 +22,9 @@ public class IniFileTest {
                 + "ExtraFastForwardBgm=1\n"
                 + "ExtraFastForwardSe=0\n"
                 + "ExtraFastForwardMovie=1\n"
-                + "UnknownPlayerKey=keep\n";
+                + "UnknownPlayerKey=keep\n"
+                + "[Input]\n"
+                + "SpeedModifierA=43.8\n";
             Files.write(path, config.getBytes(StandardCharsets.UTF_8));
 
             IniFile ini = new IniFile(path.toFile());
@@ -35,6 +37,12 @@ public class IniFileTest {
             assertTrue(reloaded.getBoolean("Player", "ExtraFastForwardMovie", false));
             assertEquals("keep", reloaded.getString("Player", "UnknownPlayerKey", ""));
             assertFalse(reloaded.getBoolean("Video", "Fullscreen", true));
+            assertEquals(43.8, reloaded.input.getDouble("SpeedModifierA", 3.0), 0.0001);
+
+            reloaded.input.set("SpeedModifierA", "12.7");
+            assertTrue(reloaded.save());
+            IniFile fractional = new IniFile(path.toFile());
+            assertEquals(12.7, fractional.input.getDouble("SpeedModifierA", 3.0), 0.0001);
         } finally {
             Files.deleteIfExists(path);
         }
