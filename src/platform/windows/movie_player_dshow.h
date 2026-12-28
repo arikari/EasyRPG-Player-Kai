@@ -27,6 +27,9 @@ public:
 
 	bool Open(std::string_view path, std::string& error_message) override;
 	void Update(const Rect& dst_rect) override;
+	void SetPlaybackRate(double rate, bool mute_audio) override;
+	double GetAppliedPlaybackRate() const override;
+	bool IsAudioMuted() const override;
 	void Stop() override;
 	bool IsPlaying() const override;
 	int GetNativeWidth() const override;
@@ -37,6 +40,7 @@ private:
 	void ApplyRect(const Rect& dst_rect);
 	void PollEvents();
 	bool CheckWindowAvailable(std::string& error_message);
+	void ApplyPlaybackRate();
 
 	struct Impl;
 	std::unique_ptr<Impl> impl;

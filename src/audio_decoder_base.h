@@ -55,6 +55,7 @@ public:
 	 */
 	static float AdjustVolume(float volume);
 
+
 	virtual ~AudioDecoderBase() = default;
 
 	/** Sample format */
@@ -67,6 +68,9 @@ public:
 		U32,
 		F32
 	};
+
+	/** Return bytes per sample for the given sample format. */
+	static int GetSamplesizeForFormat(Format format);
 
 	/**
 	 * Writes 'size' bytes in the specified buffer. The data matches the format
@@ -257,6 +261,24 @@ public:
 	 * @return true if pitch was set, false otherwise
 	 */
 	virtual bool SetPitch(int pitch);
+
+	/**
+	 * Sets the playback speed multiplier independently from pitch.
+	 * Returns true when the decoder handles the speed itself; otherwise an
+	 * outer resampler must apply it.
+	 */
+	virtual bool SetPlaybackSpeed(double speed);
+
+	/**
+	 * Advances the source decode position by media_delta without producing
+	 * resampled/mixed output. The argument is already scaled by acceleration.
+	 */
+	virtual void AdvanceSilent(std::chrono::microseconds media_delta);
+
+	/**
+	 * Reset any resampler history after leaving silent decode mode.
+	 */
+	virtual void ResetResamplingState();
 
 	/**
 	 * Tells the current stream position. The value is implementation

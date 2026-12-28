@@ -42,6 +42,7 @@
 #include "baseui.h"
 #include "filefinder.h"
 #include "movie_player.h"
+#include "game_clock.h"
 #ifdef EMSCRIPTEN
 #  include "async_handler.h"
 #endif
@@ -320,6 +321,8 @@ bool Game_Screen::OpenMovie(std::string movie_path) {
 		return false;
 	}
 
+	UpdateMoviePlaybackState();
+
 	std::string error_message;
 #ifdef HAVE_ANDROID_MOVIE_PLAYER
 	// Document-provider resources need the game filesystem stream.
@@ -333,6 +336,10 @@ bool Game_Screen::OpenMovie(std::string movie_path) {
 
 	Output::Debug("Playing movie: {} pos=({}, {}) size=({}x{}) source={}",
 		movie_filename, movie_pos_x, movie_pos_y, movie_res_x, movie_res_y, movie_path);
+	// Re-apply the playback state after Open(): some backends only accept a
+	// playback rate once their graph/decoder is running.
+	movie_requested_rate = 1.0;
+	movie_requested_muted = false;
 	UpdateMovie();
 	return movie_player->IsPlaying();
 }
@@ -508,8 +515,24 @@ void Game_Screen::UpdateScreenEffects() {
 			data.shake_continuous);
 }
 
+void Game_Screen::UpdateMoviePlaybackState() {
+	if (!movie_player) {
+		return;
+	}
+
+	const bool enabled = Player::player_config.extra_fast_forward_movie.Get();
+	const double rate = enabled ? Player::GetMediaAccelerationSpeed() : 1.0;
+	const bool muted = enabled && rate > 10.0;
+	if (std::abs(rate - movie_requested_rate) > 1e-9 || muted != movie_requested_muted) {
+		movie_player->SetPlaybackRate(rate, muted);
+		movie_requested_rate = rate;
+		movie_requested_muted = muted;
+	}
+}
+
 void Game_Screen::UpdateMovie() {
 	if (movie_player) {
+		UpdateMoviePlaybackState();
 		movie_player->Update(GetMovieOutputRect());
 		if (!movie_player->IsPlaying()) {
 			if (movie_player->HasError()) {
@@ -526,6 +549,8 @@ void Game_Screen::StopMovie(bool finished) {
 		movie_player.reset();
 	}
 
+	movie_requested_rate = 1.0;
+	movie_requested_muted = false;
 	movie_finished = finished;
 #ifdef EMSCRIPTEN
 	movie_pending = false;

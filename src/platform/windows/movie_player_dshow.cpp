@@ -24,6 +24,7 @@
 #include <dshow.h>
 
 #include "baseui.h"
+#include "output.h"
 #include "utils.h"
 
 namespace {
@@ -48,7 +49,17 @@ struct DirectShowMoviePlayer::Impl {
 	IMediaEventEx* media_event = nullptr;
 	IVideoWindow* video_window = nullptr;
 	IBasicVideo* basic_video = nullptr;
+	IMediaSeeking* media_seeking = nullptr;
+	IBasicAudio* basic_audio = nullptr;
 	HWND parent_window = nullptr;
+	double requested_rate = 1.0;
+	double applied_rate = 1.0;
+	bool requested_mute = false;
+	bool audio_muted = false;
+	bool rate_unsupported = false;
+	bool warned_rate_unsupported = false;
+	bool warned_mute_unsupported = false;
+	long saved_volume = 0;
 	Rect last_rect = {};
 	int native_width = 0;
 	int native_height = 0;
@@ -128,6 +139,8 @@ bool DirectShowMoviePlayer::Open(std::string_view path, std::string& error_messa
 
 	impl->graph->QueryInterface(IID_IVideoWindow, reinterpret_cast<void**>(&impl->video_window));
 	impl->graph->QueryInterface(IID_IBasicVideo, reinterpret_cast<void**>(&impl->basic_video));
+	impl->graph->QueryInterface(IID_IMediaSeeking, reinterpret_cast<void**>(&impl->media_seeking));
+	impl->graph->QueryInterface(IID_IBasicAudio, reinterpret_cast<void**>(&impl->basic_audio));
 
 	hr = impl->graph->RenderFile(wide_path.c_str(), nullptr);
 	if (FAILED(hr)) {
@@ -153,6 +166,8 @@ bool DirectShowMoviePlayer::Open(std::string_view path, std::string& error_messa
 		impl->video_window->put_WindowStyle(WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN);
 		impl->video_window->put_MessageDrain(reinterpret_cast<OAHWND>(impl->parent_window));
 	}
+
+	ApplyPlaybackRate();
 
 	hr = impl->media_control->Run();
 	if (FAILED(hr)) {
@@ -223,6 +238,10 @@ void DirectShowMoviePlayer::Update(const Rect& dst_rect) {
 }
 
 void DirectShowMoviePlayer::ResetGraph() {
+	if (impl->audio_muted && impl->basic_audio) {
+		impl->basic_audio->put_Volume(impl->saved_volume);
+	}
+	impl->audio_muted = false;
 	if (impl->media_control) {
 		impl->media_control->Stop();
 	}
@@ -233,6 +252,8 @@ void DirectShowMoviePlayer::ResetGraph() {
 		impl->video_window->put_Owner(0);
 	}
 
+	SafeRelease(impl->media_seeking);
+	SafeRelease(impl->basic_audio);
 	SafeRelease(impl->basic_video);
 	SafeRelease(impl->video_window);
 	SafeRelease(impl->media_event);
@@ -244,6 +265,122 @@ void DirectShowMoviePlayer::ResetGraph() {
 	impl->native_width = 0;
 	impl->native_height = 0;
 	impl->playing = false;
+	impl->applied_rate = 1.0;
+	impl->rate_unsupported = false;
+	impl->warned_rate_unsupported = false;
+	impl->warned_mute_unsupported = false;
+	impl->saved_volume = 0;
+}
+
+void DirectShowMoviePlayer::SetPlaybackRate(double rate, bool mute_audio) {
+	impl->requested_rate = std::max(0.01, rate);
+	impl->requested_mute = mute_audio;
+	ApplyPlaybackRate();
+}
+
+void DirectShowMoviePlayer::ApplyPlaybackRate() {
+	if (!impl->media_control) {
+		return;
+	}
+
+	auto unmute = [&]() {
+		if (impl->audio_muted) {
+			if (impl->basic_audio) {
+				impl->basic_audio->put_Volume(impl->saved_volume);
+			}
+			impl->audio_muted = false;
+		}
+	};
+
+	if (impl->rate_unsupported) {
+		unmute();
+		impl->applied_rate = 1.0;
+		return;
+	}
+
+	const double requested = std::max(0.01, impl->requested_rate);
+	if (requested <= 1.0 && impl->applied_rate != 1.0) {
+		if (impl->media_seeking) {
+			impl->media_seeking->SetRate(1.0);
+		}
+		impl->applied_rate = 1.0;
+		unmute();
+		return;
+	}
+
+	if (requested <= 1.0) {
+		impl->applied_rate = 1.0;
+		unmute();
+		return;
+	}
+
+	if (!impl->media_seeking) {
+		impl->rate_unsupported = true;
+		impl->applied_rate = 1.0;
+		unmute();
+		if (!impl->warned_rate_unsupported) {
+			Output::Warning("Movie playback rate is unavailable for this DirectShow graph");
+			impl->warned_rate_unsupported = true;
+		}
+		return;
+	}
+
+	const HRESULT hr = impl->media_seeking->SetRate(requested);
+	if (FAILED(hr)) {
+		impl->rate_unsupported = true;
+		if (impl->applied_rate != 1.0) {
+			impl->media_seeking->SetRate(1.0);
+		}
+		impl->applied_rate = 1.0;
+		unmute();
+		if (!impl->warned_rate_unsupported) {
+			Output::Warning("DirectShow movie playback rate {} is unsupported; keeping 1x", requested);
+			impl->warned_rate_unsupported = true;
+		}
+		return;
+	}
+
+	impl->applied_rate = requested;
+	if (requested > 10.0 && impl->requested_mute) {
+		if (!impl->basic_audio) {
+			impl->media_seeking->SetRate(1.0);
+			impl->applied_rate = 1.0;
+			unmute();
+			if (!impl->warned_mute_unsupported) {
+				Output::Warning("DirectShow movie audio cannot be muted; keeping 1x playback");
+				impl->warned_mute_unsupported = true;
+			}
+			return;
+		}
+
+		if (!impl->audio_muted) {
+			long volume = 0;
+			if (FAILED(impl->basic_audio->get_Volume(&volume))) {
+				volume = 0;
+			}
+			impl->saved_volume = volume;
+			if (FAILED(impl->basic_audio->put_Volume(-10000))) {
+				impl->media_seeking->SetRate(1.0);
+				impl->applied_rate = 1.0;
+				if (!impl->warned_mute_unsupported) {
+					Output::Warning("DirectShow movie audio mute failed; keeping 1x playback");
+					impl->warned_mute_unsupported = true;
+				}
+				return;
+			}
+			impl->audio_muted = true;
+		}
+	} else {
+		unmute();
+	}
+}
+
+double DirectShowMoviePlayer::GetAppliedPlaybackRate() const {
+	return impl->applied_rate;
+}
+
+bool DirectShowMoviePlayer::IsAudioMuted() const {
+	return impl->audio_muted;
 }
 
 void DirectShowMoviePlayer::Stop() {

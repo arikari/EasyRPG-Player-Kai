@@ -3,6 +3,7 @@
  * filesystem callbacks and bounded native audio/video consumers.
  */
 #include <errno.h>
+#include <limits.h>
 #include <math.h>
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -29,6 +30,10 @@ static uint8_t *pixels, *samples;
 static unsigned int pixel_capacity, sample_capacity;
 static int active = -1, draining;
 static double origin, next_time[2];
+static double movie_duration_value;
+static double drop_before = -1.0;
+static double decoded_video_time = -1.0;
+static int audio_enabled = 1;
 static char error_message[256];
 #ifndef __EMSCRIPTEN__
 static AVIOContext *custom_io;
@@ -75,6 +80,10 @@ EMSCRIPTEN_KEEPALIVE void movie_close(void) {
   active = -1;
   draining = audio_rate = 0;
   audio_format = -1;
+  movie_duration_value = 0.0;
+  drop_before = -1.0;
+  decoded_video_time = -1.0;
+  audio_enabled = 1;
 }
 
 EMSCRIPTEN_KEEPALIVE int movie_open(const char *path) {
@@ -100,6 +109,16 @@ EMSCRIPTEN_KEEPALIVE int movie_open(const char *path) {
   result = avformat_find_stream_info(format, NULL);
   if (result < 0) return fail(result, "Read movie streams");
   origin = format->start_time == AV_NOPTS_VALUE ? 0 : (double)format->start_time / AV_TIME_BASE;
+  if (format->duration != AV_NOPTS_VALUE && format->duration > 0) {
+    movie_duration_value = (double)format->duration / AV_TIME_BASE;
+  } else {
+    for (unsigned i = 0; i < format->nb_streams; ++i) {
+      AVStream *stream = format->streams[i];
+      if (stream->duration != AV_NOPTS_VALUE && stream->duration > 0 && stream->time_base.den > 0) {
+        movie_duration_value = fmax(movie_duration_value, (double)stream->duration * av_q2d(stream->time_base));
+      }
+    }
+  }
   for (int i = 0; i < 2; ++i) {
     enum AVMediaType type = i == 0 ? AVMEDIA_TYPE_VIDEO : AVMEDIA_TYPE_AUDIO;
     streams[i] = av_find_best_stream(format, type, -1, -1, NULL, 0);
@@ -124,6 +143,60 @@ EMSCRIPTEN_KEEPALIVE int movie_open(const char *path) {
   return 0;
 }
 
+EMSCRIPTEN_KEEPALIVE double movie_duration(void) {
+  return movie_duration_value;
+}
+
+EMSCRIPTEN_KEEPALIVE void movie_set_audio_enabled(int enabled) {
+  audio_enabled = enabled ? 1 : 0;
+  if (!audio_enabled) {
+    if (active == 1) active = -1;
+    if (decoders[1]) avcodec_flush_buffers(decoders[1]);
+  }
+  swr_free(&resample);
+  audio_format = -1;
+  audio_rate = 0;
+  av_channel_layout_uninit(&audio_layout);
+}
+
+EMSCRIPTEN_KEEPALIVE void movie_set_drop_before(double seconds) {
+  drop_before = seconds >= 0.0 ? seconds : -1.0;
+}
+
+EMSCRIPTEN_KEEPALIVE int movie_seek_time(double target_seconds) {
+  if (!format || streams[0] < 0) return fail(AVERROR(EINVAL), "Seek movie");
+  if (!isfinite(target_seconds)) return fail(AVERROR(EINVAL), "Seek time");
+  if (target_seconds < 0.0) target_seconds = 0.0;
+  if (movie_duration_value > 0.0 && target_seconds > movie_duration_value) target_seconds = movie_duration_value;
+
+  int result = av_seek_frame(format, -1,
+    (int64_t)llround((target_seconds + origin) * AV_TIME_BASE), AVSEEK_FLAG_BACKWARD);
+  if (result < 0) {
+    AVStream *video = format->streams[streams[0]];
+    int64_t timestamp = (int64_t)llround((origin + target_seconds) / av_q2d(video->time_base));
+    if (video->start_time != AV_NOPTS_VALUE && timestamp < video->start_time)
+      timestamp = video->start_time;
+    result = av_seek_frame(format, streams[0], timestamp, AVSEEK_FLAG_BACKWARD);
+  }
+  if (result < 0) return fail(result, "Seek movie");
+
+  for (int i = 0; i < 2; ++i) {
+    if (decoders[i]) avcodec_flush_buffers(decoders[i]);
+  }
+  if (frame) av_frame_unref(frame);
+  active = -1;
+  draining = 0;
+  next_time[0] = target_seconds;
+  next_time[1] = target_seconds;
+  drop_before = target_seconds;
+  decoded_video_time = -1.0;
+  swr_free(&resample);
+  audio_format = -1;
+  audio_rate = 0;
+  av_channel_layout_uninit(&audio_layout);
+  return 0;
+}
+
 static int output_frame(int kind) {
   AVStream *stream = format->streams[streams[kind]];
   double time = next_time[kind];
@@ -135,6 +208,15 @@ static int output_frame(int kind) {
     if (frame->width <= 0 || frame->height <= 0 ||
         (int64_t)frame->width * frame->height > 4096 * 2160)
       return fail(AVERROR_INVALIDDATA, "Movie exceeds 4096x2160 pixel budget");
+    AVRational rate = av_guess_frame_rate(format, stream, frame);
+    double duration = frame->duration > 0 ? frame->duration * av_q2d(stream->time_base) :
+      (rate.num > 0 && rate.den > 0 ? av_q2d(av_inv_q(rate)) : 1.0 / 30);
+    const double frame_end = time + duration;
+    next_time[0] = frame_end;
+    decoded_video_time = frame_end;
+    // Keep the frame that covers drop_before (the target media time), and
+    // only discard frames that end before it.
+    if (drop_before >= 0.0 && frame_end <= drop_before) return 0;
     int size = av_image_get_buffer_size(AV_PIX_FMT_RGBA, frame->width, frame->height, 1);
     if (size < 0) return fail(size, "Video size");
     av_fast_malloc(&pixels, &pixel_capacity, size);
@@ -147,15 +229,15 @@ static int output_frame(int kind) {
     int result = sws_scale(scale, (const uint8_t * const *)frame->data, frame->linesize,
       0, frame->height, destination, strides);
     if (result < 0) return fail(result, "Convert video");
-    AVRational rate = av_guess_frame_rate(format, stream, frame);
-    double duration = frame->duration > 0 ? frame->duration * av_q2d(stream->time_base) :
-      (rate.num > 0 && rate.den > 0 ? av_q2d(av_inv_q(rate)) : 1.0 / 30);
-    next_time[0] = time + duration;
     movie_video(pixels, size, frame->width, frame->height, time, duration);
   } else {
+    if (!audio_enabled) return 0;
     if (frame->sample_rate <= 0 || frame->sample_rate > 192000 ||
         frame->nb_samples <= 0 || frame->nb_samples > 192000)
       return fail(AVERROR_INVALIDDATA, "Invalid audio frame");
+    const double frame_duration = (double)frame->nb_samples / frame->sample_rate;
+    next_time[1] = time + frame_duration;
+    if (drop_before >= 0.0 && time + frame_duration <= drop_before) return 0;
     if (!resample || audio_rate != frame->sample_rate || audio_format != frame->format ||
         av_channel_layout_compare(&audio_layout, &frame->ch_layout)) {
       swr_free(&resample);
@@ -184,16 +266,20 @@ static int output_frame(int kind) {
   return 1;
 }
 
-// At most one decoded frame per call. The host supplies backpressure.
-EMSCRIPTEN_KEEPALIVE int movie_step(void) {
+static int movie_step_budget_impl(int max_steps) {
+  if (max_steps <= 0) max_steps = 1;
+  int steps = 0;
   for (;;) {
+    if (steps >= max_steps) return steps;
+    ++steps;
     if (active >= 0) {
       int result = avcodec_receive_frame(decoders[active], frame);
       if (result >= 0) {
         result = output_frame(active);
         av_frame_unref(frame);
-        if (!result) continue;
-        return result;
+        if (result < 0) return result;
+        if (result > 0) return steps;
+        continue;
       }
       if (result != AVERROR(EAGAIN) && result != AVERROR_EOF) return fail(result, "Decode frame");
       active = -1;
@@ -201,7 +287,7 @@ EMSCRIPTEN_KEEPALIVE int movie_step(void) {
     if (draining) {
       if (draining > 2) return 0;
       int kind = draining++ - 1;
-      if (!decoders[kind]) continue;
+      if (!decoders[kind] || (kind == 1 && !audio_enabled)) continue;
       int result = avcodec_send_packet(decoders[kind], NULL);
       if (result < 0 && result != AVERROR_EOF) return fail(result, "Drain decoder");
       active = kind;
@@ -211,10 +297,32 @@ EMSCRIPTEN_KEEPALIVE int movie_step(void) {
     if (result == AVERROR_EOF) { draining = 1; continue; }
     if (result < 0) return fail(result, "Read movie packet");
     int kind = packet->stream_index == streams[0] ? 0 : packet->stream_index == streams[1] ? 1 : -1;
+    if (kind == 1 && !audio_enabled) {
+      av_packet_unref(packet);
+      continue;
+    }
     if (kind >= 0) result = avcodec_send_packet(decoders[kind], packet);
     av_packet_unref(packet);
     if (kind < 0) continue;
     if (result < 0) return fail(result, "Decode packet");
     active = kind;
   }
+}
+
+// At most one decoded frame per call. The host supplies backpressure.
+EMSCRIPTEN_KEEPALIVE int movie_step(void) {
+  int result = movie_step_budget_impl(INT_MAX);
+  if (result < 0) return result;
+  return result == 0 ? 0 : 1;
+}
+
+// Android uses a bounded work budget so keyframe seek/frame dropping cannot
+// block the game thread for an unbounded number of decoded frames. Returns
+// the number of decode steps consumed (positive), 0 at EOF, or -1 on error.
+EMSCRIPTEN_KEEPALIVE int movie_step_budget(int max_steps) {
+  return movie_step_budget_impl(max_steps);
+}
+
+EMSCRIPTEN_KEEPALIVE double movie_video_progress(void) {
+  return decoded_video_time;
 }

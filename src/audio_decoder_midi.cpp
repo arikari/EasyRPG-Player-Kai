@@ -178,7 +178,7 @@ void AudioDecoderMidi::Pause() {
 void AudioDecoderMidi::Resume() {
 	paused = false;
 	for (int i = 0; i < 16; i++) {
-		uint32_t msg = midimsg_volume(i, static_cast<uint8_t>(channel_volumes[i] * volume * global_volume));
+		uint32_t msg = midimsg_volume(i, static_cast<uint8_t>(channel_volumes[i] * OutputVolume() * global_volume));
 		mididec->SendMidiMessage(msg);
 	}
 }
@@ -199,7 +199,7 @@ void AudioDecoderMidi::SetVolume(int new_volume) {
 
 	volume = static_cast<float>(new_volume) / 100.0f;
 	for (int i = 0; i < 16; i++) {
-		uint32_t msg = midimsg_volume(i, static_cast<uint8_t>(channel_volumes[i] * volume * global_volume));
+		uint32_t msg = midimsg_volume(i, static_cast<uint8_t>(channel_volumes[i] * OutputVolume() * global_volume));
 		mididec->SendMidiMessage(msg);
 	}
 
@@ -269,7 +269,7 @@ void AudioDecoderMidi::Update(std::chrono::microseconds delta) {
 		volume = Utils::Clamp<float>(volume + delta_volume_step, 0.0f, 1.0f);
 		ApplyLogVolume();
 		for (int i = 0; i < 16; i++) {
-			uint32_t msg = midimsg_volume(i, static_cast<uint8_t>(channel_volumes[i] * volume * global_volume));
+			uint32_t msg = midimsg_volume(i, static_cast<uint8_t>(channel_volumes[i] * OutputVolume() * global_volume));
 			mididec->SendMidiMessage(msg);
 		}
 		last_fade_mtime = mtime;
@@ -284,12 +284,13 @@ void AudioDecoderMidi::UpdateMidi(std::chrono::microseconds delta) {
 		return;
 	}
 
-	mtime += std::chrono::microseconds(static_cast<int>(delta.count() * pitch / 100));
+	const double time_scale = static_cast<double>(pitch) / 100.0 * playback_speed;
+	mtime += std::chrono::microseconds(static_cast<int64_t>(std::llround(delta.count() * time_scale)));
 
 	if (Audio().BGM_GetGlobalVolume() / 100.0f != global_volume) {
 		global_volume = Audio().BGM_GetGlobalVolume() / 100.0f;
 		for (int i = 0; i < 16; i++) {
-			uint32_t msg = midimsg_volume(i, static_cast<uint8_t>(channel_volumes[i] * volume * global_volume));
+			uint32_t msg = midimsg_volume(i, static_cast<uint8_t>(channel_volumes[i] * OutputVolume() * global_volume));
 			mididec->SendMidiMessage(msg);
 		}
 	}
@@ -326,6 +327,35 @@ bool AudioDecoderMidi::SetPitch(int pitch) {
 	return true;
 }
 
+bool AudioDecoderMidi::SetPlaybackSpeed(double speed) {
+	playback_speed = std::max(0.01, speed);
+	return true;
+}
+
+void AudioDecoderMidi::SetOutputMuted(bool muted) {
+	if (output_muted == muted) {
+		return;
+	}
+	output_muted = muted;
+	for (int i = 0; i < 16; i++) {
+		uint32_t msg = midimsg_volume(i, static_cast<uint8_t>(channel_volumes[i] * OutputVolume() * global_volume));
+		mididec->SendMidiMessage(msg);
+	}
+}
+
+void AudioDecoderMidi::AdvanceSilent(std::chrono::microseconds media_delta) {
+	if (paused || loops_to_end || media_delta.count() <= 0) {
+		return;
+	}
+	// media_delta already contains the acceleration multiplier. Temporarily
+	// suppress the audible tempo multiplier while the base implementation
+	// feeds/advances the MIDI decoder and discards its PCM output.
+	const double saved_speed = playback_speed;
+	playback_speed = 1.0;
+	AudioDecoderBase::AdvanceSilent(media_delta);
+	playback_speed = saved_speed;
+}
+
 int AudioDecoderMidi::GetTicks() const {
 	assert(!tempo.empty());
 
@@ -352,9 +382,10 @@ int AudioDecoderMidi::FillBuffer(uint8_t* buffer, int length) {
 	}
 
 	if (!mididec->SupportsMidiMessages()) {
-		// Fast path for WildMidi as it does not care about messages
-		float delta = (float)(length / bytes_per_sample) / (frequency * 100.0f / pitch);
-		mtime += std::chrono::microseconds(static_cast<int>(delta * 1'000'000));
+		// Fast path for synths that consume events directly instead of MIDI messages.
+		double delta = static_cast<double>(length / bytes_per_sample) / (frequency * 100.0 / pitch);
+		delta *= playback_speed;
+		mtime += std::chrono::microseconds(static_cast<int64_t>(std::llround(delta * 1'000'000.0)));
 		seq->play(mtime, this);
 		return mididec->FillBuffer(buffer, length);
 	}
@@ -367,8 +398,9 @@ int AudioDecoderMidi::FillBuffer(uint8_t* buffer, int length) {
 	while (samples_max > 0) {
 		// Process MIDI messages
 		size_t samples = std::min(samples_per_play, samples_max);
-		float delta = (float)samples / (frequency * 100.0f / pitch);
-		mtime += std::chrono::microseconds(static_cast<int>(delta * 1'000'000));
+		double delta = static_cast<double>(samples) / (frequency * 100.0 / pitch);
+		delta *= playback_speed;
+		mtime += std::chrono::microseconds(static_cast<int64_t>(std::llround(delta * 1'000'000.0)));
 		seq->play(mtime, this);
 
 		// Write audio samples
@@ -405,7 +437,7 @@ void AudioDecoderMidi::midi_message(int, uint_least32_t message) {
 		// Adjust channel volume
 		channel_volumes[channel] = value2;
 		// Send the modified volume to midiout
-		message = midimsg_volume(channel, static_cast<uint8_t>(value2 * volume * global_volume));
+		message = midimsg_volume(channel, static_cast<uint8_t>(value2 * OutputVolume() * global_volume));
 	} else if (event_type == midi_event_control_change && value1 == midi_control_pan) {
 		midi_requested_channel_pans[channel] = value2;
 		message = midimsg_pan(channel, ChannelPan(value2));

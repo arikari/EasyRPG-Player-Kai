@@ -213,6 +213,8 @@ private:
 	int movie_res_x;
 	int movie_res_y;
 	bool movie_finished = false;
+	double movie_requested_rate = 1.0;
+	bool movie_requested_muted = false;
 #ifdef EMSCRIPTEN
 	bool movie_pending = false;
 #endif
@@ -227,6 +229,7 @@ protected:
 	void UpdateSandstorm();
 	void UpdateScreenEffects();
 	void UpdateMovie();
+	void UpdateMoviePlaybackState();
 	void UpdateWeather();
 	void UpdateFog(int dx, int dy);
 	void OnWeatherChanged();

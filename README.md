@@ -26,6 +26,12 @@ EasyRPG Player - Kai 的非官方改版。
 - `ExtraHideManiacLogs`：隐藏 Maniac 相关日志
 - `ExtraForceTestPlay`：强制启用 EasyRPG 调试模式
 
+以下媒体加速开关默认关闭，同样写入配置文件的 `[Player]` 段：
+
+- `ExtraFastForwardBgm`：快进时加速 BGM
+- `ExtraFastForwardSe`：快进时加速 SE
+- `ExtraFastForwardMovie`：快进时加速视频（含影片声音）；关闭 `ExtraMoviePlayback` 时该项不可操作
+
 若旧配置已关闭拼音输入法或场景交互高亮，更新后会沿用原设置，可在 `F1 → 追加功能` 中重新开启。
 
 ### 隐藏Maniac相关的错误提示
@@ -78,6 +84,18 @@ Android 可在虚拟按键布局中添加“高亮交互位置（按住）”按
 
 小于 `1.0` 时会作为减速使用，例如 `0.1` 表示十分之一速度。
 
+### 快进媒体加速
+
+可在 `F1 → 追加功能` 分别启用 BGM、SE、视频（含影片内嵌声音）的快进加速，三项互不依赖且默认关闭。配置键分别为 `ExtraFastForwardBgm`、`ExtraFastForwardSe`、`ExtraFastForwardMovie`，均位于 `[Player]` 段。
+
+媒体有效倍率按实际仿真速度计算，并包含 Maniac 目标帧率：
+
+```text
+media_speed = max(1.0, fast_forward_factor × target_game_fps / 60)
+```
+
+`10.0×` 及以下可听并按倍率加速；严格大于 `10.0×` 时静音，但仍按同一媒体时间推进。BGM 静默期间不会经过重采样/混音输出，循环次数、位置与淡入淡出继续推进，恢复可听时重建重采样状态；SE 在静音档位不启动。Windows 影片通过 DirectShow 变速与静音，滤镜不支持时回退到 1 倍可听播放。Android 影片在可听档位使用 SDL3 音频频率比加速，在高倍率静音档位关闭音频解码并使用关键帧定位、有界丢帧和有界每帧解码预算。网联对局强制 1 倍游戏速度时，媒体也保持 1 倍可听播放。
+
 ### 兼容视频播放
 
 兼容RPG Maker事件中的播放视频功能。  
@@ -88,7 +106,7 @@ Web 版优先使用浏览器原生视频播放，失败时按需加载精简的 
 支持 AVI 中的 DivX/Xvid、Microsoft Video 1、Cinepak、Indeo 3、Motion JPEG，
 以及 MPEG-1/2 等旧格式。解码器不包含编码器或转码流程，在独立 Worker 中逐帧解码，直接读取本地 Blob 切片；无需修改原游戏资源。
 Web 还会查找 `.mpeg`、`.mp4`、`.webm`、`.ogv` 和 `.mov`。
-具体范围、内存限制和构建方法见[Web 视频说明](docs/web-movies.md)。Android 尚未实现对应的视频播放后端。
+具体范围、内存限制和构建方法见[Web 视频说明](docs/web-movies.md)。Windows 使用 DirectShow 播放视频，Android 通过内置 FFmpeg 解码桥接播放事件影片并使用 SDL3 输出音频。
 
 ### 输入式解谜自动选项化
 

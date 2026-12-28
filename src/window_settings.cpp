@@ -472,6 +472,10 @@ void Window_Settings::RefreshExtra() {
 	});
 	AddOption(cfg.extra_mouse_support, [&cfg]() { cfg.extra_mouse_support.Toggle(); });
 	AddOption(cfg.extra_movie_playback, [&cfg]() { cfg.extra_movie_playback.Toggle(); });
+	AddOption(cfg.extra_fast_forward_bgm, [&cfg]() { cfg.extra_fast_forward_bgm.Toggle(); });
+	AddOption(cfg.extra_fast_forward_se, [&cfg]() { cfg.extra_fast_forward_se.Toggle(); });
+	cfg.extra_fast_forward_movie.SetLocked(!cfg.extra_movie_playback.Get());
+	AddOption(cfg.extra_fast_forward_movie, [&cfg]() { cfg.extra_fast_forward_movie.Toggle(); });
 	AddOption(cfg.extra_name_input_choices, [&cfg]() { cfg.extra_name_input_choices.Toggle(); });
 	AddOption(cfg.extra_pinyin_input, [&cfg]() { cfg.extra_pinyin_input.Toggle(); });
 	AddOption(cfg.extra_interaction_highlight, [&cfg]() { cfg.extra_interaction_highlight.Toggle(); });

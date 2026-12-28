@@ -669,6 +669,10 @@ void Player::Resume() {
 	Game_Clock::ResetFrame(Game_Clock::now());
 }
 
+double Player::GetMediaAccelerationSpeed() {
+	return Game_Netplay::InMatch() ? 1.0 : Game_Clock::GetMediaAccelerationSpeed();
+}
+
 void Player::UpdateInput() {
 	// Input Logic:
 	if (Input::IsSystemTriggered(Input::TOGGLE_FPS)) {
@@ -717,6 +721,11 @@ void Player::Update(bool update_scene) {
 		IncFrame();
 	}
 
+	const double media_speed = GetMediaAccelerationSpeed();
+	Audio().SetMediaAcceleration({
+		player_config.extra_fast_forward_bgm.Get() ? media_speed : 1.0,
+		player_config.extra_fast_forward_se.Get() ? media_speed : 1.0
+	});
 	Audio().Update();
 	Input::Update();
 	if (Scene::instance->type == Scene::Map) {
