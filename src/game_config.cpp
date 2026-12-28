@@ -40,6 +40,7 @@ namespace {
 	std::string config_path;
 	std::string soundfont_path;
 	std::string font_path;
+	std::string system_path;
 
 	struct {
 		bool started = false;
@@ -62,6 +63,9 @@ void Game_ConfigPlayer::Hide() {
 	font1_size.SetOptionVisible(false);
 	font2.SetOptionVisible(false);
 	font2_size.SetOptionVisible(false);
+#endif
+#ifdef __ANDROID__
+	extra_system_theme.SetOptionVisible(false);
 #endif
 	if (automatic_screenshots.IsOptionVisible()) {
 		automatic_screenshots_interval.SetLocked(!automatic_screenshots.Get());
@@ -278,6 +282,24 @@ FilesystemView Game_Config::GetFontFilesystem() {
 	return FileFinder::Root().Create(path);
 }
 
+FilesystemView Game_Config::GetSystemFilesystem() {
+#if defined(__ANDROID__)
+	return {};
+#else
+	std::string path = system_path;
+	if (path.empty()) {
+		path = FileFinder::MakePath(GetGlobalConfigFilesystem().GetFullPath(), "System");
+	}
+
+	if (!FileFinder::Root().MakeDirectory(path, true)) {
+		Output::Warning("Could not create System path {}", path);
+		return {};
+	}
+
+	return FileFinder::Root().Create(path);
+#endif
+}
+
 Filesystem_Stream::OutputStream Game_Config::GetGlobalConfigFileOutput() {
 	auto fs = GetGlobalConfigFilesystem();
 
@@ -435,6 +457,7 @@ std::string Game_Config::GetConfigPath(CmdlineParser& cp) {
 void Game_Config::LoadFromArgs(CmdlineParser& cp) {
 	font_path.clear();
 	soundfont_path.clear();
+	system_path.clear();
 
 	while (!cp.Done()) {
 		CmdlineArg arg;
@@ -577,6 +600,12 @@ void Game_Config::LoadFromArgs(CmdlineParser& cp) {
 			}
 			continue;
 		}
+		if (cp.ParseNext(arg, 1, "--system-path")) {
+			if (arg.NumValues() > 0) {
+				system_path = FileFinder::MakeCanonical(arg.Value(0), 0);
+			}
+			continue;
+		}
 		if (cp.ParseNext(arg, 1, "--log-file")) {
 			if (arg.NumValues() > 0) {
 				logging.path = FileFinder::MakeCanonical(arg.Value(0), 0);
@@ -682,6 +711,7 @@ void Game_Config::LoadFromStream(Filesystem_Stream::InputStream& is) {
 	player.extra_message_history.FromIni(ini);
 	player.extra_mouse_support.FromIni(ini);
 	player.extra_movie_playback.FromIni(ini);
+	player.extra_system_theme.FromIni(ini);
 	player.extra_fast_forward_bgm.FromIni(ini);
 	player.extra_fast_forward_se.FromIni(ini);
 	player.extra_fast_forward_movie.FromIni(ini);
@@ -789,6 +819,7 @@ void Game_Config::WriteToStream(Filesystem_Stream::OutputStream& os) const {
 	player.extra_message_history.ToIni(os);
 	player.extra_mouse_support.ToIni(os);
 	player.extra_movie_playback.ToIni(os);
+	player.extra_system_theme.ToIni(os);
 	player.extra_fast_forward_bgm.ToIni(os);
 	player.extra_fast_forward_se.ToIni(os);
 	player.extra_fast_forward_movie.ToIni(os);

@@ -66,6 +66,12 @@ namespace Cache {
 	BitmapRef Chipset(std::string_view filename);
 	BitmapRef Title(std::string_view filename);
 	BitmapRef System(std::string_view filename, bool bg_preserve_transparent_color = false);
+
+	/**
+	 * Loads the externally configured player theme System graphic.
+	 * Returns nullptr when no theme is configured.
+	 */
+	BitmapRef ThemeSystem(bool bg_preserve_transparent_color = false);
 	BitmapRef System2(std::string_view filename);
 
 	BitmapRef Tile(std::string_view filename, int tile_id);
@@ -87,12 +93,13 @@ namespace Cache {
 	BitmapRef SysBlack();
 
 	/** @return the configured system bitmap, or a default black bitmap if there is no system */
-	BitmapRef SystemOrBlack(bool bg_preserve_transparent_color = false);
+	BitmapRef SystemOrBlack(bool bg_preserve_transparent_color = false, bool allow_theme = true);
 
 	/** @return the configured system2 bitmap, or nullptr if there is no system2 */
 	BitmapRef System2();
 
 	void SetSystemName(std::string filename);
+	void SetThemeSystemName(std::string filename);
 	void SetSystem2Name(std::string filename);
 
 	extern std::vector<uint8_t> exfont_custom;

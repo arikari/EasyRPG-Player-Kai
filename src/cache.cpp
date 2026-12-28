@@ -36,7 +36,9 @@
 #include "map_data.h"
 #include <lcf/data.h>
 #include "game_clock.h"
+#include "game_config.h"
 #include "game_dynrpg.h"
+#include "scene.h"
 #include "translation.h"
 #include "image_png.h"
 
@@ -89,6 +91,7 @@ namespace {
 	std::map<effect_key_type, std::weak_ptr<Bitmap>> cache_effects;
 
 	std::string system_name;
+	std::string theme_system_name;
 
 	std::string system2_name;
 
@@ -362,6 +365,47 @@ namespace {
 		const Spec& s = spec[T];
 		return LoadBitmap<T>(f, s.transparent, extra_flags);
 	}
+
+bool IsPlayerThemeContext() {
+#ifndef __ANDROID__
+	return !Scene::Find(Scene::Title) && !Scene::Find(Scene::Map) && !Scene::Find(Scene::Battle);
+#else
+	return false;
+#endif
+}
+
+BitmapRef LoadThemeSystemBitmap(std::string_view filename, bool transparent, uint32_t extra_flags) {
+	const auto key = MakeHashKey("ThemeSystem", filename, transparent, extra_flags);
+	auto it = cache.find(key);
+	if (it != cache.end()) {
+		it->second.last_access = Game_Clock::GetFrameTime();
+		return it->second.bitmap;
+	}
+
+	BitmapRef bmp;
+	if (!filename.empty()) {
+		auto fs = Game_Config::GetSystemFilesystem();
+		if (fs) {
+			auto is = fs.OpenInputStream(filename);
+			if (is) {
+				const uint32_t flags = Bitmap::Flag_ReadOnly | Bitmap::Flag_System | extra_flags;
+				bmp = Bitmap::Create(std::move(is), true, flags);
+				if (bmp && (bmp->GetWidth() != 160 || bmp->GetHeight() != 80)) {
+					Output::Warning("Invalid System theme dimensions: {} ({}x{})", filename, bmp->GetWidth(), bmp->GetHeight());
+					bmp.reset();
+				}
+			}
+		}
+	}
+
+	if (!bmp) {
+		Output::Warning("Could not load System theme {}, using built-in System", filename);
+		bmp = LoadBitmap<Material::System>(CACHE_DEFAULT_BITMAP, true, extra_flags);
+	}
+
+	return AddToCache(key, bmp);
+}
+
 }
 
 std::vector<uint8_t> Cache::exfont_custom;
@@ -492,6 +536,24 @@ BitmapRef Cache::System(std::string_view file, bool bg_preserve_transparent_colo
 	}
 
 	return LoadBitmap<Material::System>(file, flags);
+}
+
+BitmapRef Cache::ThemeSystem(bool bg_preserve_transparent_color) {
+#ifndef __ANDROID__
+	if (theme_system_name.empty()) {
+		return nullptr;
+	}
+
+	uint32_t flags = 0;
+	if (bg_preserve_transparent_color || Player::IsRPG2k()) {
+		flags = Bitmap::Flag_SystemBgPreserveColor;
+	}
+
+	return LoadThemeSystemBitmap(theme_system_name, true, flags);
+#else
+	(void)bg_preserve_transparent_color;
+	return nullptr;
+#endif
 }
 
 BitmapRef Cache::Exfont() {
@@ -666,6 +728,15 @@ void Cache::SetSystemName(std::string filename) {
 	system_name = std::move(filename);
 }
 
+void Cache::SetThemeSystemName(std::string filename) {
+#ifndef __ANDROID__
+	theme_system_name = std::move(filename);
+	Cache::Invalidate("ThemeSystem");
+#else
+	(void)filename;
+#endif
+}
+
 void Cache::SetSystem2Name(std::string filename) {
 	system2_name = std::move(filename);
 }
@@ -683,7 +754,17 @@ BitmapRef Cache::SysBlack() {
 	return system_black;
 }
 
-BitmapRef Cache::SystemOrBlack(bool bg_preserve_transparent_color) {
+BitmapRef Cache::SystemOrBlack(bool bg_preserve_transparent_color, bool allow_theme) {
+#ifndef __ANDROID__
+	if (allow_theme && !theme_system_name.empty() && IsPlayerThemeContext()) {
+		if (auto theme = Cache::ThemeSystem(bg_preserve_transparent_color)) {
+			return theme;
+		}
+	}
+#else
+	(void)allow_theme;
+#endif
+
 	auto system = Cache::System(bg_preserve_transparent_color);
 	if (system) {
 		return system;
