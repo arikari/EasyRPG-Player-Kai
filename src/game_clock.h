@@ -87,6 +87,13 @@ public:
 	/** @return the speed up or slowdown factor we'll use to run the game. */
 	static float GetGameSpeedFactor();
 
+	/**
+	 * Get the effective media acceleration factor for the current game speed,
+	 * including Maniac target FPS changes. Slower-than-real-time values are
+	 * clamped to 1.0 because media acceleration never slows media playback.
+	 */
+	static double GetMediaAccelerationSpeed();
+
 	/** Get the time of the current frame */
 	static time_point GetFrameTime();
 
@@ -194,6 +201,11 @@ inline void Game_Clock::SetGameSpeedFactor(float s) {
 
 inline float Game_Clock::GetGameSpeedFactor() {
 	return data.speed;
+}
+
+inline double Game_Clock::GetMediaAccelerationSpeed() {
+	const double fps = static_cast<double>(std::max(1, data.target_game_fps));
+	return std::max(1.0, static_cast<double>(data.speed) * fps / DEFAULT_FPS);
 }
 
 #endif
