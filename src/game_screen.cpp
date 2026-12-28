@@ -521,7 +521,7 @@ void Game_Screen::UpdateMoviePlaybackState() {
 	}
 
 	const bool enabled = Player::player_config.extra_fast_forward_movie.Get();
-	const double rate = enabled ? Game_Clock::GetMediaAccelerationSpeed() : 1.0;
+	const double rate = enabled ? Player::GetMediaAccelerationSpeed() : 1.0;
 	const bool muted = enabled && rate > 10.0;
 	if (std::abs(rate - movie_requested_rate) > 1e-9 || muted != movie_requested_muted) {
 		movie_player->SetPlaybackRate(rate, muted);

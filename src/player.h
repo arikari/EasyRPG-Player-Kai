@@ -99,6 +99,12 @@ namespace Player {
 	void UpdateInput();
 
 	/**
+	 * Returns the effective media acceleration factor, or 1.0 while a
+	 * netplay match forces the game clock to normal speed.
+	 */
+	double GetMediaAccelerationSpeed();
+
+	/**
 	 * Renders EasyRPG Player state to the screen
 	 */
 	void Draw();
