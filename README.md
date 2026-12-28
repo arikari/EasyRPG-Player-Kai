@@ -154,6 +154,19 @@ Windows 使用 DirectShow 播放视频，Android 通过内置 FFmpeg 解码桥�
 
 相对上游 `SomiaWhiteRing/EasyRPG-Player-Kai` 的修改如下。
 
+### 快进媒体加速与高倍率静音改造
+
+新增三个默认关闭的独立开关：`ExtraFastForwardBgm`、
+`ExtraFastForwardSe`、`ExtraFastForwardMovie`，分别控制 BGM、SE 与视频
+（含影片声音）的快进加速。
+媒体有效倍率结合快进倍率与 Maniac 目标 FPS 计算，低于 1 倍时钳制为 1 倍。
+倍率不超过 10.0 倍时按实际倍率可听播放；严格大于 10.0 倍时静音。
+BGM 静默期间跳过重采样与混音输出，只推进解码位置并维持循环、Ticks 与淡入淡出
+状态；SE 在静音档位不启动。Windows 影片通过 DirectShow 设置速率与静音，不支持时
+回退到 1 倍可听播放；Android 使用媒体时钟、SDL3 音频频率比、关键帧定位与有界
+丢帧/解码预算，并在静音时关闭音频解码。网联对局强制 1 倍游戏速度时，媒体同样
+保持 1 倍可听播放。
+
 ### PictureAlpha 透明混合
 
 为 Maniac 图片加入 8 位 Alpha 透明混合，默认启用；
