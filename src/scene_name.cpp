@@ -292,7 +292,7 @@ void Scene_Name::RefreshKeyboardHint() {
 	contents->Clear();
 	const std::string lines[] = {
 		ToString(UiTr::Get(system_mode ? "System input mode" : "Keyboard input mode")),
-		ToString(UiTr::Get(system_mode ? "Close the input method to exit" : "Esc to exit  +/- to turn pages"))
+		ToString(UiTr::Get(system_mode ? "Press ESC to exit" : "Esc to exit  +/- to turn pages"))
 	};
 	int y = 0;
 	for (const auto& line: lines) {

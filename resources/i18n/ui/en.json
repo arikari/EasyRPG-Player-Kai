@@ -410,7 +410,7 @@
       "Manual input": "Manual input",
       "System input mode": "System input mode",
       "Keyboard input mode": "Keyboard input mode",
-      "Close the input method to exit": "Close the input method to exit",
+      "Press ESC to exit": "Press ESC to exit",
       "Esc to exit  +/- to turn pages": "Esc to exit  +/- to turn pages"
     },
     "name_input.pinyin": {

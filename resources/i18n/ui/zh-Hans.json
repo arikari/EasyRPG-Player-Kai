@@ -410,7 +410,7 @@
       "Manual input": "主动输入",
       "System input mode": "系统输入模式",
       "Keyboard input mode": "键盘输入模式",
-      "Close the input method to exit": "关闭输入法即可退出",
+      "Press ESC to exit": "按下ESC键退出",
       "Esc to exit  +/- to turn pages": "Esc 退出  +/- 翻页"
     },
     "name_input.pinyin": {

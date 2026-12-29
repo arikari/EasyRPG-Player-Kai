@@ -362,7 +362,7 @@
 	{ "name_input", "Manual input", "Manual input", "主动输入" },
 	{ "name_input", "System input mode", "System input mode", "系统输入模式" },
 	{ "name_input", "Keyboard input mode", "Keyboard input mode", "键盘输入模式" },
-	{ "name_input", "Close the input method to exit", "Close the input method to exit", "关闭输入法即可退出" },
+	{ "name_input", "Press ESC to exit", "Press ESC to exit", "按下ESC键退出" },
 	{ "name_input", "Esc to exit  +/- to turn pages", "Esc to exit  +/- to turn pages", "Esc 退出  +/- 翻页" },
 	{ "name_input.pinyin", "Pinyin:", "Pinyin:", "拼音：" },
 	{ "name_input.pinyin", "Not enough space for the name", "Not enough space for the name", "名字长度已达上限" },
