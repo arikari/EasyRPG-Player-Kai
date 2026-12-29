@@ -45,6 +45,52 @@ namespace {
 	}
 }
 
+std::string EpAndroid::GetSystemLocale() {
+	JNIEnv* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+	if (!env) return {};
+
+	jclass locale_cls = env->FindClass("java/util/Locale");
+	if (!locale_cls) {
+		env->ExceptionClear();
+		return {};
+	}
+
+	jmethodID get_default = env->GetStaticMethodID(locale_cls, "getDefault", "()Ljava/util/Locale;");
+	if (!get_default) {
+		env->ExceptionClear();
+		env->DeleteLocalRef(locale_cls);
+		return {};
+	}
+
+	jobject locale = env->CallStaticObjectMethod(locale_cls, get_default);
+	std::string result;
+	if (locale && !env->ExceptionCheck()) {
+		jclass locale_obj_cls = env->GetObjectClass(locale);
+		jmethodID to_language_tag = locale_obj_cls
+			? env->GetMethodID(locale_obj_cls, "toLanguageTag", "()Ljava/lang/String;")
+			: nullptr;
+		if (to_language_tag) {
+			jstring tag = static_cast<jstring>(env->CallObjectMethod(locale, to_language_tag));
+			if (tag && !env->ExceptionCheck()) {
+				const jsize length = env->GetStringLength(tag);
+				const jchar* chars = env->GetStringChars(tag, nullptr);
+				if (chars) {
+					result = Utils::EncodeUTF(std::u16string(
+						reinterpret_cast<const char16_t*>(chars), static_cast<size_t>(length)));
+					env->ReleaseStringChars(tag, chars);
+				}
+			}
+			if (tag) env->DeleteLocalRef(tag);
+		}
+		if (locale_obj_cls) env->DeleteLocalRef(locale_obj_cls);
+	}
+
+	if (env->ExceptionCheck()) env->ExceptionClear();
+	if (locale) env->DeleteLocalRef(locale);
+	env->DeleteLocalRef(locale_cls);
+	return result;
+}
+
 bool EpAndroid::UseSystemNameInput() {
 	NameInputActivity target;
 	if (!target.cls) return true;

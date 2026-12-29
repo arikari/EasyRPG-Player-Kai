@@ -94,18 +94,19 @@ struct Game_ConfigPlayer {
 	BoolConfigParam settings_autosave{ "Save settings on exit", "Automatically save the settings on exit", "Player", "SettingsAutosave", false };
 	BoolConfigParam settings_in_title{ "Show settings on title screen", "Display settings menu item on the title screen", "Player", "SettingsInTitle", false };
 	BoolConfigParam settings_in_menu{ "Show settings in menu", "Display settings menu item on the menu screen", "Player", "SettingsInMenu", false };
-	BoolConfigParam extra_message_history{ "对话历史记录", "按下~键/鼠标滚轮上滚查看对话历史", "Player", "ExtraMessageHistory", true };
-	BoolConfigParam extra_mouse_support{ "鼠标功能补完", "添加符合Galgame直觉的鼠标支持", "Player", "ExtraMouseSupport", kDefaultExtraMouseSupport };
-	BoolConfigParam extra_movie_playback{ "兼容视频播放", "使用平台内置解码器播放游戏中插入的视频", "Player", "ExtraMoviePlayback", true };
-	PathConfigParam extra_system_theme{ "主题", "选择 EasyRPG Player 界面使用的 System 图像", "Player", "ExtraSystemTheme", "" };
-	BoolConfigParam extra_fast_forward_bgm{ "快进时加速 BGM", "快进时按实际仿真倍率加速背景音乐；倍率超过 10 倍时静音但继续推进播放位置", "Player", "ExtraFastForwardBgm", false };
-	BoolConfigParam extra_fast_forward_se{ "快进时加速 SE", "快进时按实际仿真倍率加速音效；倍率超过 10 倍时静音", "Player", "ExtraFastForwardSe", false };
-	BoolConfigParam extra_fast_forward_movie{ "快进时加速视频（含影片声音）", "快进时按实际仿真倍率加速事件影片及影片声音；倍率超过 10 倍时静音影片声音", "Player", "ExtraFastForwardMovie", false };
-	BoolConfigParam extra_name_input_choices{ "输入解谜选项化", "为输入式解谜提供候选选项", "Player", "ExtraNameInputChoices", true };
-	BoolConfigParam extra_interaction_highlight{ "场景交互高亮", "按住高亮键显示交互位置（默认 E）", "Player", "ExtraInteractionHighlight", true };
-	BoolConfigParam extra_pinyin_input{ "拼音输入法", "为角色名输入界面添加拼音候选输入", "Player", "ExtraPinyinInput", true };
-	BoolConfigParam extra_hide_maniac_logs{ "隐藏Maniac日志", "隐藏 Maniac 相关诊断提示", "Player", "ExtraHideManiacLogs", true };
-	BoolConfigParam extra_force_testplay{ "强制TestPlay", "强制启用EasyRPG的调试模式", "Player", "ExtraForceTestPlay", true };
+	StringConfigParam ui_language{ "UI Language", "Language used by EasyRPG Player's own interface; auto follows the system language", "Player", "UiLanguage", "auto" };
+	BoolConfigParam extra_message_history{ "Message history", "Press ~ or scroll the mouse wheel up to view the message history", "Player", "ExtraMessageHistory", true };
+	BoolConfigParam extra_mouse_support{ "Enhanced mouse support", "Add mouse controls intuitive for visual novel-style games", "Player", "ExtraMouseSupport", kDefaultExtraMouseSupport };
+	BoolConfigParam extra_movie_playback{ "Movie playback compatibility", "Play videos inserted in games using the platform's built-in decoder", "Player", "ExtraMoviePlayback", true };
+	PathConfigParam extra_system_theme{ "Theme", "Select the System graphic used by the EasyRPG Player interface", "Player", "ExtraSystemTheme", "" };
+	BoolConfigParam extra_fast_forward_bgm{ "Fast-forward BGM", "Speed up background music according to the effective simulation rate during fast-forward; mute when the rate exceeds 10x while continuing playback position", "Player", "ExtraFastForwardBgm", false };
+	BoolConfigParam extra_fast_forward_se{ "Fast-forward SE", "Speed up sound effects according to the effective simulation rate during fast-forward; mute when the rate exceeds 10x", "Player", "ExtraFastForwardSe", false };
+	BoolConfigParam extra_fast_forward_movie{ "Fast-forward videos", "Speed up event movies and movie audio according to the effective simulation rate; mute movie audio when the rate exceeds 10x", "Player", "ExtraFastForwardMovie", false };
+	BoolConfigParam extra_name_input_choices{ "Name input choice mode", "Provide candidate choices for name-input puzzles", "Player", "ExtraNameInputChoices", true };
+	BoolConfigParam extra_interaction_highlight{ "Scene interaction highlighting", "Hold the highlight key to show interaction locations (default: E)", "Player", "ExtraInteractionHighlight", true };
+	BoolConfigParam extra_pinyin_input{ "Pinyin input method", "Add Pinyin candidate input to the character name entry screen", "Player", "ExtraPinyinInput", true };
+	BoolConfigParam extra_hide_maniac_logs{ "Hide Maniac logs", "Hide Maniac-related diagnostic messages", "Player", "ExtraHideManiacLogs", true };
+	BoolConfigParam extra_force_testplay{ "Force TestPlay", "Force-enable EasyRPG debug mode", "Player", "ExtraForceTestPlay", true };
 	EnumConfigParam<ConfigEnum::StartupLogos, 3> show_startup_logos{
 		"Startup Logos", "Logos that are displayed on startup", "Player", "StartupLogos", ConfigEnum::StartupLogos::Custom,
 		Utils::MakeSvArray("None", "Custom", "All"),
@@ -170,7 +171,7 @@ struct Game_ConfigAudio {
 	RangeConfigParam<int> sound_volume{ "SFX Volume", "Volume of the sound effects", "Audio", "SoundVolume", 100, 0, 100 };
 	BoolConfigParam fluidsynth_midi { EP_FLUID_NAME " (SF2)", "Play MIDI using SF2 soundfonts", "Audio", "Fluidsynth", true };
 	BoolConfigParam wildmidi_midi { "WildMidi (GUS)", "Play MIDI using GUS patches", "Audio", "WildMidi", true };
-	BoolConfigParam native_midi { "Native MIDI", "Play MIDI through the operating system ", "Audio", "NativeMidi", true };
+	BoolConfigParam native_midi { "Native MIDI", "Play MIDI through the operating system", "Audio", "NativeMidi", true };
 	LockedConfigParam<std::string> fmmidi_midi { "FmMidi", "Play MIDI using the built-in MIDI synthesizer", "[Always ON]" };
 	PathConfigParam soundfont { "Soundfont", "Soundfont to use for " EP_FLUID_NAME, "Audio", "Soundfont", "" };
 
