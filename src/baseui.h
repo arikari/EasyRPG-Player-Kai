@@ -98,6 +98,9 @@ public:
 	 */
 	virtual bool ProcessEvents() = 0;
 
+	/** @return true when this UI backend can receive system IME text input. */
+	virtual bool SupportsTextInput() const { return false; }
+
 	/**
 	 * Cleans video buffer.
 	 */
