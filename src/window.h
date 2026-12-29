@@ -29,6 +29,12 @@
  */
 class Window : public Drawable {
 public:
+	enum class BackgroundMode {
+		Stretch,
+		Tile,
+		None
+	};
+
 	Window(Drawable::Flags flags = Drawable::Flags::Default);
 
 	void Draw(Bitmap& dst) override;
@@ -38,6 +44,8 @@ public:
 	void SetWindowskin(BitmapRef const& nwindowskin);
 	BitmapRef GetContents() const;
 	void SetContents(BitmapRef const& ncontents);
+	BackgroundMode GetBackgroundMode() const;
+	void SetBackgroundMode(BackgroundMode nmode);
 	bool GetStretch() const;
 	void SetStretch(bool nstretch);
 	Rect const& GetCursorRect() const;
@@ -107,7 +115,7 @@ protected:
 	unsigned long ID;
 	FontRef font;
 	BitmapRef windowskin, contents;
-	bool stretch = true;
+	BackgroundMode background_mode = BackgroundMode::Stretch;
 	Rect cursor_rect;
 	bool active = true;
 	bool closing = false;
@@ -177,8 +185,12 @@ inline void Window::SetContents(BitmapRef const& ncontents) {
 	contents->SetFont(font);
 }
 
+inline Window::BackgroundMode Window::GetBackgroundMode() const {
+	return background_mode;
+}
+
 inline bool Window::GetStretch() const {
-	return stretch;
+	return background_mode == BackgroundMode::Stretch;
 }
 
 inline Rect const& Window::GetCursorRect() const {

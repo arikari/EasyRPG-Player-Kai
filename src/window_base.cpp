@@ -25,22 +25,23 @@
 #include "bitmap.h"
 #include "font.h"
 #include "player.h"
+#include "game_config.h"
+#include "scene.h"
 
 Window_Base::Window_Base(int x, int y, int width, int height, Drawable::Flags flags)
 	: Window(flags)
 {
-	SetWindowskin(Cache::SystemOrBlack());
-
 	SetX(x);
 	SetY(y);
 	SetWidth(width);
 	SetHeight(height);
-	SetStretch(Main_Data::game_system->GetMessageStretch() == lcf::rpg::System::Stretch_stretch);
 	SetZ(Priority_Window);
 
 	if (Player::IsRPG2k()) {
 		SetBackgroundPreserveTransparentColor(true);
 	}
+
+	SyncSystemGraphic();
 }
 
 bool Window_Base::InitMovement(int old_x, int old_y, int new_x, int new_y, int duration) {
@@ -65,11 +66,37 @@ bool Window_Base::IsMovementActive() {
 
 void Window_Base::Update() {
 	Window::Update();
-	if (IsSystemGraphicUpdateAllowed()) {
-		SetWindowskin(Cache::SystemOrBlack(GetBackgroundPreserveTransparentColor()));
+	UpdateMovement();
+}
+
+void Window_Base::Draw(Bitmap& dst) {
+	SyncSystemGraphic();
+	Window::Draw(dst);
+}
+
+void Window_Base::SyncSystemGraphic() {
+	if (!IsSystemGraphicUpdateAllowed()) {
+		return;
+	}
+
+	SetWindowskin(Cache::SystemOrBlack(GetBackgroundPreserveTransparentColor()));
+
+	if (Scene::IsPlayerThemeContext()) {
+		switch (Player::player_config.extra_system_theme_pattern.Get()) {
+			case ConfigEnum::ExtraSystemThemePattern::Tile:
+				SetBackgroundMode(BackgroundMode::Tile);
+				break;
+			case ConfigEnum::ExtraSystemThemePattern::None:
+				SetBackgroundMode(BackgroundMode::None);
+				break;
+			case ConfigEnum::ExtraSystemThemePattern::Stretch:
+			default:
+				SetBackgroundMode(BackgroundMode::Stretch);
+				break;
+		}
+	} else {
 		SetStretch(Main_Data::game_system->GetMessageStretch() == lcf::rpg::System::Stretch_stretch);
 	}
-	UpdateMovement();
 }
 
 void Window_Base::UpdateMovement() {

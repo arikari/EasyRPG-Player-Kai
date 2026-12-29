@@ -518,6 +518,10 @@ void Window_Settings::RefreshExtraTheme() {
 	auto& cfg = Player::player_config;
 	const std::string current = Utils::LowerCase(cfg.extra_system_theme.Get());
 
+	AddOption(cfg.extra_system_theme_pattern, [this, &cfg]() {
+		cfg.extra_system_theme_pattern.Set(static_cast<ConfigEnum::ExtraSystemThemePattern>(static_cast<int>(GetCurrentOption().current_value)));
+	});
+
 	AddOption(MenuItem("<Built-in System>", "Use the built-in System graphic", current.empty() ? "[x]" : ""), [this, &cfg]() {
 		cfg.extra_system_theme.Set("");
 		Cache::SetThemeSystemName("");

@@ -82,7 +82,7 @@ void Window::Draw(Bitmap& dst) {
 	}
 
 	if (windowskin) {
-		if (width > 4 && height > 4 && (back_opacity * opacity / 255 > 0)) {
+		if (background_mode != BackgroundMode::None && width > 4 && height > 4 && (back_opacity * opacity / 255 > 0)) {
 			if (background_needs_refresh) RefreshBackground();
 
 			if (animation_frames > 0) {
@@ -205,10 +205,15 @@ void Window::RefreshBackground() {
 
 	BitmapRef bitmap = Bitmap::Create(width, height, background_alpha);
 
-	if (stretch) {
-		bitmap->StretchBlit(*windowskin, Rect(0, 0, 32, 32), 255);
-	} else {
-		bitmap->TiledBlit(Rect(0, 0, 32, 32), *windowskin, bitmap->GetRect(), 255);
+	switch (background_mode) {
+		case BackgroundMode::Stretch:
+			bitmap->StretchBlit(*windowskin, Rect(0, 0, 32, 32), 255);
+			break;
+		case BackgroundMode::Tile:
+			bitmap->TiledBlit(Rect(0, 0, 32, 32), *windowskin, bitmap->GetRect(), 255);
+			break;
+		case BackgroundMode::None:
+			break;
 	}
 
 	background = bitmap;
@@ -362,9 +367,13 @@ void Window::SetWindowskin(BitmapRef const& nwindowskin) {
 	windowskin = nwindowskin;
 }
 
+void Window::SetBackgroundMode(BackgroundMode nmode) {
+	if (background_mode != nmode) background_needs_refresh = true;
+	background_mode = nmode;
+}
+
 void Window::SetStretch(bool nstretch) {
-	if (stretch != nstretch) background_needs_refresh = true;
-	stretch = nstretch;
+	SetBackgroundMode(nstretch ? BackgroundMode::Stretch : BackgroundMode::Tile);
 }
 
 void Window::SetCursorRect(Rect const& ncursor_rect) {

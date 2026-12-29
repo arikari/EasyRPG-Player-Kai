@@ -47,6 +47,7 @@ public:
 	 * Updates the window.
 	 */
 	void Update() override;
+	void Draw(Bitmap& dst) override;
 
 	/**
 	 * Draw helpers.
@@ -84,6 +85,8 @@ public:
 	void UpdateMovement();
 
 protected:
+	void SyncSystemGraphic();
+
 	static Rect GetMessageFaceRect(const Bitmap& faceset);
 	void OnFaceReady(FileRequestResult* result, int face_index, int cx, int cy, bool flip);
 
