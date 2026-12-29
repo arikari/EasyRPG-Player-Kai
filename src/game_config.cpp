@@ -66,6 +66,7 @@ void Game_ConfigPlayer::Hide() {
 #endif
 #ifdef __ANDROID__
 	extra_system_theme.SetOptionVisible(false);
+	extra_system_theme_pattern.SetOptionVisible(false);
 #endif
 	if (automatic_screenshots.IsOptionVisible()) {
 		automatic_screenshots_interval.SetLocked(!automatic_screenshots.Get());
@@ -712,6 +713,7 @@ void Game_Config::LoadFromStream(Filesystem_Stream::InputStream& is) {
 	player.extra_mouse_support.FromIni(ini);
 	player.extra_movie_playback.FromIni(ini);
 	player.extra_system_theme.FromIni(ini);
+	player.extra_system_theme_pattern.FromIni(ini);
 	player.extra_fast_forward_bgm.FromIni(ini);
 	player.extra_fast_forward_se.FromIni(ini);
 	player.extra_fast_forward_movie.FromIni(ini);
@@ -820,6 +822,7 @@ void Game_Config::WriteToStream(Filesystem_Stream::OutputStream& os) const {
 	player.extra_mouse_support.ToIni(os);
 	player.extra_movie_playback.ToIni(os);
 	player.extra_system_theme.ToIni(os);
+	player.extra_system_theme_pattern.ToIni(os);
 	player.extra_fast_forward_bgm.ToIni(os);
 	player.extra_fast_forward_se.ToIni(os);
 	player.extra_fast_forward_movie.ToIni(os);
