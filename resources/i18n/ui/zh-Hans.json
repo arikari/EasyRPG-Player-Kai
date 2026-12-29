@@ -303,6 +303,8 @@
       "Hold the highlight key to show interaction locations (default: E)": "按住高亮键显示交互位置（默认 E）",
       "Pinyin input method": "拼音输入法",
       "Add Pinyin candidate input to the character name entry screen": "为角色名输入界面添加拼音候选输入",
+      "IME input": "IME 输入",
+      "Use the operating system input method for character name entry; enabling this disables the Pinyin input method": "使用操作系统输入法输入角色名；启用后会自动禁用拼音输入法",
       "Hide Maniac logs": "隐藏 Maniac 日志",
       "Hide Maniac-related diagnostic messages": "隐藏 Maniac 相关诊断提示",
       "Force TestPlay": "强制 TestPlay",
@@ -408,7 +410,7 @@
       "Manual input": "主动输入",
       "System input mode": "系统输入模式",
       "Keyboard input mode": "键盘输入模式",
-      "Close the input method to exit": "关闭输入法即可退出",
+      "Press ESC to exit": "按下ESC键退出",
       "Esc to exit  +/- to turn pages": "Esc 退出  +/- 翻页"
     },
     "name_input.pinyin": {
@@ -420,6 +422,7 @@
       "<Done>": "<完成>",
       "SPACE": "空格",
       "Keyboard": "键盘",
+      "IME": "IME",
       "Backspace": "退格",
       "Previous page": "上页",
       "Next page": "下页"

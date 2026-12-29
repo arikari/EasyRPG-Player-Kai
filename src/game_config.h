@@ -91,6 +91,12 @@ namespace ConfigEnum {
 #define EP_FLUID_NAME "FluidSynth"
 #endif
 
+enum class NameInputMode {
+	None,
+	Pinyin,
+	Ime
+};
+
 struct Game_ConfigPlayer {
 #if defined(__ANDROID__)
 	static constexpr bool kDefaultExtraMouseSupport = false;
@@ -120,6 +126,7 @@ struct Game_ConfigPlayer {
 	BoolConfigParam extra_name_input_choices{ "Name input choice mode", "Provide candidate choices for name-input puzzles", "Player", "ExtraNameInputChoices", true };
 	BoolConfigParam extra_interaction_highlight{ "Scene interaction highlighting", "Hold the highlight key to show interaction locations (default: E)", "Player", "ExtraInteractionHighlight", true };
 	BoolConfigParam extra_pinyin_input{ "Pinyin input method", "Add Pinyin candidate input to the character name entry screen", "Player", "ExtraPinyinInput", true };
+	BoolConfigParam extra_ime_input{ "IME input", "Use the operating system input method for character name entry; enabling this disables the Pinyin input method", "Player", "ExtraImeInput", false };
 	BoolConfigParam extra_hide_maniac_logs{ "Hide Maniac logs", "Hide Maniac-related diagnostic messages", "Player", "ExtraHideManiacLogs", true };
 	BoolConfigParam extra_force_testplay{ "Force TestPlay", "Force-enable EasyRPG debug mode", "Player", "ExtraForceTestPlay", true };
 	EnumConfigParam<ConfigEnum::StartupLogos, 3> show_startup_logos{
@@ -145,6 +152,12 @@ struct Game_ConfigPlayer {
 	BoolConfigParam prefer_easyrpg_map_files{ "Prefer EasyRPG map files", "Attempt to load EasyRPG map files (.emu) first and fall back to RPG Maker map files (.lmu)", "Player", "PreferEasyRpgMapFiles", true };
 
 	void Hide();
+
+	/** Enforce that IME input and the built-in Pinyin input are mutually exclusive. */
+	void NormalizeNameInputConfig();
+
+	/** Resolve the effective name input mode for the current platform capability. */
+	NameInputMode GetEffectiveNameInputMode(bool supports_text_input) const;
 };
 
 struct Game_ConfigVideo {

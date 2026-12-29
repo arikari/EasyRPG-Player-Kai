@@ -20,6 +20,7 @@ defaults:
 env:
   TRACKED_BRANCH: my-feature-stable
   WINDOWS_ASSET_NAME: Player.exe
+  WINDOWS_SDL3_ASSET_NAME: Player_SDL3.exe
   WEB_ASSET_NAME: EasyRPG-Player-Kai-nightly-web.zip
   ANDROID_ASSET_NAME: EasyRPG-Player-Kai-nightly-android.apk
   ANDROID_ARM64_ASSET_NAME: EasyRPG-Player-Kai-nightly-android-arm64-v8a.apk
@@ -33,8 +34,10 @@ jobs:
     runs-on: windows-2022
     env:
       BUILD_DIR: build/windows-x64-vs2022-release
+      BUILD_DIR_SDL3: build/windows-x64-vs2022-sdl3-release
       BUILDSCRIPTS_DIR: ${{ github.workspace }}\external\buildscripts
       VCPKG_TRIPLET: x64-windows-static
+      SDL3_VERSION: 3.4.4
       TOOLCHAIN_URL: https://ci.easyrpg.org/downloads/windows/toolchain-windows.zip
 
     steps:
@@ -57,30 +60,64 @@ jobs:
       - name: Restore Windows build cache
         uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
-          path: ${{ env.BUILD_DIR }}
+          path: |
+            ${{ env.BUILD_DIR }}
+            ${{ env.BUILD_DIR_SDL3 }}
           key: easyrpg-windows-build-${{ github.repository }}-${{ runner.os }}-${{ env.VCPKG_TRIPLET }}-${{ github.sha }}
           restore-keys: |
             easyrpg-windows-build-${{ github.repository }}-${{ runner.os }}-${{ env.VCPKG_TRIPLET }}-
 
       - name: Restore source timestamps for Windows incremental build
         run: |
-          $marker = Join-Path $env:BUILD_DIR ".player-cache-commit"
-          $changedSince = if (Test-Path $marker) { Get-Content $marker -Raw } else { "" }
-          .\builds\ci\restore-git-mtime.ps1 -ChangedSince $changedSince.Trim()
+          $markers = @(
+            (Join-Path $env:BUILD_DIR ".player-cache-commit"),
+            (Join-Path $env:BUILD_DIR_SDL3 ".player-cache-commit")
+          )
+          $oldestCommit = ""
+          $oldestTime = [long]::MaxValue
+          foreach ($marker in $markers) {
+            if (-not (Test-Path $marker)) { continue }
+            $commit = (Get-Content $marker -Raw).Trim()
+            if (-not $commit) { continue }
+            $timestamp = git show -s --format=%ct $commit 2>$null
+            if ($LASTEXITCODE -ne 0 -or -not $timestamp) { continue }
+            if ([long]$timestamp -lt $oldestTime) {
+              $oldestTime = [long]$timestamp
+              $oldestCommit = $commit
+            }
+          }
+          .\builds\ci\restore-git-mtime.ps1 -ChangedSince $oldestCommit
 
-      - name: Package Windows nightly artifact
-        id: package
+      - name: Package Windows SDL2 nightly artifact
         run: |
-          .\builds\ci\package-windows-nightly.ps1
-          if ($LASTEXITCODE -ne 0) { throw "Windows package build failed." }
+          .\builds\ci\package-windows-nightly.ps1 `
+            -TargetPlatform SDL2 `
+            -BuildDir "$env:BUILD_DIR" `
+            -WindowsAssetName "$env:WINDOWS_ASSET_NAME"
+          if ($LASTEXITCODE -ne 0) { throw "Windows SDL2 package build failed." }
           New-Item -ItemType Directory -Force -Path $env:BUILD_DIR | Out-Null
-          git rev-parse HEAD | Set-Content -NoNewline (Join-Path $env:BUILD_DIR ".player-cache-commit")
+          git rev-parse HEAD | Set-Content -NoNewline `
+            (Join-Path $env:BUILD_DIR ".player-cache-commit")
 
-      - name: Upload Windows artifact
+      - name: Package Windows SDL3 nightly artifact
+        run: |
+          .\builds\ci\package-windows-nightly.ps1 `
+            -TargetPlatform SDL3 `
+            -Sdl3Version "$env:SDL3_VERSION" `
+            -BuildDir "$env:BUILD_DIR_SDL3" `
+            -WindowsAssetName "$env:WINDOWS_SDL3_ASSET_NAME"
+          if ($LASTEXITCODE -ne 0) { throw "Windows SDL3 package build failed." }
+          New-Item -ItemType Directory -Force -Path $env:BUILD_DIR_SDL3 | Out-Null
+          git rev-parse HEAD | Set-Content -NoNewline `
+            (Join-Path $env:BUILD_DIR_SDL3 ".player-cache-commit")
+
+      - name: Upload Windows artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nightly-windows
-          path: build/artifacts/${{ env.WINDOWS_ASSET_NAME }}
+          path: |
+            build/artifacts/${{ env.WINDOWS_ASSET_NAME }}
+            build/artifacts/${{ env.WINDOWS_SDL3_ASSET_NAME }}
           if-no-files-found: error
 
   web:
@@ -221,6 +258,7 @@ jobs:
             --branch "$TRACKED_BRANCH" --project 'EasyRPG Player Kai' \
             --nightly-only \
             --assets "$RUNNER_TEMP/release-assets/$WINDOWS_ASSET_NAME" \
+              "$RUNNER_TEMP/release-assets/$WINDOWS_SDL3_ASSET_NAME" \
               "$RUNNER_TEMP/release-assets/$WEB_ASSET_NAME" \
               "$RUNNER_TEMP/release-assets/$ANDROID_ASSET_NAME" \
               "$RUNNER_TEMP/release-assets/$ANDROID_ARM64_ASSET_NAME" \

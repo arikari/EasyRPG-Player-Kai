@@ -41,17 +41,29 @@ public:
 	void Set(std::string text);
 	bool TrySet(std::string text);
 	bool Append(std::string_view text);
+	bool AppendCommitted(std::string_view text, bool& truncated);
+	void SetComposition(std::string text, int cursor = -1);
+	void SetInputCursorVisible(bool visible);
 	void Erase();
 	const std::string& Get() const;
+	const std::string& GetComposition() const;
+	int GetInputCursorX() const;
 
 	void Update() override;
 
 protected:
 	std::string name;
+	std::string composition;
+	int composition_cursor = -1;
+	bool input_cursor_visible = false;
 };
 
 inline const std::string& Window_Name::Get() const {
 	return name;
+}
+
+inline const std::string& Window_Name::GetComposition() const {
+	return composition;
 }
 
 #endif

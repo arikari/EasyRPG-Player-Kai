@@ -303,6 +303,8 @@
       "Hold the highlight key to show interaction locations (default: E)": "Hold the highlight key to show interaction locations (default: E)",
       "Pinyin input method": "Pinyin input method",
       "Add Pinyin candidate input to the character name entry screen": "Add Pinyin candidate input to the character name entry screen",
+      "IME input": "IME input",
+      "Use the operating system input method for character name entry; enabling this disables the Pinyin input method": "Use the operating system input method for character name entry; enabling this disables the Pinyin input method",
       "Hide Maniac logs": "Hide Maniac logs",
       "Hide Maniac-related diagnostic messages": "Hide Maniac-related diagnostic messages",
       "Force TestPlay": "Force TestPlay",
@@ -408,7 +410,7 @@
       "Manual input": "Manual input",
       "System input mode": "System input mode",
       "Keyboard input mode": "Keyboard input mode",
-      "Close the input method to exit": "Close the input method to exit",
+      "Press ESC to exit": "Press ESC to exit",
       "Esc to exit  +/- to turn pages": "Esc to exit  +/- to turn pages"
     },
     "name_input.pinyin": {
@@ -420,6 +422,7 @@
       "<Done>": "<Done>",
       "SPACE": "SPACE",
       "Keyboard": "Keyboard",
+      "IME": "IME",
       "Backspace": "Backspace",
       "Previous page": "Previous page",
       "Next page": "Next page"

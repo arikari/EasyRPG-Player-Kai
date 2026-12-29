@@ -56,6 +56,22 @@ namespace {
 #endif
 }
 
+void Game_ConfigPlayer::NormalizeNameInputConfig() {
+	if (extra_ime_input.Get()) {
+		extra_pinyin_input.Set(false);
+	}
+}
+
+NameInputMode Game_ConfigPlayer::GetEffectiveNameInputMode(bool supports_text_input) const {
+	if (supports_text_input && extra_ime_input.Get()) {
+		return NameInputMode::Ime;
+	}
+	if (extra_pinyin_input.Get()) {
+		return NameInputMode::Pinyin;
+	}
+	return NameInputMode::None;
+}
+
 void Game_ConfigPlayer::Hide() {
 #if !defined(HAVE_FREETYPE) || defined(__ANDROID__)
 	// FIXME (Android): URI encoded SAF paths are not supported
@@ -722,6 +738,8 @@ void Game_Config::LoadFromStream(Filesystem_Stream::InputStream& is) {
 	player.extra_name_input_choices.FromIni(ini);
 	player.extra_interaction_highlight.FromIni(ini);
 	player.extra_pinyin_input.FromIni(ini);
+	player.extra_ime_input.FromIni(ini);
+	player.NormalizeNameInputConfig();
 	player.extra_hide_maniac_logs.FromIni(ini);
 	player.extra_force_testplay.FromIni(ini);
 	player.lang_select_on_start.FromIni(ini);
@@ -831,7 +849,14 @@ void Game_Config::WriteToStream(Filesystem_Stream::OutputStream& os) const {
 	player.extra_fast_forward_movie.ToIni(os);
 	player.extra_name_input_choices.ToIni(os);
 	player.extra_interaction_highlight.ToIni(os);
-	player.extra_pinyin_input.ToIni(os);
+	{
+		auto pinyin_config = player.extra_pinyin_input;
+		if (player.extra_ime_input.Get()) {
+			pinyin_config.Set(false);
+		}
+		pinyin_config.ToIni(os);
+	}
+	player.extra_ime_input.ToIni(os);
 	player.extra_hide_maniac_logs.ToIni(os);
 	player.extra_force_testplay.ToIni(os);
 	player.lang_select_on_start.ToIni(os);

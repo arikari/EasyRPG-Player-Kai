@@ -25,6 +25,7 @@
 #include "system.h"
 
 #include <array>
+#include <deque>
 #include <SDL.h>
 
 extern "C" {
@@ -70,6 +71,11 @@ public:
 	void SetTitle(const std::string &title) override;
 	bool ShowCursor(bool flag) override;
 	bool ProcessEvents() override;
+	bool SupportsTextInput() const override;
+	void StartTextInput(const Rect& window_rect) override;
+	void StopTextInput() override;
+	void SetTextInputRect(const Rect& window_rect) override;
+	bool PollTextInput(TextInputEvent& event) override;
 	bool HasInputFocus() const override;
 	bool IsJoystickAvailable() const override;
 	bool ConfirmManiacFileOutput() override;
@@ -132,6 +138,7 @@ private:
 	 */
 	void ResetKeys();
 	void WaitForFocus();
+	void PushTextInputEvent(TextInputEvent event);
 
 	void RequestVideoMode(int width, int height, int zoom, bool fullscreen, bool vsync);
 
@@ -155,6 +162,10 @@ private:
 	} window = {};
 
 	uint32_t texture_format = SDL_PIXELFORMAT_UNKNOWN;
+
+	std::deque<TextInputEvent> text_input_events;
+	bool text_input_active = false;
+	Rect text_input_rect;
 
 #ifdef SUPPORT_AUDIO
 	std::unique_ptr<AudioInterface> audio_;

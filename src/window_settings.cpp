@@ -508,7 +508,18 @@ void Window_Settings::RefreshExtra() {
 	AddOption(MenuItem(UiTr::Get("Theme"), UiTr::Get("Select the System graphic used by the EasyRPG Player interface"), ""), [this]() { Push(eExtraTheme); });
 #endif
 	AddOption(cfg.extra_name_input_choices, [&cfg]() { cfg.extra_name_input_choices.Toggle(); });
-	AddOption(cfg.extra_pinyin_input, [&cfg]() { cfg.extra_pinyin_input.Toggle(); });
+	AddOption(cfg.extra_pinyin_input, [&cfg]() {
+		if (cfg.extra_pinyin_input.Toggle()) {
+			cfg.extra_ime_input.Set(false);
+		}
+	});
+	if (DisplayUi && DisplayUi->SupportsTextInput()) {
+		AddOption(cfg.extra_ime_input, [&cfg]() {
+			if (cfg.extra_ime_input.Toggle()) {
+				cfg.extra_pinyin_input.Set(false);
+			}
+		});
+	}
 	AddOption(cfg.extra_interaction_highlight, [&cfg]() { cfg.extra_interaction_highlight.Toggle(); });
 	AddOption(cfg.extra_hide_maniac_logs, [&cfg]() { cfg.extra_hide_maniac_logs.Toggle(); });
 	AddOption(cfg.extra_force_testplay, [&cfg]() {

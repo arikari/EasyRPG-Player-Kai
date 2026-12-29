@@ -4,7 +4,9 @@ param(
 	[string] $VcpkgTriplet = $(if ($env:VCPKG_TRIPLET) { $env:VCPKG_TRIPLET } else { "x64-windows-static" }),
 	[string] $ToolchainUrl = $(if ($env:TOOLCHAIN_URL) { $env:TOOLCHAIN_URL } else { "https://ci.easyrpg.org/downloads/windows/toolchain-windows.zip" }),
 	[string] $ArtifactDir = $(if ($env:ARTIFACT_DIR) { $env:ARTIFACT_DIR } else { "build/artifacts" }),
-	[string] $WindowsAssetName = $(if ($env:WINDOWS_ASSET_NAME) { $env:WINDOWS_ASSET_NAME } else { "Player.exe" })
+	[string] $WindowsAssetName = $(if ($env:WINDOWS_ASSET_NAME) { $env:WINDOWS_ASSET_NAME } else { "Player.exe" }),
+	[ValidateSet("SDL2", "SDL3")] [string] $TargetPlatform = $(if ($env:WINDOWS_TARGET_PLATFORM) { $env:WINDOWS_TARGET_PLATFORM } else { "SDL2" }),
+	[string] $Sdl3Version = $(if ($env:SDL3_VERSION) { $env:SDL3_VERSION } else { "3.4.4" })
 )
 
 $ErrorActionPreference = "Stop"
@@ -72,25 +74,55 @@ if (-not (Test-Path $toolchainFile)) {
 if (-not (Test-Path $tripletDir)) {
 	throw "Missing vcpkg triplet directory: $tripletDir"
 }
-if (-not (Test-Path (Join-Path $tripletDir "share\sdl2\SDL2Config.cmake"))) {
-	throw "Missing SDL2 package in vcpkg triplet: $tripletDir"
+$sdl2Config = Join-Path $tripletDir "share\sdl2\SDL2Config.cmake"
+$sdl3Dir = Join-Path $tripletDir "share\sdl3"
+$sdl3Config = Join-Path $sdl3Dir "SDL3Config.cmake"
+
+if ($TargetPlatform -eq "SDL2") {
+	if (-not (Test-Path $sdl2Config)) {
+		throw "Missing SDL2 package in vcpkg triplet: $tripletDir"
+	}
+} else {
+	if (-not (Test-Path $sdl3Config)) {
+		throw "Missing SDL3 package in vcpkg triplet: $tripletDir"
+	}
+	$versionFile = Join-Path $sdl3Dir "SDL3ConfigVersion.cmake"
+	if (-not (Test-Path $versionFile)) {
+		throw "Missing SDL3 version metadata: $versionFile"
+	}
+	$versionMatch = Select-String -LiteralPath $versionFile -Pattern 'set\(PACKAGE_VERSION "([^"]+)"\)' |
+		Select-Object -First 1
+	if (-not $versionMatch) {
+		throw "Unable to read SDL3 version from: $versionFile"
+	}
+	$installedSdl3 = $versionMatch.Matches[0].Groups[1].Value
+	if ($installedSdl3 -ne $Sdl3Version) {
+		throw "Expected SDL3 $Sdl3Version but found $installedSdl3 in: $sdl3Dir"
+	}
 }
 
 Get-ChildItem (Join-Path $BuildscriptsDir "windows\vcpkg\installed") -Directory |
 	Select-Object -ExpandProperty Name
 
-Write-Host "==> Configuring Windows build"
+Write-Host "==> Configuring Windows $TargetPlatform build"
 $versionSuffix = "(nightly, $(Get-Date -AsUTC -Format 'yyyy-MM-dd'))"
-$versionArg = "-DPLAYER_VERSION_APPEND=$versionSuffix"
-$tripletArg = "-DVCPKG_TARGET_TRIPLET=$VcpkgTriplet"
-$configureOutput = & $cmakePath -S $repoRoot -B $BuildDir `
-	-G "Visual Studio 17 2022" -A x64 `
-	-DCMAKE_BUILD_TYPE=Release `
-	-DCMAKE_TOOLCHAIN_FILE="$toolchainFile" `
-	$tripletArg `
-	-DPLAYER_BUILD_LIBLCF=ON `
-	-DPLAYER_ENABLE_TESTS=OFF `
-	$versionArg 2>&1
+$configureArgs = @(
+	"-S", $repoRoot,
+	"-B", $BuildDir,
+	"-G", "Visual Studio 17 2022",
+	"-A", "x64",
+	"-DCMAKE_BUILD_TYPE=Release",
+	"-DCMAKE_TOOLCHAIN_FILE=$toolchainFile",
+	"-DVCPKG_TARGET_TRIPLET=$VcpkgTriplet",
+	"-DPLAYER_BUILD_LIBLCF=ON",
+	"-DPLAYER_ENABLE_TESTS=OFF",
+	"-DPLAYER_TARGET_PLATFORM=$TargetPlatform",
+	"-DPLAYER_VERSION_APPEND=$versionSuffix"
+)
+if ($TargetPlatform -eq "SDL3") {
+	$configureArgs += "-DSDL3_DIR=$($sdl3Dir.Replace('\', '/'))"
+}
+$configureOutput = & $cmakePath @configureArgs 2>&1
 $configureExit = $LASTEXITCODE
 
 $configureOutput | ForEach-Object { $_ }
@@ -106,13 +138,13 @@ if ($configureExit -ne 0) {
 	exit $configureExit
 }
 
-Write-Host "==> Building Windows executable"
+Write-Host "==> Building Windows $TargetPlatform executable"
 & $cmakePath --build $BuildDir --config Release --parallel
 if ($LASTEXITCODE -ne 0) {
 	exit $LASTEXITCODE
 }
 
-Write-Host "==> Verifying Windows executable"
+Write-Host "==> Verifying Windows $TargetPlatform executable"
 $exePath = Join-Path $BuildDir "Release\Player.exe"
 if (-not (Test-Path $exePath)) {
 	throw "Missing build output: $exePath"
@@ -126,7 +158,7 @@ if ($dlls) {
 
 & $exePath --version
 
-Write-Host "==> Staging Windows artifact"
+Write-Host "==> Staging Windows $TargetPlatform artifact"
 New-Item -ItemType Directory -Force -Path $ArtifactDir | Out-Null
 $assetPath = Join-Path $ArtifactDir $WindowsAssetName
 Copy-Item $exePath -Destination $assetPath -Force

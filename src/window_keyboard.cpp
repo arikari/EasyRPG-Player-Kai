@@ -29,6 +29,7 @@ const char* const Window_Keyboard::DONE = "<Done>";
 const char* const Window_Keyboard::SPACE = "SPACE";
 const char* const Window_Keyboard::NEXT_PAGE = "<Page>";
 const char* const Window_Keyboard::KEYBOARD_INPUT = "__keyboard_input__";
+const char* const Window_Keyboard::IME_INPUT = "__ime_input__";
 const char* const Window_Keyboard::ERASE = "__erase__";
 const char* const Window_Keyboard::PREVIOUS_CANDIDATES = "__previous_candidates__";
 const char* const Window_Keyboard::NEXT_CANDIDATES = "__next_candidates__";
@@ -213,6 +214,12 @@ Keyboard_Layout Window_Keyboard::layouts[Window_Keyboard::MODE_END] = {
 			{},
 			{ "" ,  "" ,  "" ,  "" ,  "" ,  "" , NEXT_PAGE, "", DONE}
 		}
+	},
+	{
+		"<IME>",
+		{
+			{IME_INPUT, "", "", "", "", "", NEXT_PAGE, "", DONE}
+		}
 	}
 };
 
@@ -244,7 +251,8 @@ void Window_Keyboard::SetMode(Window_Keyboard::Mode nmode, Window_Keyboard::Mode
 	next_mode = nnext_mode;
 	row = last_row ? GetRowCount() - 1 : std::min(row, GetRowCount() - 1);
 	EnsureValidSelection();
-	const int new_height = mode == Pinyin ? GetRowCount() * row_spacing + 16 : normal_height;
+	const bool compact = mode == Pinyin || mode == Ime;
+	const int new_height = compact ? GetRowCount() * row_spacing + 16 : normal_height;
 	if (height != new_height) {
 		SetHeight(new_height);
 		SetContents(Bitmap::Create(width - 16, height - 16));
@@ -269,6 +277,7 @@ std::string const& Window_Keyboard::GetKey(int row, int col) const {
 std::string Window_Keyboard::GetDisplayKey(int row, int col) const {
 	const std::string& key = GetKey(row, col);
 	if (key == KEYBOARD_INPUT) return ToString(UiTr::Get("Keyboard"));
+	if (key == IME_INPUT) return ToString(UiTr::Get("IME"));
 	if (key == ERASE) return ToString(UiTr::Get("Backspace"));
 	if (key == PREVIOUS_CANDIDATES) return ToString(UiTr::Get("Previous page"));
 	if (key == NEXT_CANDIDATES) return ToString(UiTr::Get("Next page"));
@@ -282,7 +291,13 @@ std::string const& Window_Keyboard::GetSelected() const {
 }
 
 int Window_Keyboard::GetRowCount() const {
-	return mode == Pinyin ? 6 : row_max;
+	if (mode == Pinyin) {
+		return 6;
+	}
+	if (mode == Ime) {
+		return 1;
+	}
+	return row_max;
 }
 
 void Window_Keyboard::EnsureValidSelection() {

@@ -39,6 +39,18 @@
 struct AudioInterface;
 #endif
 
+struct TextInputEvent {
+	enum class Type {
+		Editing,
+		Commit,
+	};
+
+	Type type = Type::Editing;
+	std::string text;
+	/** Codepoint index where new typing is inserted; -1 means the end of the text. */
+	int cursor = -1;
+};
+
 /**
  * BaseUi base abstract class.
  */
@@ -97,6 +109,21 @@ public:
 	 * @return When false requests an immediate Player shutdown
 	 */
 	virtual bool ProcessEvents() = 0;
+
+	/** @return true when this UI backend can receive system IME text input. */
+	virtual bool SupportsTextInput() const { return false; }
+
+	/** Activate system text input and clear any stale events. */
+	virtual void StartTextInput(const Rect& /*window_rect*/) {}
+
+	/** Deactivate system text input and clear any pending events. */
+	virtual void StopTextInput() {}
+
+	/** Update the candidate window anchor in window client coordinates. */
+	virtual void SetTextInputRect(const Rect& /*window_rect*/) {}
+
+	/** Poll one pending text input event. Returns false when no event is queued. */
+	virtual bool PollTextInput(TextInputEvent& /*event*/) { return false; }
 
 	/**
 	 * Cleans video buffer.

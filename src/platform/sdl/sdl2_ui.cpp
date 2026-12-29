@@ -175,6 +175,9 @@ Sdl2Ui::Sdl2Ui(long width, long height, const Game_Config& cfg) : BaseUi(cfg)
 	SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT, "#canvas");
 #endif
 
+	SDL_SetHint(SDL_HINT_IME_SHOW_UI, "1");
+	SDL_SetHint(SDL_HINT_IME_INTERNAL_EDITING, "0");
+
 	if (SDL_Init(SDL_INIT_VIDEO) < 0) {
 		Output::Error("Couldn't initialize SDL.\n{}\n", SDL_GetError());
 	}
@@ -211,6 +214,10 @@ Sdl2Ui::Sdl2Ui(long width, long height, const Game_Config& cfg) : BaseUi(cfg)
 }
 
 Sdl2Ui::~Sdl2Ui() {
+	if (text_input_active) {
+		SDL_StopTextInput();
+		text_input_active = false;
+	}
 	if (sdl_joystick) {
 		SDL_JoystickClose(sdl_joystick);
 	}
@@ -677,6 +684,64 @@ bool Sdl2Ui::ProcessEvents() {
 	return true;
 }
 
+bool Sdl2Ui::SupportsTextInput() const {
+#if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__) && (defined(_WIN32) || defined(__linux__) || defined(__APPLE__))
+	return true;
+#else
+	return false;
+#endif
+}
+
+void Sdl2Ui::PushTextInputEvent(TextInputEvent event) {
+	static constexpr size_t kMaxEvents = 64;
+	static constexpr size_t kMaxTextBytes = 4096;
+
+	if (event.text.size() > kMaxTextBytes) {
+		return;
+	}
+	if (text_input_events.size() >= kMaxEvents) {
+		text_input_events.pop_front();
+	}
+	text_input_events.push_back(std::move(event));
+}
+
+void Sdl2Ui::StartTextInput(const Rect& window_rect) {
+	text_input_events.clear();
+	text_input_active = true;
+	text_input_rect = window_rect;
+	SDL_StartTextInput();
+	SetTextInputRect(window_rect);
+}
+
+void Sdl2Ui::StopTextInput() {
+	text_input_active = false;
+	SDL_StopTextInput();
+	text_input_events.clear();
+}
+
+void Sdl2Ui::SetTextInputRect(const Rect& window_rect) {
+	text_input_rect = window_rect;
+	if (!text_input_active) {
+		return;
+	}
+	SDL_Rect rect{
+		window_rect.x,
+		window_rect.y,
+		std::max(1, window_rect.width),
+		std::max(1, window_rect.height),
+	};
+	SDL_SetTextInputRect(&rect);
+}
+
+bool Sdl2Ui::PollTextInput(TextInputEvent& event) {
+	if (text_input_events.empty()) {
+		return false;
+	}
+	event = std::move(text_input_events.front());
+	text_input_events.pop_front();
+	return true;
+}
+
 void Sdl2Ui::SetScalingMode(ConfigEnum::ScalingMode mode) {
 	window.size_changed = true;
 	vcfg.scaling_mode.Set(mode);
@@ -895,6 +960,18 @@ void Sdl2Ui::ProcessEvent(SDL_Event &evnt) {
 			ProcessKeyUpEvent(evnt);
 			return;
 
+		case SDL_TEXTEDITING:
+			if (text_input_active && (!sdl_window || evnt.edit.windowID == 0 || evnt.edit.windowID == SDL_GetWindowID(sdl_window))) {
+				PushTextInputEvent({TextInputEvent::Type::Editing, evnt.edit.text, evnt.edit.start});
+			}
+			return;
+
+		case SDL_TEXTINPUT:
+			if (text_input_active && (!sdl_window || evnt.text.windowID == 0 || evnt.text.windowID == SDL_GetWindowID(sdl_window))) {
+				PushTextInputEvent({TextInputEvent::Type::Commit, evnt.text.text});
+			}
+			return;
+
 		case SDL_MOUSEMOTION:
 			ProcessMouseMotionEvent(evnt);
 			return;
@@ -961,6 +1038,10 @@ void Sdl2Ui::ProcessWindowEvent(SDL_Event &evnt) {
 	int state = evnt.window.event;
 
 	if (state == SDL_WINDOWEVENT_FOCUS_LOST) {
+		if (text_input_active) {
+			text_input_events.clear();
+			PushTextInputEvent({TextInputEvent::Type::Editing, {}});
+		}
 		if (!ShouldPauseWhenFocusLost()) {
 			return;
 		}
@@ -970,6 +1051,10 @@ void Sdl2Ui::ProcessWindowEvent(SDL_Event &evnt) {
 		WaitForFocus();
 
 		return;
+	}
+
+	if (state == SDL_WINDOWEVENT_FOCUS_GAINED && text_input_active) {
+		SetTextInputRect(text_input_rect);
 	}
 
 #if defined(USE_MOUSE_OR_TOUCH) && defined(SUPPORT_MOUSE_OR_TOUCH)

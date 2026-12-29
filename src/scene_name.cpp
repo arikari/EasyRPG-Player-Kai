@@ -18,9 +18,11 @@
 #include <algorithm>
 #include <cassert>
 #include <cctype>
+#include <cmath>
 #include <string>
 
 #include "scene_name.h"
+#include "baseui.h"
 #include "game_actors.h"
 #include "game_system.h"
 #include "input.h"
@@ -72,11 +74,29 @@ Scene_Name::~Scene_Name() {
 }
 
 void Scene_Name::Continue(SceneType) {
+	const auto previous_layouts = layouts;
+	SetupLayouts();
+	const bool layouts_changed = layouts != previous_layouts;
+
 	if (choice_window) {
 		const int index = choice_window->GetIndex();
 		CreateChoiceWindow();
 		choice_window->SetIndex(index);
 		choice_window->SetActive(true);
+		return;
+	}
+
+	if (layouts_changed || !kbd_window) {
+		if (!layouts.empty()) {
+			layout_index = std::clamp(layout_index, 0, static_cast<int>(layouts.size()) - 1);
+		} else {
+			layout_index = 0;
+		}
+		kbd_window.reset();
+		CreateKeyboardWindow();
+		if (kbd_window) {
+			kbd_window->SetActive(true);
+		}
 	} else {
 		RefreshPinyinWindow();
 		if (kbd_window) {
@@ -147,8 +167,12 @@ void Scene_Name::SetupLayouts() {
 	// Letter and symbol pages are used everywhere
 	layouts.push_back(Window_Keyboard::Letter);
 	layouts.push_back(Window_Keyboard::Symbol);
-	if (Player::player_config.extra_pinyin_input.Get()) {
+
+	const auto input_mode = GetEffectiveNameInputMode();
+	if (input_mode == NameInputMode::Pinyin) {
 		layouts.push_back(Window_Keyboard::Pinyin);
+	} else if (input_mode == NameInputMode::Ime) {
+		layouts.push_back(Window_Keyboard::Ime);
 	}
 }
 
@@ -261,13 +285,14 @@ void Scene_Name::RefreshKeyboardHint() {
 	if (!keyboard_hint_window) {
 		return;
 	}
-	keyboard_hint_window->SetVisible(IsPinyinMode() && keyboard_input);
+	const bool system_mode = system_input || ime_input_active;
+	keyboard_hint_window->SetVisible(keyboard_input && (IsPinyinMode() || ime_input_active));
 	keyboard_hint_window->SetY(kbd_window->GetY() + 8);
 	auto contents = keyboard_hint_window->GetContents();
 	contents->Clear();
 	const std::string lines[] = {
-		ToString(UiTr::Get(system_input ? "System input mode" : "Keyboard input mode")),
-		ToString(UiTr::Get(system_input ? "Close the input method to exit" : "Esc to exit  +/- to turn pages"))
+		ToString(UiTr::Get(system_mode ? "System input mode" : "Keyboard input mode")),
+		ToString(UiTr::Get(system_mode ? "Press ESC to exit" : "Esc to exit  +/- to turn pages"))
 	};
 	int y = 0;
 	for (const auto& line: lines) {
@@ -370,6 +395,140 @@ void Scene_Name::StartTextInput() {
 	RefreshKeyboardHint();
 }
 
+NameInputMode Scene_Name::GetEffectiveNameInputMode() const {
+	const bool supports_text_input = DisplayUi && DisplayUi->SupportsTextInput();
+	return Player::player_config.GetEffectiveNameInputMode(supports_text_input);
+}
+
+Rect Scene_Name::GetImeCandidateRect() const {
+	if (!DisplayUi || !name_window || Player::screen_width <= 0 || Player::screen_height <= 0) {
+		return Rect{0, 0, 16, 16};
+	}
+
+	const Rect presentation = DisplayUi->GetPresentationRect();
+	if (presentation.width <= 0 || presentation.height <= 0) {
+		return Rect{0, 0, 16, 16};
+	}
+
+	const int game_x = name_window->GetX() + name_window->GetBorderX()
+		+ name_window->GetInputCursorX();
+	const int game_y = name_window->GetY() + name_window->GetBorderY() + 2;
+	const double scale_x = static_cast<double>(presentation.width) / Player::screen_width;
+	const double scale_y = static_cast<double>(presentation.height) / Player::screen_height;
+
+	return Rect{
+		presentation.x + static_cast<int>(std::lround(game_x * scale_x)),
+		presentation.y + static_cast<int>(std::lround(game_y * scale_y)),
+		std::max(1, static_cast<int>(std::lround(16 * scale_x))),
+		std::max(1, static_cast<int>(std::lround(16 * scale_y))),
+	};
+}
+
+void Scene_Name::UpdateImeCandidateRect() {
+	if (!DisplayUi || !ime_input_active) {
+		return;
+	}
+	DisplayUi->SetTextInputRect(GetImeCandidateRect());
+}
+
+void Scene_Name::StartImeInput() {
+	if (!DisplayUi || !DisplayUi->SupportsTextInput()) {
+		Main_Data::game_system->SePlay(Main_Data::game_system->GetSystemSE(Main_Data::game_system->SFX_Buzzer));
+		return;
+	}
+
+	ime_input_active = true;
+	system_input = false;
+	if (name_window) {
+		name_window->SetInputCursorVisible(true);
+	}
+	SetPhysicalKeyboardInput(true);
+	DisplayUi->StartTextInput(GetImeCandidateRect());
+	Input::ResetKeys();
+	RefreshKeyboardHint();
+}
+
+void Scene_Name::StopImeInput() {
+	if (!ime_input_active) {
+		return;
+	}
+
+	if (DisplayUi) {
+		DisplayUi->StopTextInput();
+	}
+	ime_input_active = false;
+	if (name_window) {
+		name_window->SetInputCursorVisible(false);
+		name_window->SetComposition({});
+	}
+	Input::ResetKeys();
+	SetPhysicalKeyboardInput(false);
+	RefreshKeyboardHint();
+}
+
+void Scene_Name::HandleImeTextInput() {
+	if (!ime_input_active || !DisplayUi) {
+		return;
+	}
+
+	TextInputEvent event;
+	while (DisplayUi->PollTextInput(event)) {
+		if (event.type == TextInputEvent::Type::Editing) {
+			const bool had_composition = !name_window->GetComposition().empty();
+			name_window->SetComposition(std::move(event.text), event.cursor);
+			if (had_composition && name_window->GetComposition().empty()) {
+				wait_for_key_release = true;
+			}
+			UpdateImeCandidateRect();
+		} else if (event.type == TextInputEvent::Type::Commit) {
+			name_window->SetComposition({});
+			bool truncated = false;
+			name_window->AppendCommitted(event.text, truncated);
+			wait_for_key_release = true;
+			UpdateImeCandidateRect();
+		}
+	}
+}
+
+bool Scene_Name::HandleImeKeyboardInput() {
+	if (!ime_input_active) {
+		return false;
+	}
+
+	if (wait_for_key_release) {
+		if (Input::GetAllRawPressed().none()) {
+			wait_for_key_release = false;
+		}
+		return true;
+	}
+
+	if (!name_window->GetComposition().empty()) {
+		return true;
+	}
+
+	bool exit_requested = Input::IsRawKeyTriggered(Input::Keys::ESCAPE);
+#if defined(USE_JOYSTICK) && defined(SUPPORT_JOYSTICK)
+	exit_requested = exit_requested
+		|| Input::IsRawKeyTriggered(Input::Keys::JOY_B)
+		|| Input::IsRawKeyTriggered(Input::Keys::JOY_BACK);
+#endif
+	if (exit_requested) {
+		StopImeInput();
+		return true;
+	}
+
+	if (Input::IsRawKeyTriggered(Input::Keys::RETURN)) {
+		FinishNameInput();
+		return true;
+	}
+
+	backspace_frames = Input::IsRawKeyPressed(Input::Keys::BACKSPACE) ? backspace_frames + 1 : 0;
+	if (backspace_frames == 1 || (backspace_frames >= 24 && backspace_frames % 4 == 0)) {
+		EraseInput();
+	}
+	return true;
+}
+
 bool Scene_Name::HandleSystemTextInput() {
 	if (!system_input) return false;
 	std::string text;
@@ -399,6 +558,17 @@ void Scene_Name::RestoreInputMask() {
 		Emscripten_Interface::CancelNameInput();
 #endif
 		system_input = false;
+		Input::ResetKeys();
+	}
+	if (ime_input_active) {
+		if (DisplayUi) {
+			DisplayUi->StopTextInput();
+		}
+		ime_input_active = false;
+		if (name_window) {
+			name_window->SetInputCursorVisible(false);
+			name_window->SetComposition({});
+		}
 		Input::ResetKeys();
 	}
 	if (input_masked) {
@@ -540,6 +710,12 @@ void Scene_Name::vUpdate() {
 	if (keyboard_hint_window) {
 		keyboard_hint_window->Update();
 	}
+	if (ime_input_active) {
+		HandleImeTextInput();
+		HandleImeKeyboardInput();
+		kbd_window->Update();
+		return;
+	}
 	if (HandleSystemTextInput() || HandlePhysicalKeyboardInput()) {
 		kbd_window->Update();
 		return;
@@ -568,6 +744,8 @@ void Scene_Name::vUpdate() {
 			}
 			kbd_window->SetMode(layouts[layout_index], layouts[next_index]);
 			RefreshPinyinWindow();
+		} else if (s == Window_Keyboard::IME_INPUT) {
+			StartImeInput();
 		} else if (s == Window_Keyboard::KEYBOARD_INPUT) {
 			StartTextInput();
 		} else if (s == Window_Keyboard::ERASE) {
