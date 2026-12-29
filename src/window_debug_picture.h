@@ -19,6 +19,7 @@
 #define EP_WINDOW_DEBUG_PICTURE_H
 
 #include "window_base.h"
+#include <string_view>
 #include <vector>
 
 /**
@@ -45,7 +46,7 @@ private:
 
 	// Helper for drawing boolean flags compactly
 	struct FlagInfo {
-		const char* name;
+		std::string_view name;
 		bool active;
 	};
 	int DrawFlags(int y, const std::vector<FlagInfo>& flags);

@@ -23,14 +23,15 @@
 #include "input.h"
 #include "bitmap.h"
 #include "font.h"
+#include "ui_localization.h"
 
 const char* const Window_Keyboard::DONE = "<Done>";
 const char* const Window_Keyboard::SPACE = "SPACE";
 const char* const Window_Keyboard::NEXT_PAGE = "<Page>";
-const char* const Window_Keyboard::KEYBOARD_INPUT = "键盘";
-const char* const Window_Keyboard::ERASE = "退格";
-const char* const Window_Keyboard::PREVIOUS_CANDIDATES = "上页";
-const char* const Window_Keyboard::NEXT_CANDIDATES = "下页";
+const char* const Window_Keyboard::KEYBOARD_INPUT = "__keyboard_input__";
+const char* const Window_Keyboard::ERASE = "__erase__";
+const char* const Window_Keyboard::PREVIOUS_CANDIDATES = "__previous_candidates__";
+const char* const Window_Keyboard::NEXT_CANDIDATES = "__next_candidates__";
 const char* const Window_Keyboard::DONE_JP = "<決定>";
 const char* const Window_Keyboard::DONE_RU = "<OK>";
 const char* const Window_Keyboard::DONE_KO = "<결정>";
@@ -233,6 +234,7 @@ Window_Keyboard::Window_Keyboard(int ix, int iy, int iwidth, int iheight, const 
 	next_mode = Symbol;
 
 	Refresh();
+	last_ui_language_revision = UiTr::GetRevision();
 	UpdateCursorRect();
 }
 
@@ -264,6 +266,17 @@ std::string const& Window_Keyboard::GetKey(int row, int col) const {
 	}
 }
 
+std::string Window_Keyboard::GetDisplayKey(int row, int col) const {
+	const std::string& key = GetKey(row, col);
+	if (key == KEYBOARD_INPUT) return ToString(UiTr::Get("Keyboard"));
+	if (key == ERASE) return ToString(UiTr::Get("Backspace"));
+	if (key == PREVIOUS_CANDIDATES) return ToString(UiTr::Get("Previous page"));
+	if (key == NEXT_CANDIDATES) return ToString(UiTr::Get("Next page"));
+	if (key == SPACE) return ToString(UiTr::Get("SPACE"));
+	if (key == DONE) return ToString(UiTr::Get("<Done>"));
+	return key;
+}
+
 std::string const& Window_Keyboard::GetSelected() const {
 	return layouts[mode].items[row][col];
 }
@@ -286,7 +299,7 @@ void Window_Keyboard::EnsureValidSelection() {
 Rect Window_Keyboard::GetItemRect(int row, int col) const {
 	return Rect(col * col_spacing + border_x,
 				row * row_spacing + border_y,
-				Text::GetSize(*Font::Default(), GetKey(row, col)).width + 8,
+				Text::GetSize(*Font::Default(), GetDisplayKey(row, col)).width + 8,
 				row_spacing);
 }
 
@@ -302,13 +315,17 @@ void Window_Keyboard::Refresh() {
 	for (int j = 0; j < GetRowCount(); j++) {
 		for (int i = 0; i < col_max; i++) {
 			Rect r = GetItemRect(j, i);
-			contents->TextDraw(r.x + 4, r.y, Font::ColorDefault, GetKey(j, i));
+			contents->TextDraw(r.x + 4, r.y, Font::ColorDefault, GetDisplayKey(j, i));
 		}
 	}
 }
 
 void Window_Keyboard::Update() {
 	Window_Base::Update();
+	if (last_ui_language_revision != UiTr::GetRevision()) {
+		last_ui_language_revision = UiTr::GetRevision();
+		Refresh();
+	}
 
 	if (active) {
 		int dx = 0;

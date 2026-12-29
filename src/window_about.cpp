@@ -23,6 +23,7 @@
 #include "bitmap.h"
 #include "font.h"
 #include "version.h"
+#include "ui_localization.h"
 
 Window_About::Window_About(int ix, int iy, int iwidth, int iheight) :
 	Window_Base(ix, iy, iwidth, iheight) {
@@ -31,20 +32,24 @@ Window_About::Window_About(int ix, int iy, int iwidth, int iheight) :
 }
 
 void Window_About::Refresh() {
-	std::vector<std::string> about_msg = {
-		"EasyRPG Player is a RPG Maker 2000/2003",
-		"interpreter.",
-		"Licensed under the GPLv3.",
-		"",
-		"v" + Version::GetVersionString(true, true),
-		"",
-		"Website: easyrpg.org",
-		"Contact us: easyrpg.org/contact",
-		"",
-		"Bugs: github.com/EasyRPG/Player/issues",
-		"Contribute: easyrpg.org/contribute",
+	std::vector<std::string> about_msg;
+	auto append_line = [&about_msg, this](std::string_view text) {
+		auto lines = UiTr::WrapText(text, contents->GetWidth());
+		about_msg.insert(about_msg.end(), lines.begin(), lines.end());
 	};
 
+	append_line(UiTr::Get("EasyRPG Player is a RPG Maker 2000/2003 interpreter."));
+	append_line(UiTr::Get("Licensed under the GPLv3."));
+	about_msg.emplace_back();
+	about_msg.push_back("v" + Version::GetVersionString(true, true));
+	about_msg.emplace_back();
+	append_line(UiTr::Get("Website: easyrpg.org"));
+	append_line(UiTr::Get("Contact us: easyrpg.org/contact"));
+	about_msg.emplace_back();
+	append_line(UiTr::Get("Bugs: github.com/EasyRPG/Player/issues"));
+	append_line(UiTr::Get("Contribute: easyrpg.org/contribute"));
+
+	contents->Clear();
 	for (size_t i = 0; i < about_msg.size(); ++i) {
 		contents->TextDraw(0, 2 + 14 * i, Font::ColorDefault, about_msg[i]);
 	}

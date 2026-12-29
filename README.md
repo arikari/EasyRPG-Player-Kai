@@ -184,6 +184,17 @@ BGM 静默期间跳过重采样与混音输出，只推进解码位置并维持�
 
 移除 `ExtraRecommendedSoundFont` 开关、`recommended.sf2` 及对应预加载、打包和解包逻辑，避免再分发授权不明确的第三方音色库。
 
+### 界面多语言化
+
+新增独立的 Player 界面语言体系，与游戏内容翻译（`--language` / 游戏 `Languages`）解耦：
+
+- 配置项 `[Player] UiLanguage` 默认 `auto`，按系统 Locale 选择内置语言包；
+- 系统语言无法识别、语言包缺失或译文键缺失时回退 `en`；
+- 首批内置 `en`、`zh-Hans`（简体中文）语言包，源文件位于 `resources/i18n/ui/`；
+- Windows 等桌面平台可在 `Engine → UI Language` 中选择“跟随系统 / English / 简体中文”；
+- Android 原生界面继续使用系统 `values-*` 资源，C++ Player 界面同样跟随系统 Locale；
+- 界面语言切换不需要重启，也不会重载游戏数据库、事件文本或存档。
+
 ## 版本与自动发布
 
 在仓库根目录编辑 [RELEASE.md](RELEASE.md)：第一行填写 `# 年.月.当月序号`

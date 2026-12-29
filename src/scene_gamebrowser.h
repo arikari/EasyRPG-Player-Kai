@@ -19,6 +19,7 @@
 #define EP_SCENE_GAMEBROWSER_H
 
 // Headers
+#include <cstdint>
 #include "scene.h"
 #include "window_about.h"
 #include "window_command_horizontal.h"
@@ -43,6 +44,7 @@ public:
 	 * Creates the window displaying the options.
 	 */
 	void CreateWindows();
+	void RefreshLocalizedText();
 
 	/**
 	 * Update function if command window is active.
@@ -86,6 +88,7 @@ private:
 	bool game_loading = false;
 
 	int old_gamelist_index = 0;
+	uint64_t last_ui_language_revision = 0;
 
 	/** What the state of the Player::startup_debug_flag was at launch time */
 	bool initial_debug_flag = false;

@@ -31,6 +31,7 @@
 #include "bitmap.h"
 #include "audio.h"
 #include "output.h"
+#include "ui_localization.h"
 
 Scene_GameBrowser::Scene_GameBrowser() {
 	type = Scene::GameBrowser;
@@ -42,6 +43,7 @@ void Scene_GameBrowser::Start() {
 	Main_Data::game_system->SetSystemGraphic(CACHE_DEFAULT_BITMAP, lcf::rpg::System::Stretch_stretch, lcf::rpg::System::Font_gothic);
 	stack.push_back({ FileFinder::Game(), 0 });
 	CreateWindows();
+	last_ui_language_revision = UiTr::GetRevision();
 	Game_Clock::ResetFrame(Game_Clock::now());
 }
 
@@ -69,9 +71,16 @@ void Scene_GameBrowser::Continue(SceneType /* prev_scene */) {
 
 	Player::startup_debug_flag = initial_debug_flag;
 	Player::UpdateDebugFlag();
+	RefreshLocalizedText();
+	last_ui_language_revision = UiTr::GetRevision();
 }
 
 void Scene_GameBrowser::vUpdate() {
+	if (last_ui_language_revision != UiTr::GetRevision()) {
+		last_ui_language_revision = UiTr::GetRevision();
+		RefreshLocalizedText();
+	}
+
 	if (game_loading) {
 		BootGame();
 		return;
@@ -92,10 +101,10 @@ void Scene_GameBrowser::CreateWindows() {
 	// Create Options Window
 	std::vector<std::string> options;
 
-	options.push_back("Games");
-	options.push_back("Settings");
-	options.push_back("About");
-	options.push_back("Exit");
+	options.push_back(ToString(UiTr::Get("Games")));
+	options.push_back(ToString(UiTr::Get("Settings")));
+	options.push_back(ToString(UiTr::Get("About")));
+	options.push_back(ToString(UiTr::Get("Exit")));
 
 	command_window = std::make_unique<Window_Command_Horizontal>(options, Player::screen_width);
 	command_window->SetY(32);
@@ -109,15 +118,40 @@ void Scene_GameBrowser::CreateWindows() {
 	}
 
 	help_window = std::make_unique<Window_Help>(0, 0, Player::screen_width, 32);
-	help_window->SetText("EasyRPG Player - RPG Maker 2000/2003 interpreter");
+	help_window->SetText(ToString(UiTr::Get("EasyRPG Player - RPG Maker 2000/2003 interpreter")));
 
 	load_window = std::make_unique<Window_Help>(Player::screen_width / 4, Player::screen_height / 2 - 16, Player::screen_width / 2, 32);
-	load_window->SetText("Loading...");
+	load_window->SetText(ToString(UiTr::Get("Loading...")));
 	load_window->SetVisible(false);
 
 	about_window = std::make_unique<Window_About>(0, 64, Player::screen_width, Player::screen_height - 64);
 	about_window->Refresh();
 	about_window->SetVisible(false);
+}
+
+void Scene_GameBrowser::RefreshLocalizedText() {
+	if (command_window) {
+		command_window->SetItemText(GameList, UiTr::Get("Games"));
+		command_window->SetItemText(Options, UiTr::Get("Settings"));
+		command_window->SetItemText(About, UiTr::Get("About"));
+		command_window->SetItemText(Quit, UiTr::Get("Exit"));
+	}
+	if (help_window) {
+		help_window->SetText(ToString(UiTr::Get("EasyRPG Player - RPG Maker 2000/2003 interpreter")));
+	}
+	if (load_window) {
+		load_window->SetText(ToString(UiTr::Get("Loading...")));
+	}
+	if (about_window) {
+		about_window->Refresh();
+	}
+	if (gamelist_window && !stack.empty()) {
+		const int index = gamelist_window->GetIndex();
+		gamelist_window->Refresh(stack.back().filesystem, stack.size() > 1);
+		if (index >= 0) {
+			gamelist_window->SetIndex(index);
+		}
+	}
 }
 
 void Scene_GameBrowser::UpdateCommand() {

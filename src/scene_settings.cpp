@@ -38,6 +38,8 @@
 #include "window_numberinput.h"
 #include "window_selectable.h"
 #include "window_settings.h"
+#include "ui_localization.h"
+#include <algorithm>
 #include <cmath>
 #include <memory>
 
@@ -77,21 +79,21 @@ void Scene_Settings::CreateTitleGraphic() {
 void Scene_Settings::CreateMainWindow() {
 	root_options.clear();
 	root_options.insert(root_options.end(), {
-		{ Window_Settings::eVideo,	"Video" },
-		{ Window_Settings::eAudio,	"Audio" },
-		{ Window_Settings::eInput,	"Input"},
-		{ Window_Settings::eEngine,	"Engine"},
-		{ Window_Settings::eExtra,	"追加功能"},
-		{ Window_Settings::eLicense,"License"},
-		{ Window_Settings::eSave,	"<Save Settings>"}
+		{ Window_Settings::eVideo,	ToString(UiTr::Get("Video")) },
+		{ Window_Settings::eAudio,	ToString(UiTr::Get("Audio")) },
+		{ Window_Settings::eInput,	ToString(UiTr::Get("Input")) },
+		{ Window_Settings::eEngine,	ToString(UiTr::Get("Engine")) },
+		{ Window_Settings::eExtra,	ToString(UiTr::Get("Extra")) },
+		{ Window_Settings::eLicense,	ToString(UiTr::Get("License")) },
+		{ Window_Settings::eSave,	ToString(UiTr::Get("<Save Settings>")) }
 	});
 
 	if (Player::translation.HasTranslations() && Scene::Peek()->type != Scene::Title && Scene::Peek()->type != Scene::LanguageMenu) {
-		root_options.insert(root_options.begin() + 3, { Window_Settings::eLanguage, "Language" });
+		root_options.insert(root_options.begin() + 3, { Window_Settings::eLanguage, ToString(UiTr::Get("Language")) });
 	}
 
 	if (Scene::Find(Scene::Title)) {
-		root_options.insert(root_options.end(), { Window_Settings::eEnd, "<Exit Game>" });
+		root_options.insert(root_options.end(), { Window_Settings::eEnd, ToString(UiTr::Get("<Exit Game>")) });
 	}
 
 	std::vector<std::string> options;
@@ -124,18 +126,22 @@ void Scene_Settings::CreateOptionsWindow() {
 	input_window = std::make_unique<Window_InputSettings>(Player::menu_offset_x, 32, MENU_WIDTH, Player::screen_height - 32 * 3);
 	input_window->SetHelpWindow(help_window.get());
 
-	std::vector<std::string> input_mode_items = {"Add", "Remove", "Reset"};
+	std::vector<std::string> input_mode_items = {
+		ToString(UiTr::Get("Add")),
+		ToString(UiTr::Get("Remove")),
+		ToString(UiTr::Get("Reset"))
+	};
 	input_mode_window = std::make_unique<Window_Command_Horizontal>(input_mode_items, MENU_WIDTH - 32 * 2);
 	input_mode_window->SetX(Player::menu_offset_x + 32);
 	input_mode_window->SetY(Player::screen_height - 32);
 	input_mode_window->SetHelpWindow(help_window.get());
 	input_mode_window->UpdateHelpFn = [](Window_Help& win, int index) {
 		if (index == 0) {
-			win.SetText("Add a new keybinding");
+			win.SetText(ToString(UiTr::Get("Add a new keybinding")));
 		} else if (index == 1) {
-			win.SetText("Remove a keybinding");
+			win.SetText(ToString(UiTr::Get("Remove a keybinding")));
 		} else if (index == 2) {
-			win.SetText("Reset the keybindings to the default");
+			win.SetText(ToString(UiTr::Get("Reset the keybindings to the default")));
 		}
 	};
 
@@ -152,6 +158,52 @@ void Scene_Settings::Start() {
 
 	options_window->Push(Window_Settings::eMain);
 	SetMode(Window_Settings::eMain);
+	last_ui_language_revision = UiTr::GetRevision();
+}
+
+void Scene_Settings::RefreshLocalizedText() {
+	const int root_index = main_window ? main_window->GetIndex() : 0;
+	const bool root_active = main_window && main_window->GetActive();
+	const bool root_visible = main_window && main_window->IsVisible();
+
+	CreateMainWindow();
+	if (root_index >= 0 && !root_options.empty()) {
+		main_window->SetIndex(std::min(root_index, static_cast<int>(root_options.size()) - 1));
+	}
+	main_window->SetActive(root_active);
+	main_window->SetVisible(root_visible);
+
+	if (about_window) {
+		about_window->Refresh();
+	}
+
+	if (options_window) {
+		const int option_index = options_window->GetIndex();
+		options_window->Refresh();
+		if (option_index >= 0 && !options_window->GetFrame().options.empty()) {
+			const int max_index = static_cast<int>(options_window->GetFrame().options.size()) - 1;
+			options_window->SetIndex(std::min(option_index, max_index));
+		}
+		if (options_window->GetActive()) {
+			options_window->SetIndex(options_window->GetIndex());
+		}
+	}
+
+	if (input_help_window) {
+		switch (mode) {
+			case Window_Settings::eInputButtonOption:
+				input_help_window->SetText(ToString(UiTr::Get("Emergency reset: Hold 4 keys and follow instructions")));
+				break;
+			case Window_Settings::eInputButtonAdd:
+				input_help_window->SetText(ToString(UiTr::Get("Press a key to bind. To abort the mapping wait 3 seconds")));
+				break;
+			case Window_Settings::eInputButtonRemove:
+				input_help_window->SetText(ToString(UiTr::Get("Select the keybinding you want to remove")));
+				break;
+			default:
+				break;
+		}
+	}
 }
 
 void Scene_Settings::SetMode(Window_Settings::UiMode new_mode) {
@@ -190,7 +242,7 @@ void Scene_Settings::SetMode(Window_Settings::UiMode new_mode) {
 			input_mode_window->SetActive(true);
 			input_mode_window->SetVisible(true);
 			input_help_window->SetVisible(true);
-			input_help_window->SetText("Emergency reset: Hold 4 keys and follow instructions");
+			input_help_window->SetText(ToString(UiTr::Get("Emergency reset: Hold 4 keys and follow instructions")));
 			RefreshInputActionAllowed();
 			break;
 		case Window_Settings::eInputButtonAdd:
@@ -199,7 +251,7 @@ void Scene_Settings::SetMode(Window_Settings::UiMode new_mode) {
 			input_window->SetInputButton(static_cast<Input::InputButton>(options_window->GetFrame().arg));
 			input_mode_window->SetVisible(true);
 			input_help_window->SetVisible(true);
-			input_help_window->SetText("Press a key to bind. To abort the mapping wait 3 seconds");
+			input_help_window->SetText(ToString(UiTr::Get("Press a key to bind. To abort the mapping wait 3 seconds")));
 			break;
 		case Window_Settings::eInputButtonRemove:
 			help_window->SetVisible(true);
@@ -208,7 +260,7 @@ void Scene_Settings::SetMode(Window_Settings::UiMode new_mode) {
 			input_window->SetIndex(0);
 			input_mode_window->SetVisible(true);
 			input_help_window->SetVisible(true);
-			input_help_window->SetText("Select the keybinding you want to remove");
+			input_help_window->SetText(ToString(UiTr::Get("Select the keybinding you want to remove")));
 			break;
 		case Window_Settings::eAbout:
 			about_window->SetVisible(true);
@@ -226,6 +278,11 @@ void Scene_Settings::Refresh() {
 }
 
 void Scene_Settings::vUpdate() {
+	if (last_ui_language_revision != UiTr::GetRevision()) {
+		last_ui_language_revision = UiTr::GetRevision();
+		RefreshLocalizedText();
+	}
+
 	if (RefreshInputEmergencyReset()) {
 		return;
 	}
@@ -291,6 +348,7 @@ void Scene_Settings::vUpdate() {
 		case Window_Settings::eExtra:
 		case Window_Settings::eExtraFastForward:
 		case Window_Settings::eExtraTheme:
+		case Window_Settings::eUiLanguage:
 		case Window_Settings::eInputButtonCategory:
 		case Window_Settings::eInputListButtonsGame:
 		case Window_Settings::eInputListButtonsEngine:
@@ -426,7 +484,7 @@ void Scene_Settings::UpdateOptions() {
 					decimal_window->SetZ(options_window->GetZ() + 1);
 					decimal_window->SetOpacity(255);
 					decimal_window->SetActive(true);
-					help_window->SetText(fmt::format("Input a value from {} to {} (last digit is tenths)", option.min_value, option.max_value));
+					help_window->SetText(fmt::format(UiTr::Get("Input a value from {} to {} (last digit is tenths)"), option.min_value, option.max_value));
 					options_window->SetActive(false);
 				} else {
 					if (option.step_value < 1.0) {
@@ -440,7 +498,7 @@ void Scene_Settings::UpdateOptions() {
 					number_window->SetZ(options_window->GetZ() + 1);
 					number_window->SetOpacity(255);
 					number_window->SetActive(true);
-					help_window->SetText(fmt::format("Input a value from {} to {}", option.min_value, option.max_value));
+					help_window->SetText(fmt::format(UiTr::Get("Input a value from {} to {}"), option.min_value, option.max_value));
 					options_window->SetActive(false);
 				}
 			} else if (option.mode == Window_Settings::eOptionPicker) {
@@ -567,7 +625,7 @@ void Scene_Settings::UpdateFont(bool mincho) {
 			} else {
 				auto& opt = options_window->GetCurrentOption();
 				opt.action = nullptr;
-				opt.value_text = "[Broken]";
+				opt.value_text = ToString(UiTr::Get("[Broken]"));
 				opt.help2.clear();
 				options_window->DrawOption(options_window->GetIndex());
 			}

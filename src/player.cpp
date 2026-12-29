@@ -90,6 +90,7 @@
 #include "scene_title.h"
 #include "instrumentation.h"
 #include "transition.h"
+#include "ui_localization.h"
 #include <lcf/scope_guard.h>
 #include <lcf/log_handler.h>
 #include "baseui.h"
@@ -467,6 +468,7 @@ void Player::Init(std::vector<std::string> args) {
 #else
 	Cache::SetThemeSystemName("");
 #endif
+	UiTr::Initialize(player_config.ui_language.Get());
 	UpdateDebugFlag();
 
 	last_auto_screenshot = Game_Clock::now();

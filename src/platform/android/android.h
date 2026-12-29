@@ -37,6 +37,9 @@ namespace EpAndroid {
 	bool ConsoleFocus(bool console);
 	uint32_t ConsoleGeneration();
 	bool ReadConsoleLine(std::u16string& line);
+	/** Return the Android system locale as a BCP 47 language tag, or empty on failure. */
+	std::string GetSystemLocale();
+
 	bool UseSystemNameInput();
 	bool BeginNameInput(std::string_view text);
 	// 0: pending, 1: submitted, 2: cancelled (also when the Activity is gone).

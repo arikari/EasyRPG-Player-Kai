@@ -24,6 +24,7 @@
 #include "input.h"
 #include "player.h"
 #include "json_helper.h"
+#include "ui_localization.h"
 
 Window_StringView::Window_StringView(int ix, int iy, int iwidth, int iheight) :
 	Window_Selectable(ix, iy, iwidth, iheight) {
@@ -147,22 +148,22 @@ void Window_StringView::DrawCmdLines() {
 	Rect rect = GetItemRect(0);
 	contents->ClearRect(rect);
 
-	contents->TextDraw(rect.x, rect.y, Font::ColorHeal, "Automatic line break: ");
-	contents->TextDraw(GetWidth() - 16, rect.y, Font::ColorCritical, auto_linebreak ? "[ON]" : "[OFF]", Text::AlignRight);
+	contents->TextDraw(rect.x, rect.y, Font::ColorHeal, UiTr::Get("debug_stringview", "Automatic line break:"));
+	contents->TextDraw(GetWidth() - 16, rect.y, Font::ColorCritical, auto_linebreak ? UiTr::Get("common", "[ON]") : UiTr::Get("common", "[OFF]"), Text::AlignRight);
 
 	rect = GetItemRect(1);
 	contents->ClearRect(rect);
 
-	contents->TextDraw(rect.x, rect.y, Font::ColorHeal, "Command evaluation: ");
-	contents->TextDraw(GetWidth() - 16, rect.y, Font::ColorCritical, cmd_eval ? "[ON]" : "[OFF]", Text::AlignRight);
+	contents->TextDraw(rect.x, rect.y, Font::ColorHeal, UiTr::Get("debug_stringview", "Command evaluation:"));
+	contents->TextDraw(GetWidth() - 16, rect.y, Font::ColorCritical, cmd_eval ? UiTr::Get("common", "[ON]") : UiTr::Get("common", "[OFF]"), Text::AlignRight);
 
 #ifdef HAVE_NLOHMANN_JSON
 	if (this->json_data) {
 		rect = GetItemRect(2);
 		contents->ClearRect(rect);
 
-		contents->TextDraw(rect.x, rect.y, Font::ColorHeal, "Pretty Print: ");
-		contents->TextDraw(GetWidth() - 16, rect.y, Font::ColorCritical, pretty_print ? "[ON]" : "[OFF]", Text::AlignRight);
+		contents->TextDraw(rect.x, rect.y, Font::ColorHeal, UiTr::Get("debug_stringview", "Pretty Print:"));
+		contents->TextDraw(GetWidth() - 16, rect.y, Font::ColorCritical, pretty_print ? UiTr::Get("common", "[ON]") : UiTr::Get("common", "[OFF]"), Text::AlignRight);
 	}
 #endif
 }

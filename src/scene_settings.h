@@ -19,6 +19,7 @@
 #define EP_SCENE_SYSTEM_H
 
 // Headers
+#include <cstdint>
 #include <vector>
 #include "scene.h"
 #include "window_command.h"
@@ -62,6 +63,7 @@ private:
 	void OnTitleSpriteReady(FileRequestResult* result);
 
 	void SetMode(Window_Settings::UiMode new_mode);
+	void RefreshLocalizedText();
 
 	void UpdateMain();
 	void UpdateOptions();
@@ -91,6 +93,7 @@ private:
 	double input_reset_counter = 0;
 
 	Window_Settings::UiMode mode = Window_Settings::eNone;
+	uint64_t last_ui_language_revision = 0;
 
 	std::vector<std::pair<Window_Settings::UiMode, std::string>> root_options;
 };

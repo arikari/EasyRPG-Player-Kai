@@ -22,6 +22,7 @@
 #include "bitmap.h"
 #include "font.h"
 #include "utils.h"
+#include "ui_localization.h"
 #include <string>
 #include <fmt/format.h>
 #include <lcf/rpg/savepicture.h>
@@ -88,19 +89,19 @@ void Window_DebugPictureInfo::Refresh() {
 	contents->Clear();
 
 	if (picture_id <= 0) {
-		contents->TextDraw(0, 0, Font::ColorDisabled, "No Selection");
+		contents->TextDraw(0, 0, Font::ColorDisabled, UiTr::Get("debug_picture", "No Selection"));
 		return;
 	}
 
 	auto* pic = Main_Data::game_pictures->GetPicturePtr(picture_id);
 	if (!pic) {
-		contents->TextDraw(0, 0, Font::ColorCritical, "Invalid ID");
+		contents->TextDraw(0, 0, Font::ColorCritical, UiTr::Get("debug_picture", "Invalid ID"));
 		return;
 	}
 
 	bool is_str = pic->IsWindowAttached();
 	if (!pic->Exists()) {
-		contents->TextDraw(0, 0, Font::ColorDisabled, "Empty");
+		contents->TextDraw(0, 0, Font::ColorDisabled, UiTr::Get("debug_picture", "Empty"));
 		return;
 	}
 
@@ -108,17 +109,17 @@ void Window_DebugPictureInfo::Refresh() {
 	int y = 0;
 
 	// ID & Type
-	std::string type_str = is_str ? "String" : "Image";
-	DrawDualLine(y, "ID", fmt::format("{}", picture_id), "Type", type_str);
+	std::string_view type_str = is_str ? UiTr::Get("debug_picture", "String") : UiTr::Get("debug_picture", "Image");
+	DrawDualLine(y, UiTr::Get("debug_picture", "ID"), fmt::format("{}", picture_id), UiTr::Get("debug_picture", "Type"), type_str);
 	y += 16;
 
 	// Position & Movement
 	std::string pos_str = fmt::format("{:.0f},{:.0f}", d.current_x, d.current_y);
-	y = DrawLine(y, "Pos", pos_str);
+	y = DrawLine(y, UiTr::Get("debug_picture", "Pos"), pos_str);
 
 	if (d.time_left > 0 || d.current_x != d.finish_x || d.current_y != d.finish_y) {
 		std::string goal_str = fmt::format("{:.0f},{:.0f} ({}f)", d.finish_x, d.finish_y, d.time_left);
-		y = DrawLine(y, "Goal", goal_str);
+		y = DrawLine(y, UiTr::Get("debug_picture", "Goal"), goal_str);
 	}
 
 	// Scale
@@ -138,48 +139,48 @@ void Window_DebugPictureInfo::Refresh() {
 	}
 
 
-	y = DrawDualLine(y, "Scale", scale_str + "%", "Trans", trans_str + "%");
+	y = DrawDualLine(y, UiTr::Get("debug_picture", "Scale"), scale_str + "%", UiTr::Get("debug_picture", "Trans"), trans_str + "%");
 
 	// Blend & Layer
-	std::string blend = "None";
-	if (d.easyrpg_blend_mode == 1) blend = "Multiply";
-	if (d.easyrpg_blend_mode == 2) blend = "Addition";
-	if (d.easyrpg_blend_mode == 3) blend = "Overlay";
+	std::string_view blend = UiTr::Get("debug_picture", "None");
+	if (d.easyrpg_blend_mode == 1) blend = UiTr::Get("debug_picture", "Multiply");
+	if (d.easyrpg_blend_mode == 2) blend = UiTr::Get("debug_picture", "Addition");
+	if (d.easyrpg_blend_mode == 3) blend = UiTr::Get("debug_picture", "Overlay");
 
-	std::string layer = fmt::format("M:{} B:{}", d.map_layer, d.battle_layer);
-	y = DrawDualLine(y, "Blend", blend, "Layer", layer);
+	std::string layer = fmt::format(UiTr::Get("debug_picture", "M:{} B:{}"), d.map_layer, d.battle_layer);
+	y = DrawDualLine(y, UiTr::Get("debug_picture", "Blend"), blend, UiTr::Get("debug_picture", "Layer"), layer);
 
 	// Tone (R,G,B,S)
 	std::string tone_str = fmt::format("{:.0f},{:.0f},{:.0f},{:.0f}", d.current_red, d.current_green, d.current_blue, d.current_sat);
-	y = DrawLine(y, "Tone", tone_str);
+	y = DrawLine(y, UiTr::Get("debug_picture", "Tone"), tone_str);
 
 	// Effects
 	if (d.effect_mode != lcf::rpg::SavePicture::Effect_none) {
 		std::string effect;
 		switch (d.effect_mode) {
-		case lcf::rpg::SavePicture::Effect_rotation: effect = "Rot"; break;
-		case lcf::rpg::SavePicture::Effect_wave: effect = "Wave"; break;
-		case lcf::rpg::SavePicture::Effect_maniac_fixed_angle: effect = "Ang"; break;
+		case lcf::rpg::SavePicture::Effect_rotation: effect = ToString(UiTr::Get("debug_picture", "Rot")); break;
+		case lcf::rpg::SavePicture::Effect_wave: effect = ToString(UiTr::Get("debug_picture", "Wave")); break;
+		case lcf::rpg::SavePicture::Effect_maniac_fixed_angle: effect = ToString(UiTr::Get("debug_picture", "Ang")); break;
 		}
 		effect += fmt::format(" {:.1f}", d.current_effect_power);
 		if (d.effect_mode == lcf::rpg::SavePicture::Effect_rotation || d.effect_mode == lcf::rpg::SavePicture::Effect_maniac_fixed_angle) {
 			effect += fmt::format(" ({:.1f})", d.current_rotation);
 		}
-		y = DrawLine(y, "FX", effect);
+		y = DrawLine(y, UiTr::Get("debug_picture", "FX"), effect);
 	}
 
 	y = DrawSeparator(y);
 	// Common Flags
 	std::vector<FlagInfo> flags = {
-		{ "Fixed", d.fixed_to_map },
-		{ "Transparent", d.use_transparent_color },
-		{ "Tint", d.flags.affected_by_tint },
-		{ "Flash", d.flags.affected_by_flash },
-		{ "Shake", d.flags.affected_by_shake },
-		{ "EraseOnMapChange", d.flags.erase_on_map_change },
-		{ "EraseAfterBattle", d.flags.erase_on_battle_end },
-		{ "FlipX", (bool)(d.easyrpg_flip & lcf::rpg::SavePicture::EasyRpgFlip_x) },
-		{ "FlipY", (bool)(d.easyrpg_flip & lcf::rpg::SavePicture::EasyRpgFlip_y) }
+		{ UiTr::Get("debug_picture", "Fixed"), d.fixed_to_map },
+		{ UiTr::Get("debug_picture", "Transparent"), d.use_transparent_color },
+		{ UiTr::Get("debug_picture", "Tint"), d.flags.affected_by_tint },
+		{ UiTr::Get("debug_picture", "Flash"), d.flags.affected_by_flash },
+		{ UiTr::Get("debug_picture", "Shake"), d.flags.affected_by_shake },
+		{ UiTr::Get("debug_picture", "EraseOnMapChange"), d.flags.erase_on_map_change },
+		{ UiTr::Get("debug_picture", "EraseAfterBattle"), d.flags.erase_on_battle_end },
+		{ UiTr::Get("debug_picture", "FlipX"), (bool)(d.easyrpg_flip & lcf::rpg::SavePicture::EasyRpgFlip_x) },
+		{ UiTr::Get("debug_picture", "FlipY"), (bool)(d.easyrpg_flip & lcf::rpg::SavePicture::EasyRpgFlip_y) }
 	};
 	y = DrawFlags(y, flags);
 
@@ -189,15 +190,16 @@ void Window_DebugPictureInfo::Refresh() {
 		// File Picture
 		std::string name_str = std::string(d.name);
 		if (name_str.length() > 18) name_str = "..." + name_str.substr(name_str.length() - 15);
-		y = DrawLine(y, "File", name_str);
+		y = DrawLine(y, UiTr::Get("debug_picture", "File"), name_str);
 
 		if (d.spritesheet_cols > 1 || d.spritesheet_rows > 1) {
 			// The editor frame number is 1-based so the user should see the expected value here
 			std::string cell_str = fmt::format("#{} ({}x{})", d.spritesheet_frame + 1, d.spritesheet_cols, d.spritesheet_rows);
-			y = DrawLine(y, "Cell", cell_str);
+			y = DrawLine(y, UiTr::Get("debug_picture", "Cell"), cell_str);
 
 			if (d.spritesheet_speed > 0) {
-				y = DrawLine(y, "Anim", fmt::format("Spd: {} {}", d.spritesheet_speed, d.spritesheet_play_once ? "[Once]" : "[Loop]"));
+				std::string_view anim_mode = d.spritesheet_play_once ? UiTr::Get("debug_picture", "[Once]") : UiTr::Get("debug_picture", "[Loop]");
+				y = DrawLine(y, UiTr::Get("debug_picture", "Anim"), fmt::format(UiTr::Get("debug_picture", "Spd: {} {}"), d.spritesheet_speed, anim_mode));
 			}
 		}
 	}
@@ -207,38 +209,38 @@ void Window_DebugPictureInfo::Refresh() {
 		const auto& wd = win.data;
 
 		std::string dims = fmt::format("{}x{}", wd.width, wd.height);
-		y = DrawLine(y, "Size", dims);
+		y = DrawLine(y, UiTr::Get("debug_picture", "Size"), dims);
 
 		std::string skin = std::string(wd.system_name);
-		if (skin.empty()) skin = "Default";
-		y = DrawLine(y, "Skin", skin);
+		if (skin.empty()) skin = ToString(UiTr::Get("debug_picture", "Default"));
+		y = DrawLine(y, UiTr::Get("debug_picture", "Skin"), skin);
 
 		if (!wd.texts.empty()) {
 			const auto& txt = wd.texts[0]; // Usually only one text chunk for string pics
 
 			std::string font_info = std::string(txt.font_name);
-			if (font_info.empty()) font_info = "Sys";
+			if (font_info.empty()) font_info = ToString(UiTr::Get("debug_picture", "Sys"));
 			font_info += fmt::format(" {}pt", txt.font_size);
-			y = DrawLine(y, "Font", font_info);
+			y = DrawLine(y, UiTr::Get("debug_picture", "Font"), font_info);
 
-			y = DrawDualLine(y, "LSpc", std::to_string(txt.letter_spacing), "HSpc", std::to_string(txt.line_spacing));
+			y = DrawDualLine(y, UiTr::Get("debug_picture", "LSpc"), std::to_string(txt.letter_spacing), UiTr::Get("debug_picture", "HSpc"), std::to_string(txt.line_spacing));
 
 			// String Flags
 			std::vector<FlagInfo> str_flags = {
-				{ "Frame", wd.flags.draw_frame },
-				{ "Grad", txt.flags.draw_gradient },
-				{ "Shdw", txt.flags.draw_shadow },
-				{ "Bold", txt.flags.bold },
-				{ "Ital", txt.flags.italic },
-				{ "Marg", wd.flags.border_margin }
+				{ UiTr::Get("debug_picture", "Frame"), wd.flags.draw_frame },
+				{ UiTr::Get("debug_picture", "Grad"), txt.flags.draw_gradient },
+				{ UiTr::Get("debug_picture", "Shdw"), txt.flags.draw_shadow },
+				{ UiTr::Get("debug_picture", "Bold"), txt.flags.bold },
+				{ UiTr::Get("debug_picture", "Ital"), txt.flags.italic },
+				{ UiTr::Get("debug_picture", "Marg"), wd.flags.border_margin }
 			};
 
 			// Background type (Stretch/Tile/None)
-			std::string bg_type = "Stretch";
-			if (wd.message_stretch == 0) bg_type = "Tile";
-			if (wd.message_stretch == 2) bg_type = "None"; // easyrpg_none
+			std::string_view bg_type = UiTr::Get("debug_picture", "Stretch");
+			if (wd.message_stretch == 0) bg_type = UiTr::Get("debug_picture", "Tile");
+			if (wd.message_stretch == 2) bg_type = UiTr::Get("debug_picture", "None"); // easyrpg_none
 
-			y = DrawLine(y, "BG", bg_type);
+			y = DrawLine(y, UiTr::Get("debug_picture", "BG"), bg_type);
 			y = DrawFlags(y, str_flags);
 
 			// Content preview
@@ -248,7 +250,7 @@ void Window_DebugPictureInfo::Refresh() {
 			content = Utils::ReplaceAll(content, "\n", "\\n");
 			if (content.length() > 22) content = content.substr(0, 20) + "...";
 
-			contents->TextDraw(0, y, Font::ColorDefault, "Text:");
+			contents->TextDraw(0, y, Font::ColorDefault, UiTr::Get("debug_picture", "Text:"));
 			contents->TextDraw(40, y, Font::ColorDefault, content);
 		}
 	}

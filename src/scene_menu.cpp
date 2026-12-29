@@ -18,6 +18,7 @@
 // Headers
 #include <cassert>
 #include "scene_menu.h"
+#include "ui_localization.h"
 #include "audio.h"
 #include "cache.h"
 #include "game_party.h"
@@ -59,6 +60,15 @@ void Scene_Menu::Start() {
 void Scene_Menu::Continue(SceneType /* prev_scene */) {
 	menustatus_window->Refresh();
 	gold_window->Refresh();
+	if (command_window) {
+		for (size_t i = 0; i < command_options.size(); ++i) {
+			if (command_options[i] == Settings) {
+				command_window->SetItemText(static_cast<unsigned>(i), UiTr::Get("Settings"));
+			} else if (command_options[i] == Debug) {
+				command_window->SetItemText(static_cast<unsigned>(i), UiTr::Get("Debug"));
+			}
+		}
+	}
 }
 
 void Scene_Menu::vUpdate() {
@@ -147,10 +157,10 @@ void Scene_Menu::CreateCommandWindow() {
 			options.push_back(ToString(Main_Data::game_system->GetAtbMode() == lcf::rpg::SaveSystem::AtbMode_atb_wait ? lcf::Data::terms.wait_on : lcf::Data::terms.wait_off));
 			break;
 		case Settings:
-			options.push_back("Settings");
+			options.push_back(ToString(UiTr::Get("Settings")));
 			break;
 		case Debug:
-			options.push_back("Debug");
+			options.push_back(ToString(UiTr::Get("Debug")));
 			break;
 		default:
 			options.push_back(ToString(lcf::Data::terms.menu_quit));

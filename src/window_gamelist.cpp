@@ -22,6 +22,7 @@
 #include "font.h"
 #include "output.h"
 #include "system.h"
+#include "ui_localization.h"
 
 Window_GameList::Window_GameList(int ix, int iy, int iwidth, int iheight) :
 	Window_Selectable(ix, iy, iwidth, iheight) {
@@ -158,40 +159,39 @@ void Window_GameList::DrawItem(int index) {
 }
 
 void Window_GameList::DrawErrorText(bool show_dotdot) {
-	std::vector<std::string> error_msg = {
-#ifdef __EMSCRIPTEN__
-		"Did you type in a wrong URL?",
-		"",
-		"If you think this is an error, contact the owner",
-		"of this website.",
-		"",
-		"Technical information: index.json was not found.",
-		"",
-		"Ensure through the dev tools of your browser that",
-		"the file is at the correct location.",
-#else
-		"With EasyRPG Player you can play games created",
-		"with RPG Maker 2000 and RPG Maker 2003.",
-		"",
-		"These games have an RPG_RT.ldb and they can be",
-		"extracted or in ZIP archives.",
-		"",
-		"Newer engines such as RPG Maker XP, VX, MV and MZ",
-		"are not supported."
-#endif
-	};
-
 	int y = (show_dotdot ? 4 + 14 : 0);
 
 #ifdef __EMSCRIPTEN__
-	contents->TextDraw(0, y, Font::ColorKnockout, "The game was not found.");
+	std::vector<std::string_view> messages = {
+		"The game was not found.",
+		"Did you type in a wrong URL?",
+		"If you think this is an error, contact the owner of this website.",
+		"Technical information: index.json was not found.",
+		"Ensure through the dev tools of your browser that the file is at the correct location."
+	};
 #else
-	contents->TextDraw(0, y, Font::ColorKnockout, "No games found in the current directory.");
+	std::vector<std::string_view> messages = {
+		"No games found in the current directory.",
+		"With EasyRPG Player you can play games created with RPG Maker 2000 and RPG Maker 2003.",
+		"These games have an RPG_RT.ldb and they can be extracted or in ZIP archives.",
+		"Newer engines such as RPG Maker XP, VX, MV and MZ are not supported."
+	};
 #endif
 
-	y += 14 * 2;
-	for (size_t i = 0; i < error_msg.size(); ++i) {
-		contents->TextDraw(0, y + 14 * i, Font::ColorCritical, error_msg[i]);
+	std::vector<std::string> lines;
+	for (size_t i = 0; i < messages.size(); ++i) {
+		auto wrapped = UiTr::WrapText(UiTr::Get(messages[i]), contents->GetWidth());
+		lines.insert(lines.end(), wrapped.begin(), wrapped.end());
+		if (i + 1 < messages.size()) {
+			lines.emplace_back();
+		}
+	}
+
+	if (!lines.empty()) {
+		contents->TextDraw(0, y, Font::ColorKnockout, lines.front());
+		for (size_t i = 1; i < lines.size(); ++i) {
+			contents->TextDraw(0, y + 14 * (i + 1), Font::ColorCritical, lines[i]);
+		}
 	}
 }
 

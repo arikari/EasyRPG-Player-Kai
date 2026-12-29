@@ -283,6 +283,7 @@ add_library(${PROJECT_NAME} OBJECT
 	src/generated/pinyin_simp_dict.h
 	src/generated/shinonome_gothic.h
 	src/generated/shinonome_mincho.h
+	src/generated/ui_localization_catalogs.inc
 	src/graphics.cpp
 	src/graphics.h
 	src/hslrgb.cpp
@@ -451,6 +452,8 @@ add_library(${PROJECT_NAME} OBJECT
 	src/transition.h
 	src/translation.cpp
 	src/translation.h
+	src/ui_localization.cpp
+	src/ui_localization.h
 	src/util_macro.h
 	src/utils.cpp
 	src/utils.h

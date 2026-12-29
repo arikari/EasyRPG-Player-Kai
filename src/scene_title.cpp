@@ -23,6 +23,7 @@
 #include "options.h"
 #include "scene_settings.h"
 #include "scene_title.h"
+#include "ui_localization.h"
 #include "scene_language.h"
 #include "audio.h"
 #include "audio_secache.h"
@@ -229,7 +230,7 @@ void Scene_Title::CreateCommandWindow() {
 	// Set "Settings" based on the configuration
 	if (Player::player_config.settings_in_title.Get()) {
 		// FIXME: Translation? Not shown by default though
-		options.push_back("Settings");
+		options.push_back(ToString(UiTr::Get("Settings")));
 		indices.settings = indices.exit;
 		indices.exit++;
 	}

@@ -24,6 +24,7 @@
 #include "input.h"
 #include "text.h"
 #include "window_settings.h"
+#include "ui_localization.h"
 #include "game_config.h"
 #include "game_system.h"
 #include "input_buttons.h"
@@ -48,6 +49,13 @@ public:
 		ConfigParam<std::string_view>(name, description, "", "", value) {
 	}
 };
+
+namespace {
+	void AppendStatus(std::string& text, std::string_view status) {
+		text += ' ';
+		text += ToString(UiTr::Get(status));
+	}
+}
 
 Window_Settings::Window_Settings(int ix, int iy, int iwidth, int iheight) :
 	Window_Selectable(ix, iy, iwidth, iheight) {
@@ -155,6 +163,9 @@ void Window_Settings::Refresh() {
 		case eExtraTheme:
 			RefreshExtraTheme();
 			break;
+		case eUiLanguage:
+			RefreshUiLanguage();
+			break;
 		case eEngineFont1:
 			RefreshEngineFont(false);
 			break;
@@ -214,9 +225,14 @@ void Window_Settings::AddOption(const Param& param,
 		return;
 	}
 	Option opt;
-	opt.text = ToString(param.GetName());
-	opt.help = ToString(param.GetDescription());
-	opt.value_text = param.ValueToString();
+	opt.text = ToString(UiTr::Get(param.GetName()));
+	opt.help = ToString(UiTr::Get(param.GetDescription()));
+	const std::string value = param.ValueToString();
+	if constexpr (std::is_base_of_v<StringConfigParam, Param>) {
+		opt.value_text = value;
+	} else {
+		opt.value_text = ToString(UiTr::Get(value));
+	}
 	opt.mode = eOptionNone;
 	if (!param.IsLocked()) {
 		opt.action = std::forward<Action>(action);
@@ -232,9 +248,10 @@ void Window_Settings::AddOption(const RangeConfigParam<T>& param,
 		return;
 	}
 	Option opt;
-	opt.text = ToString(param.GetName());
-	opt.help = ToString(param.GetDescription());
-	opt.value_text = param.ValueToString();
+	opt.text = ToString(UiTr::Get(param.GetName()));
+	opt.help = ToString(UiTr::Get(param.GetDescription()));
+	const std::string value = param.ValueToString();
+	opt.value_text = ToString(UiTr::Get(value));
 	opt.mode = eOptionRangeInput;
 	opt.current_value = static_cast<double>(param.Get());
 	opt.original_value = opt.current_value;
@@ -258,16 +275,17 @@ void Window_Settings::AddOption(const EnumConfigParam<T, S>& param,
 		return;
 	}
 	Option opt;
-	opt.text = ToString(param.GetName());
-	opt.help = ToString(param.GetDescription());
-	opt.value_text = param.ValueToString();
+	opt.text = ToString(UiTr::Get(param.GetName()));
+	opt.help = ToString(UiTr::Get(param.GetDescription()));
+	const std::string value = param.ValueToString();
+	opt.value_text = ToString(UiTr::Get(value));
 	opt.mode = eOptionPicker;
 	opt.current_value = static_cast<int>(param.Get());
 	opt.original_value = opt.current_value;
 	int idx = 0;
 	for (auto& s: param.GetValues()) {
 		if (param.IsValid(static_cast<T>(idx))) {
-			opt.options_text.push_back(ToString(s));
+			opt.options_text.push_back(ToString(UiTr::Get(s)));
 			opt.options_index.push_back(idx);
 		}
 		++idx;
@@ -276,7 +294,7 @@ void Window_Settings::AddOption(const EnumConfigParam<T, S>& param,
 	idx = 0;
 	for (auto& s: param.GetDescriptions()) {
 		if (param.IsValid(static_cast<T>(idx))) {
-			opt.options_help.push_back(ToString(s));
+			opt.options_help.push_back(ToString(UiTr::Get(s)));
 		}
 		++idx;
 	}
@@ -309,7 +327,7 @@ void Window_Settings::RefreshAudio() {
 	AddOption(cfg.music_volume, [this](){ Audio().BGM_SetGlobalVolume(static_cast<int>(GetCurrentOption().current_value)); });
 	AddOption(cfg.sound_volume, [this](){ Audio().SE_SetGlobalVolume(static_cast<int>(GetCurrentOption().current_value)); });
 	if (cfg.fluidsynth_midi.IsOptionVisible() || cfg.wildmidi_midi.IsOptionVisible() || cfg.native_midi.IsOptionVisible() || cfg.fmmidi_midi.IsOptionVisible()) {
-		AddOption(MenuItem("MIDI drivers", "Configure MIDI playback", ""), [this]() { Push(eAudioMidi); });
+		AddOption(MenuItem(UiTr::Get("MIDI drivers"), UiTr::Get("Configure MIDI playback"), ""), [this]() { Push(eAudioMidi); });
 	}
 	AddOption(cfg.soundfont, [this](){ Push(eAudioSoundfont); });
 }
@@ -322,10 +340,10 @@ void Window_Settings::RefreshAudioMidi() {
 	if (cfg.fluidsynth_midi.IsOptionVisible()) {
 		AddOption(cfg.fluidsynth_midi, []() { Audio().SetFluidsynthEnabled(Audio().GetConfig().fluidsynth_midi.Toggle()); });
 		if (!MidiDecoder::CheckFluidsynth(GetFrame().options.back().help2)) {
-			GetFrame().options.back().text += " [Not working]";
+			AppendStatus(GetFrame().options.back().text, "[Not working]");
 			GetFrame().options.back().color = Font::ColorKnockout;
 		} else if (cfg.fluidsynth_midi.Get()) {
-			GetFrame().options.back().text += " [In use]";
+			AppendStatus(GetFrame().options.back().text, "[In use]");
 			used = true;
 		}
 	}
@@ -333,10 +351,10 @@ void Window_Settings::RefreshAudioMidi() {
 	if (cfg.wildmidi_midi.IsOptionVisible()) {
 		AddOption(cfg.wildmidi_midi, []() { Audio().SetWildMidiEnabled(Audio().GetConfig().wildmidi_midi.Toggle()); });
 		if (!MidiDecoder::CheckWildMidi(GetFrame().options.back().help2)) {
-			GetFrame().options.back().text += " [Not working]";
+			AppendStatus(GetFrame().options.back().text, "[Not working]");
 			GetFrame().options.back().color = Font::ColorKnockout;
 		} else if (cfg.wildmidi_midi.Get() && !used) {
-			GetFrame().options.back().text += " [In use]";
+			AppendStatus(GetFrame().options.back().text, "[In use]");
 			used = true;
 		}
 	}
@@ -345,10 +363,10 @@ void Window_Settings::RefreshAudioMidi() {
 		AddOption(cfg.native_midi, []() { Audio().SetNativeMidiEnabled(Audio().GetConfig().native_midi.Toggle()); });
 		auto midi_out = Audio().CreateAndGetMidiOut();
 		if (!midi_out || !midi_out->IsInitialized(GetFrame().options.back().help2)) {
-			GetFrame().options.back().text += " [Not working]";
+			AppendStatus(GetFrame().options.back().text, "[Not working]");
 			GetFrame().options.back().color = Font::ColorKnockout;
 		} else if (cfg.native_midi.Get() && !used) {
-			GetFrame().options.back().text += " [In use]";
+			AppendStatus(GetFrame().options.back().text, "[In use]");
 			used = true;
 		}
 	}
@@ -356,12 +374,12 @@ void Window_Settings::RefreshAudioMidi() {
 	if (cfg.fmmidi_midi.IsOptionVisible()) {
 		AddOption(cfg.fmmidi_midi, []() {});
 		if (!used) {
-			GetFrame().options.back().text += " [In use]";
+			AppendStatus(GetFrame().options.back().text, "[In use]");
 		}
 	}
 
-	AddOption(MenuItem("> Information <", "The first active and working option is used for MIDI", ""), [](){});
-	GetFrame().options.back().help2 = "Changes take effect when a new MIDI file is played";
+	AddOption(MenuItem(UiTr::Get("> Information <"), UiTr::Get("The first active and working option is used for MIDI"), ""), [](){});
+	GetFrame().options.back().help2 = ToString(UiTr::Get("Changes take effect when a new MIDI file is played"));
 }
 
 void Window_Settings::RefreshAudioSoundfont() {
@@ -374,7 +392,7 @@ void Window_Settings::RefreshAudioSoundfont() {
 	fs.ClearCache();
 
 	auto acfg = Audio().GetConfig();
-	AddOption(MenuItem("<Autodetect>", "Attempt to find a suitable soundfont automatically", acfg.soundfont.Get().empty() ? "[x]" : ""), [this]() {
+	AddOption(MenuItem(UiTr::Get("<Autodetect>"), UiTr::Get("Attempt to find a suitable soundfont automatically"), acfg.soundfont.Get().empty() ? "[x]" : ""), [this]() {
 		Audio().SetFluidsynthSoundfont({});
 		Pop();
 	});
@@ -385,7 +403,7 @@ void Window_Settings::RefreshAudioSoundfont() {
 	std::string sf_lower = Utils::LowerCase(Audio().GetFluidsynthSoundfont());
 	for (const auto& item: *list) {
 		if (item.second.type == DirectoryTree::FileType::Regular && (EndsWith(item.first, ".sf2") || EndsWith(item.first, ".soundfont"))) {
-			AddOption(MenuItem(item.second.name, "Use this custom soundfont", EndsWith(sf_lower, item.first) ? "[x]" : ""), [this, fs, item]() {
+			AddOption(MenuItem(item.second.name, UiTr::Get("Use this custom soundfont"), EndsWith(sf_lower, item.first) ? "[x]" : ""), [this, fs, item]() {
 				Audio().SetFluidsynthSoundfont(FileFinder::MakePath(fs.GetFullPath(), item.second.name));
 				Pop();
 			});
@@ -393,13 +411,13 @@ void Window_Settings::RefreshAudioSoundfont() {
 	}
 
 	for (auto& opt: GetFrame().options) {
-		opt.help2 = "Changes take effect when a new MIDI file is played";
+		opt.help2 = ToString(UiTr::Get("Changes take effect when a new MIDI file is played"));
 	}
 
 #ifdef __EMSCRIPTEN__
-	AddOption(MenuItem("<Upload Soundfont>", "Provide a soundfont from your system", ""), [fs]() { Emscripten_Interface::UploadSoundfont(); });
+	AddOption(MenuItem(UiTr::Get("<Upload Soundfont>"), UiTr::Get("Provide a soundfont from your system"), ""), [fs]() { Emscripten_Interface::UploadSoundfont(); });
 #elif defined(SUPPORT_FILE_BROWSER)
-	AddOption(MenuItem("<Open Soundfont directory>", "Open the soundfont directory in a file browser", ""), [fs]() { DisplayUi->OpenURL(fs.GetFullPath()); });
+	AddOption(MenuItem(UiTr::Get("<Open Soundfont directory>"), UiTr::Get("Open the soundfont directory in a file browser"), ""), [fs]() { DisplayUi->OpenURL(fs.GetFullPath()); });
 #endif
 }
 
@@ -419,10 +437,10 @@ void Window_Settings::RefreshEngine() {
 	});
 	if (cfg.font1.IsOptionVisible()) {
 		if (cfg.font1.IsLocked()) {
-			GetFrame().options.back().help = "This game uses a custom font";
+			GetFrame().options.back().help = ToString(UiTr::Get("This game uses a custom font"));
 		}
 		if (Main_Data::game_system->GetFontId() == lcf::rpg::System::Font_gothic) {
-			GetFrame().options.back().text += " [In use]";
+			AppendStatus(GetFrame().options.back().text, "[In use]");
 		}
 	}
 
@@ -433,10 +451,10 @@ void Window_Settings::RefreshEngine() {
 	});
 	if (cfg.font2.IsOptionVisible()) {
 		if (cfg.font2.IsLocked()) {
-			GetFrame().options.back().help = "This game uses a custom font";
+			GetFrame().options.back().help = ToString(UiTr::Get("This game uses a custom font"));
 		}
 		if (Main_Data::game_system->GetFontId() == lcf::rpg::System::Font_mincho) {
-			GetFrame().options.back().text += " [In use]";
+			AppendStatus(GetFrame().options.back().text, "[In use]");
 		}
 	}
 
@@ -444,12 +462,17 @@ void Window_Settings::RefreshEngine() {
 	AddOption(cfg.settings_autosave, [&cfg](){ cfg.settings_autosave.Toggle(); });
 	AddOption(cfg.settings_in_title, [&cfg](){ cfg.settings_in_title.Toggle(); });
 	AddOption(cfg.settings_in_menu, [&cfg](){ cfg.settings_in_menu.Toggle(); });
+#ifndef __ANDROID__
+	AddOption(MenuItem(UiTr::Get("UI Language"), UiTr::Get("Language used by EasyRPG Player's own interface; auto follows the system language"), UiTr::GetLanguageDisplayName(cfg.ui_language.Get())), [this]() {
+		Push(eUiLanguage);
+	});
+#endif
 	AddOption(cfg.lang_select_on_start, [this, &cfg]() { cfg.lang_select_on_start.Set(static_cast<ConfigEnum::StartupLangSelect>(static_cast<int>(GetCurrentOption().current_value))); });
 	AddOption(cfg.lang_select_in_title, [&cfg](){ cfg.lang_select_in_title.Toggle(); });
 	AddOption(cfg.log_enabled, [&cfg]() { cfg.log_enabled.Toggle(); });
 	AddOption(cfg.screenshot_scale, [this, &cfg](){ cfg.screenshot_scale.Set(static_cast<int>(GetCurrentOption().current_value)); });
 
-	GetFrame().options.back().help2 = fmt::format("Screenshot size: {}x{}",
+	GetFrame().options.back().help2 = fmt::format(UiTr::Get("Screenshot size: {}x{}"),
 		Player::screen_width * cfg.screenshot_scale.Get(), Player::screen_height * cfg.screenshot_scale.Get());
 
 	auto fmt_sample_name = [](bool is_auto_screenshot) {
@@ -461,11 +484,11 @@ void Window_Settings::RefreshEngine() {
 	};
 
 	AddOption(cfg.screenshot_timestamp, [this, &cfg]() { cfg.screenshot_timestamp.Toggle(); });
-	GetFrame().options.back().help2 = fmt::format("Sample name: {}", fmt_sample_name(false));
+	GetFrame().options.back().help2 = fmt::format(UiTr::Get("Sample name: {}"), fmt_sample_name(false));
 
 	AddOption(cfg.automatic_screenshots, [&cfg]() { cfg.automatic_screenshots.Toggle(); });
 	if (Player::player_config.automatic_screenshots.Get()) {
-		GetFrame().options.back().help2 = fmt::format("Sample name: {}", fmt_sample_name(true));
+		GetFrame().options.back().help2 = fmt::format(UiTr::Get("Sample name: {}"), fmt_sample_name(true));
 	}
 	AddOption(cfg.automatic_screenshots_interval, [this, &cfg]() { cfg.automatic_screenshots_interval.Set(static_cast<int>(GetCurrentOption().current_value)); });
 }
@@ -480,9 +503,9 @@ void Window_Settings::RefreshExtra() {
 	});
 	AddOption(cfg.extra_mouse_support, [&cfg]() { cfg.extra_mouse_support.Toggle(); });
 	AddOption(cfg.extra_movie_playback, [&cfg]() { cfg.extra_movie_playback.Toggle(); });
-	AddOption(MenuItem("附加快进功能", "配置快进时的 BGM、SE 与视频加速", ""), [this]() { Push(eExtraFastForward); });
+	AddOption(MenuItem(UiTr::Get("Extra fast-forward"), UiTr::Get("Configure BGM, SE, and video acceleration during fast-forward"), ""), [this]() { Push(eExtraFastForward); });
 #ifndef __ANDROID__
-	AddOption(MenuItem("主题", "选择 EasyRPG Player 界面使用的 System 图像", ""), [this]() { Push(eExtraTheme); });
+	AddOption(MenuItem(UiTr::Get("Theme"), UiTr::Get("Select the System graphic used by the EasyRPG Player interface"), ""), [this]() { Push(eExtraTheme); });
 #endif
 	AddOption(cfg.extra_name_input_choices, [&cfg]() { cfg.extra_name_input_choices.Toggle(); });
 	AddOption(cfg.extra_pinyin_input, [&cfg]() { cfg.extra_pinyin_input.Toggle(); });
@@ -522,7 +545,7 @@ void Window_Settings::RefreshExtraTheme() {
 		cfg.extra_system_theme_pattern.Set(static_cast<ConfigEnum::ExtraSystemThemePattern>(static_cast<int>(GetCurrentOption().current_value)));
 	});
 
-	AddOption(MenuItem("<Built-in System>", "Use the built-in System graphic", current.empty() ? "[x]" : ""), [this, &cfg]() {
+	AddOption(MenuItem(UiTr::Get("<Built-in System>"), UiTr::Get("Use the built-in System graphic"), current.empty() ? "[x]" : ""), [this, &cfg]() {
 		cfg.extra_system_theme.Set("");
 		Cache::SetThemeSystemName("");
 		Pop();
@@ -538,7 +561,7 @@ void Window_Settings::RefreshExtraTheme() {
 		}
 
 		const bool selected = !current.empty() && current == filename_lower;
-		AddOption(MenuItem(item.second.name, "Use this custom System graphic", selected ? "[x]" : ""),
+		AddOption(MenuItem(item.second.name, UiTr::Get("Use this custom System graphic"), selected ? "[x]" : ""),
 			[this, &cfg, fs, name = item.second.name]() {
 				cfg.extra_system_theme.Set(name);
 				Cache::SetThemeSystemName(name);
@@ -547,10 +570,32 @@ void Window_Settings::RefreshExtraTheme() {
 	}
 
 #ifdef SUPPORT_FILE_BROWSER
-	AddOption(MenuItem("<Open System directory>", "Open the System directory in a file browser", ""),
+	AddOption(MenuItem(UiTr::Get("<Open System directory>"), UiTr::Get("Open the System directory in a file browser"), ""),
 		[fs]() { DisplayUi->OpenURL(fs.GetFullPath()); });
 #endif
 #endif
+}
+
+void Window_Settings::RefreshUiLanguage() {
+	auto& cfg = Player::player_config;
+	const std::string requested = UiTr::NormalizeLanguageCode(cfg.ui_language.Get());
+	const bool automatic = requested.empty() || requested == "auto";
+
+	AddOption(MenuItem(UiTr::Get("Follow System"), UiTr::Get("Language used by EasyRPG Player's own interface; auto follows the system language"), automatic ? "[x]" : ""), [this, &cfg]() {
+		cfg.ui_language.Set("auto");
+		UiTr::SetLanguage("auto");
+		Pop();
+	});
+	AddOption(MenuItem("English", "", requested == "en" ? "[x]" : ""), [this, &cfg]() {
+		cfg.ui_language.Set("en");
+		UiTr::SetLanguage("en");
+		Pop();
+	});
+	AddOption(MenuItem("简体中文", "", requested == "zh-Hans" ? "[x]" : ""), [this, &cfg]() {
+		cfg.ui_language.Set("zh-Hans");
+		UiTr::SetLanguage("zh-Hans");
+		Pop();
+	});
 }
 
 void Window_Settings::RefreshEngineFont(bool mincho) {
@@ -567,10 +612,10 @@ void Window_Settings::RefreshEngineFont(bool mincho) {
 	auto& setting = mincho ? cfg.font2 : cfg.font1;
 
 	auto set_help2 = [this]() {
-		GetFrame().options.back().help2 = ToString(sample_text.GetDescriptions()[static_cast<int>(sample_text.Get())]);
+		GetFrame().options.back().help2 = ToString(UiTr::Get(sample_text.GetDescriptions()[static_cast<int>(sample_text.Get())]));
 	};
 
-	AddOption(MenuItem("<Built-in Font>", "Use the built-in pixel font", setting.Get().empty() ? "[x]" : ""), [this, &setting, mincho]() {
+	AddOption(MenuItem(UiTr::Get("<Built-in Font>"), UiTr::Get("Use the built-in pixel font"), setting.Get().empty() ? "[x]" : ""), [this, &setting, mincho]() {
 		Font::SetDefault(nullptr, mincho);
 		setting.Set("");
 		Pop();
@@ -587,7 +632,7 @@ void Window_Settings::RefreshEngineFont(bool mincho) {
 		});
 
 		if (item.second.type == DirectoryTree::FileType::Regular && is_font) {
-			AddOption(MenuItem(item.second.name, "Use this font", EndsWith(font_lower, item.first) ? "[x]" : ""), [=, &cfg, &setting]() mutable {
+			AddOption(MenuItem(item.second.name, UiTr::Get("Use this font"), EndsWith(font_lower, item.first) ? "[x]" : ""), [=, &cfg, &setting]() mutable {
 				if (Input::IsTriggered(Input::LEFT) || Input::IsRepeated(Input::LEFT)) {
 					if (font_size.Get() == font_size.GetMin()) {
 						font_size.Set(font_size.GetMax());
@@ -630,104 +675,104 @@ void Window_Settings::RefreshEngineFont(bool mincho) {
 	set_help2();
 
 #ifdef __EMSCRIPTEN__
-	AddOption(MenuItem("<Upload Font>", "Provide a font from your system", ""), [fs]() { Emscripten_Interface::UploadFont(); });
+	AddOption(MenuItem(UiTr::Get("<Upload Font>"), UiTr::Get("Provide a font from your system"), ""), [fs]() { Emscripten_Interface::UploadFont(); });
 #elif defined(SUPPORT_FILE_BROWSER)
-	AddOption(MenuItem("<Open Font directory>", "Open the font directory in a file browser", ""), [fs]() { DisplayUi->OpenURL(fs.GetFullPath()); });
+	AddOption(MenuItem(UiTr::Get("<Open Font directory>"), UiTr::Get("Open the font directory in a file browser"), ""), [fs]() { DisplayUi->OpenURL(fs.GetFullPath()); });
 #endif
 }
 
 void Window_Settings::RefreshLicense() {
-	AddOption(MenuItem("EasyRPG Player", "The engine you are using :)", "GPLv3+"), [this](){
+	AddOption(MenuItem("EasyRPG Player", UiTr::Get("The engine you are using :)"), "GPLv3+"), [this](){
 		Push(eAbout);
 	});
-	AddOption(MenuItem("liblcf", "Handles RPG Maker 2000/2003 and EasyRPG projects", "MIT"), [](){});
-	AddOption(MenuItem("libpng", "For reading and writing PNG image files", "zlib"), [](){});
-	AddOption(MenuItem("zlib", "Implements deflate used in ZIP archives and PNG images", "zlib"), [](){});
-	AddOption(MenuItem("Pixman", "Pixel-manipulation library", "MIT"), [](){});
-	AddOption(MenuItem("fmtlib", "Text formatting library", "MIT"), [](){});
+	AddOption(MenuItem("liblcf", UiTr::Get("Handles RPG Maker 2000/2003 and EasyRPG projects"), "MIT"), [](){});
+	AddOption(MenuItem("libpng", UiTr::Get("For reading and writing PNG image files"), "zlib"), [](){});
+	AddOption(MenuItem("zlib", UiTr::Get("Implements deflate used in ZIP archives and PNG images"), "zlib"), [](){});
+	AddOption(MenuItem("Pixman", UiTr::Get("Pixel-manipulation library"), "MIT"), [](){});
+	AddOption(MenuItem("fmtlib", UiTr::Get("Text formatting library"), "MIT"), [](){});
 	// No way to detect them - Used by liblcf
-	AddOption(MenuItem("expat", "XML parser", "MIT"), [](){});
-	AddOption(MenuItem("ICU", "Unicode library", "ICU"), [](){});
+	AddOption(MenuItem("expat", UiTr::Get("XML parser"), "MIT"), [](){});
+	AddOption(MenuItem("ICU", UiTr::Get("Unicode library"), "ICU"), [](){});
 #if USE_SDL == 1
-	AddOption(MenuItem("SDL1", "Abstraction layer for graphic, audio, input and more", "LGPLv2.1+"), [](){});
+	AddOption(MenuItem("SDL1", UiTr::Get("Abstraction layer for graphic, audio, input and more"), "LGPLv2.1+"), [](){});
 #elif USE_SDL == 2
-	AddOption(MenuItem("SDL2", "Abstraction layer for graphic, audio, input and more", "zlib"), [](){});
+	AddOption(MenuItem("SDL2", UiTr::Get("Abstraction layer for graphic, audio, input and more"), "zlib"), [](){});
 #elif USE_SDL == 3
-	AddOption(MenuItem("SDL3", "Abstraction layer for graphic, audio, input and more", "zlib"), [](){});
+	AddOption(MenuItem("SDL3", UiTr::Get("Abstraction layer for graphic, audio, input and more"), "zlib"), [](){});
 #endif
 #ifdef HAVE_FREETYPE
-	AddOption(MenuItem("Freetype", "Font parsing and rasterization library", "Freetype"), [](){});
+	AddOption(MenuItem("Freetype", UiTr::Get("Font parsing and rasterization library"), "Freetype"), [](){});
 #endif
 #ifdef HAVE_HARFBUZZ
-	AddOption(MenuItem("Harfbuzz", "Text shaping engine", "MIT"), [](){});
+	AddOption(MenuItem("Harfbuzz", UiTr::Get("Text shaping engine"), "MIT"), [](){});
 #endif
 #ifdef SUPPORT_AUDIO
 	// Always shown because the Midi synth is compiled in
-	AddOption(MenuItem("FmMidi", "MIDI file parser and Yamaha YM2608 FM synthesizer", "BSD"), [](){});
+	AddOption(MenuItem("FmMidi", UiTr::Get("MIDI file parser and Yamaha YM2608 FM synthesizer"), "BSD"), [](){});
 #ifdef HAVE_LIBMPG123
-	AddOption(MenuItem("mpg123", "Decodes MPEG Audio Layer 1, 2 and 3", "LGPLv2.1+"), [](){});
+	AddOption(MenuItem("mpg123", UiTr::Get("Decodes MPEG Audio Layer 1, 2 and 3"), "LGPLv2.1+"), [](){});
 #endif
 #ifdef HAVE_LIBSNDFILE
-	AddOption(MenuItem("libsndfile", "Decodes sampled audio data (WAV)", "LGPLv2.1+"), [](){});
+	AddOption(MenuItem("libsndfile", UiTr::Get("Decodes sampled audio data (WAV)"), "LGPLv2.1+"), [](){});
 #endif
 #ifdef HAVE_OGGVORBIS
-	AddOption(MenuItem("ogg", "Ogg container format library", "BSD"), [](){});
-	AddOption(MenuItem("vorbis", "Decodes the free Ogg Vorbis audio codec", "BSD"), [](){});
+	AddOption(MenuItem("ogg", UiTr::Get("Ogg container format library"), "BSD"), [](){});
+	AddOption(MenuItem("vorbis", UiTr::Get("Decodes the free Ogg Vorbis audio codec"), "BSD"), [](){});
 #endif
 #ifdef HAVE_TREMOR
-	AddOption(MenuItem("tremor", "Decodes the free Ogg Vorbis audio format", "BSD"), [](){});
+	AddOption(MenuItem("tremor", UiTr::Get("Decodes the free Ogg Vorbis audio format"), "BSD"), [](){});
 #endif
 #ifdef HAVE_OPUS
-	AddOption(MenuItem("opus", "Decodes the free OPUS audio codec", "BSD"), [](){});
+	AddOption(MenuItem("opus", UiTr::Get("Decodes the free OPUS audio codec"), "BSD"), [](){});
 #endif
 #ifdef HAVE_LIBWILDMIDI
-	AddOption(MenuItem("WildMidi", "MIDI synthesizer", "LGPLv3+"), [](){});
+	AddOption(MenuItem("WildMidi", UiTr::Get("MIDI synthesizer"), "LGPLv3+"), [](){});
 #endif
 #ifdef HAVE_FLUIDSYNTH
-	AddOption(MenuItem("FluidSynth", "MIDI synthesizer supporting SoundFont 2", "LGPLv2.1+"), [](){});
+	AddOption(MenuItem("FluidSynth", UiTr::Get("MIDI synthesizer supporting SoundFont 2"), "LGPLv2.1+"), [](){});
 #endif
 #ifdef HAVE_FLUIDLITE
-	AddOption(MenuItem("FluidLite", "MIDI synthesizer supporting SoundFont 2 (lite version)", "LGPLv2.1+"), [](){});
+	AddOption(MenuItem("FluidLite", UiTr::Get("MIDI synthesizer supporting SoundFont 2 (lite version)"), "LGPLv2.1+"), [](){});
 #endif
 #ifdef HAVE_XMP
-	AddOption(MenuItem("xmp-lite", "Module (MOD, S3M, XM and IT) synthesizer", "MIT"), [](){});
+	AddOption(MenuItem("xmp-lite", UiTr::Get("Module (MOD, S3M, XM and IT) synthesizer"), "MIT"), [](){});
 #endif
 #ifdef HAVE_LIBSPEEXDSP
-	AddOption(MenuItem("speexdsp", "Audio resampler", "BSD"), [](){});
+	AddOption(MenuItem("speexdsp", UiTr::Get("Audio resampler"), "BSD"), [](){});
 #endif
 #ifdef HAVE_LIBSAMPLERATE
-	AddOption(MenuItem("samplerate", "Audio resampler", "BSD"), [](){});
+	AddOption(MenuItem("samplerate", UiTr::Get("Audio resampler"), "BSD"), [](){});
 #endif
 #ifdef WANT_DRWAV
-	AddOption(MenuItem("dr_wav", "Decodes sampled audio data (WAV)", "MIT-0"), [](){});
+	AddOption(MenuItem("dr_wav", UiTr::Get("Decodes sampled audio data (WAV)"), "MIT-0"), [](){});
 #endif
 #ifdef HAVE_ALSA
-	AddOption(MenuItem("ALSA", "Linux sound support (used for MIDI playback)", "LGPL2.1+"), [](){});
+	AddOption(MenuItem("ALSA", UiTr::Get("Linux sound support (used for MIDI playback)"), "LGPL2.1+"), [](){});
 #endif
 #endif
 #ifdef HAVE_LHASA
-	AddOption(MenuItem("lhasa", "For parsing LHA (.lzh) archives", "ISC"), [](){});
+	AddOption(MenuItem("lhasa", UiTr::Get("For parsing LHA (.lzh) archives"), "ISC"), [](){});
 #endif
 #ifdef HAVE_NLOHMANN_JSON
-	AddOption(MenuItem("nlohmann_json", "Processing of JSON files", "MIT"), [](){});
+	AddOption(MenuItem("nlohmann_json", UiTr::Get("Processing of JSON files"), "MIT"), [](){});
 #endif
 #ifdef WANT_FONT_BAEKMUK
-	AddOption(MenuItem("Baekmuk", "Korean font family", "Baekmuk"), [](){});
+	AddOption(MenuItem("Baekmuk", UiTr::Get("Korean font family"), "Baekmuk"), [](){});
 #endif
-	AddOption(MenuItem("Shinonome", "Japanese font family", "Public Domain"), [](){});
-	AddOption(MenuItem("ttyp0", "ttyp0 font family", "ttyp0"), [](){});
+	AddOption(MenuItem("Shinonome", UiTr::Get("Japanese font family"), "Public Domain"), [](){});
+	AddOption(MenuItem("ttyp0", UiTr::Get("ttyp0 font family"), "ttyp0"), [](){});
 #ifdef WANT_FONT_WQY
-	AddOption(MenuItem("WenQuanYi", "WenQuanYi font family (CJK)", "GPLv2+ with FE"), [](){});
+	AddOption(MenuItem("WenQuanYi", UiTr::Get("WenQuanYi font family (CJK)"), "GPLv2+ with FE"), [](){});
 #endif
 #ifdef __EMSCRIPTEN__
-	AddOption(MenuItem("Teenyicons", "Tiny minimal 1px icons", "MIT"), [](){});
+	AddOption(MenuItem("Teenyicons", UiTr::Get("Tiny minimal 1px icons"), "MIT"), [](){});
 #endif
 }
 
 void Window_Settings::RefreshInput() {
 	Game_ConfigInput& cfg = Input::GetInputSource()->GetConfig();
 
-	AddOption(MenuItem("Key/Button mapping", "Change the keybindings", ""),
+	AddOption(MenuItem(UiTr::Get("Key/Button mapping"), UiTr::Get("Change the keybindings"), ""),
 		[this]() { Push(eInputButtonCategory); });
 	AddOption(cfg.gamepad_swap_ab_and_xy, [&cfg](){ cfg.gamepad_swap_ab_and_xy.Toggle(); Input::ResetTriggerKeys(); });
 	AddOption(cfg.gamepad_swap_analog, [&cfg](){ cfg.gamepad_swap_analog.Toggle(); Input::ResetTriggerKeys(); });
@@ -737,11 +782,11 @@ void Window_Settings::RefreshInput() {
 }
 
 void Window_Settings::RefreshButtonCategory() {
-	AddOption(MenuItem("Game", "Buttons used by games", ""),
+	AddOption(MenuItem(UiTr::Get("Game"), UiTr::Get("Buttons used by games"), ""),
 		[this]() { Push(eInputListButtonsGame, 0); });
-	AddOption(MenuItem("Engine", "Buttons to access engine features", ""),
+	AddOption(MenuItem(UiTr::Get("Engine"), UiTr::Get("Buttons to access engine features"), ""),
 		[this]() { Push(eInputListButtonsEngine, 1); });
-	AddOption(MenuItem("Developer", "Buttons useful for developers", ""),
+	AddOption(MenuItem(UiTr::Get("Developer"), UiTr::Get("Buttons useful for developers"), ""),
 		[this]() { Push(eInputListButtonsDeveloper, 2); });
 }
 
@@ -788,7 +833,8 @@ void Window_Settings::RefreshButtonList() {
 			}
 		}
 
-		std::string help = Input::kInputButtonHelp.tag(button);
+		name = ToString(UiTr::Get("input_buttons.name", name));
+		std::string help = ToString(UiTr::Get("input_buttons.help", Input::kInputButtonHelp.tag(button)));
 		std::string value;
 
 		// Append as many buttons as fit on the screen, then add ...

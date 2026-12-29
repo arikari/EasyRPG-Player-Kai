@@ -25,6 +25,7 @@
 #include "player.h"
 #include "scene_file.h"
 #include "scene_import.h"
+#include "ui_localization.h"
 
 Scene_Import::Scene_Import() :
 	Scene_File(Player::meta->GetExVocabImportSaveHelpText()) {
@@ -46,7 +47,7 @@ void Scene_Import::PopulateSaveWindow(Window_SaveFile& win, int id) {
 			win.SetCorrupted(true);
 		}
 	} else {
-		win.SetDisplayOverride("No lcf::Data", 0);
+		win.SetDisplayOverride(ToString(UiTr::Get("No lcf::Data")), 0);
 	}
 }
 
