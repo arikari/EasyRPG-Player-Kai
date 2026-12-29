@@ -20,6 +20,7 @@
 
 #include <bitset>
 #include "keys.h"
+#include "game_config.h"
 #include "name_input_candidate.h"
 #include "scene.h"
 #include "window_command.h"
@@ -73,7 +74,14 @@ private:
 	bool SelectPinyinCandidateByNumber(std::string_view key);
 	void SetPhysicalKeyboardInput(bool enabled);
 	void StartTextInput();
+	void StartImeInput();
+	void StopImeInput();
 	bool HandleSystemTextInput();
+	void HandleImeTextInput();
+	bool HandleImeKeyboardInput();
+	NameInputMode GetEffectiveNameInputMode() const;
+	Rect GetImeCandidateRect() const;
+	void UpdateImeCandidateRect();
 	void RestoreInputMask();
 	bool HandlePhysicalKeyboardInput();
 	void EraseInput();
@@ -87,6 +95,7 @@ private:
 	std::bitset<Input::Keys::KEYS_COUNT> previous_keymask;
 	bool keyboard_input = false;
 	bool system_input = false;
+	bool ime_input_active = false;
 	bool input_masked = false;
 	bool wait_for_key_release = false;
 	int backspace_frames = 0;
