@@ -962,7 +962,7 @@ void Sdl2Ui::ProcessEvent(SDL_Event &evnt) {
 
 		case SDL_TEXTEDITING:
 			if (text_input_active && (!sdl_window || evnt.edit.windowID == 0 || evnt.edit.windowID == SDL_GetWindowID(sdl_window))) {
-				PushTextInputEvent({TextInputEvent::Type::Editing, evnt.edit.text});
+				PushTextInputEvent({TextInputEvent::Type::Editing, evnt.edit.text, evnt.edit.start});
 			}
 			return;
 

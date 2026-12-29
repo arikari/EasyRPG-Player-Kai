@@ -16,6 +16,7 @@
  */
 
 // Headers
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -30,6 +31,24 @@
 
 namespace {
 	constexpr int kMaxNameWidth = 12 * 6;
+
+	int GetUtf8PrefixWidth(std::string_view text, int codepoints) {
+		if (codepoints <= 0) {
+			return 0;
+		}
+		const char* it = text.data();
+		const char* const end = text.data() + text.size();
+		int count = 0;
+		while (it < end && count < codepoints) {
+			const auto result = Utils::UTF8Next(it, end);
+			if (!result.next || result.next <= it) {
+				break;
+			}
+			it = result.next;
+			++count;
+		}
+		return Text::GetSize(*Font::Default(), std::string_view(text.data(), static_cast<size_t>(it - text.data()))).width;
+	}
 
 	bool CanEncodeForGame(std::string_view text) {
 		if (text.empty() || Player::encoding.empty()) {
@@ -64,14 +83,13 @@ Window_Name::Window_Name(int ix, int iy, int iwidth, int iheight) :
 
 void Window_Name::Refresh() {
 	contents->Clear();
+	const int name_width = Text::GetSize(*Font::Default(), name).width;
 	contents->TextDraw(2, 2, Font::ColorDefault, name);
-	int text_width = Text::GetSize(*Font::Default(), name).width;
 	if (!composition.empty()) {
-		contents->TextDraw(2 + text_width, 2, Font::ColorDisabled, composition);
-		text_width += Text::GetSize(*Font::Default(), composition).width;
+		contents->TextDraw(2 + name_width, 2, Font::ColorDisabled, composition);
 	}
 	if (input_cursor_visible) {
-		const int cursor_x = text_width + 2;
+		const int cursor_x = GetInputCursorX();
 		contents->FillRect(Rect(cursor_x, 2, 1, 14), Color(0, 0, 0, 255));
 		contents->FillRect(Rect(cursor_x + 1, 2, 1, 14), Color(255, 255, 255, 255));
 	}
@@ -80,6 +98,7 @@ void Window_Name::Refresh() {
 void Window_Name::Set(std::string text) {
 	name = std::move(text);
 	composition.clear();
+	composition_cursor = -1;
 	Refresh();
 }
 
@@ -151,12 +170,28 @@ bool Window_Name::AppendCommitted(std::string_view text, bool& truncated) {
 	return !truncated;
 }
 
-void Window_Name::SetComposition(std::string text) {
-	if (composition == text) {
+void Window_Name::SetComposition(std::string text, int cursor) {
+	if (text.empty() || cursor < 0) {
+		cursor = -1;
+	} else {
+		cursor = std::clamp(cursor, 0, Utils::UTF8Length(text));
+	}
+	if (composition == text && composition_cursor == cursor) {
 		return;
 	}
 	composition = std::move(text);
+	composition_cursor = cursor;
 	Refresh();
+}
+
+int Window_Name::GetInputCursorX() const {
+	int text_width = Text::GetSize(*Font::Default(), name).width;
+	if (!composition.empty()) {
+		text_width += composition_cursor >= 0
+			? GetUtf8PrefixWidth(composition, composition_cursor)
+			: Text::GetSize(*Font::Default(), composition).width;
+	}
+	return text_width + 2;
 }
 
 void Window_Name::SetInputCursorVisible(bool visible) {
@@ -173,9 +208,7 @@ void Window_Name::Update() {
 		SetCursorRect(Rect());
 		return;
 	}
-	const int name_width = Text::GetSize(*Font::Default(), name).width;
-	const int composition_width = Text::GetSize(*Font::Default(), composition).width;
-	SetCursorRect(Rect(name_width + composition_width + 2, 0, 16, 16));
+	SetCursorRect(Rect(GetInputCursorX(), 0, 16, 16));
 }
 
 void Window_Name::Erase() {

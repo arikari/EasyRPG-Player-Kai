@@ -410,10 +410,9 @@ Rect Scene_Name::GetImeCandidateRect() const {
 		return Rect{0, 0, 16, 16};
 	}
 
-	const int text_width = Text::GetSize(*Font::Default(), name_window->Get()).width
-		+ Text::GetSize(*Font::Default(), name_window->GetComposition()).width;
-	const int game_x = name_window->GetX() + 2 + text_width;
-	const int game_y = name_window->GetY() + 2;
+	const int game_x = name_window->GetX() + name_window->GetBorderX()
+		+ name_window->GetInputCursorX();
+	const int game_y = name_window->GetY() + name_window->GetBorderY() + 2;
 	const double scale_x = static_cast<double>(presentation.width) / Player::screen_width;
 	const double scale_y = static_cast<double>(presentation.height) / Player::screen_height;
 
@@ -476,7 +475,7 @@ void Scene_Name::HandleImeTextInput() {
 	while (DisplayUi->PollTextInput(event)) {
 		if (event.type == TextInputEvent::Type::Editing) {
 			const bool had_composition = !name_window->GetComposition().empty();
-			name_window->SetComposition(std::move(event.text));
+			name_window->SetComposition(std::move(event.text), event.cursor);
 			if (had_composition && name_window->GetComposition().empty()) {
 				wait_for_key_release = true;
 			}

@@ -29,7 +29,11 @@ TEST_CASE("BaseUi text input defaults are safe no-ops") {
 	ui.StopTextInput();
 
 	TextInputEvent event;
+	CHECK(event.cursor == -1);
 	CHECK_FALSE(ui.PollTextInput(event));
+
+	TextInputEvent editing{TextInputEvent::Type::Editing, "ab", 1};
+	CHECK(editing.cursor == 1);
 }
 
 TEST_SUITE_END();

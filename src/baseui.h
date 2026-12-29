@@ -47,6 +47,8 @@ struct TextInputEvent {
 
 	Type type = Type::Editing;
 	std::string text;
+	/** Codepoint index where new typing is inserted; -1 means the end of the text. */
+	int cursor = -1;
 };
 
 /**

@@ -994,6 +994,7 @@ void Sdl3Ui::ProcessEvent(SDL_Event &evnt) {
 				PushTextInputEvent({
 					TextInputEvent::Type::Editing,
 					evnt.edit.text ? evnt.edit.text : "",
+					evnt.edit.start,
 				});
 			}
 			return;

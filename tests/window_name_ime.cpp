@@ -123,6 +123,36 @@ TEST_CASE("Input cursor marks the insertion point after visible text") {
 	Graphics::Quit();
 }
 
+TEST_CASE("IME composition cursor positions the text cursor within the composition") {
+	Bitmap::SetFormat(format_R8G8B8A8_a().format());
+	Graphics::Init();
+	{
+		MockGame game(MockMap::eNone);
+		Window_Name window(0, 0, 192, 32);
+		window.Set("A");
+		window.SetInputCursorVisible(true);
+		window.SetComposition("かなめまどか", 3);
+
+		const int name_width = Text::GetSize(*Font::Default(), window.Get()).width;
+		const int after_me = name_width + Text::GetSize(*Font::Default(), "かなめ").width + 2;
+		CHECK(window.GetInputCursorX() == after_me);
+		const auto contents = window.GetContents();
+		CHECK(contents->GetColorAt(after_me, 2) == Color(0, 0, 0, 255));
+
+		window.SetComposition("かなめまどか", 2);
+		const int after_na = name_width + Text::GetSize(*Font::Default(), "かな").width + 2;
+		CHECK(window.GetInputCursorX() == after_na);
+		CHECK(window.GetInputCursorX() < after_me);
+		CHECK(contents->GetColorAt(after_na, 2) == Color(0, 0, 0, 255));
+
+		window.SetComposition("かなめまどか", -1);
+		const int composition_end = name_width
+			+ Text::GetSize(*Font::Default(), "かなめまどか").width + 2;
+		CHECK(window.GetInputCursorX() == composition_end);
+	}
+	Graphics::Quit();
+}
+
 TEST_CASE("Legacy Append remains all-or-nothing") {
 	Bitmap::SetFormat(format_R8G8B8A8_a().format());
 	Graphics::Init();
