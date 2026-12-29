@@ -16,12 +16,41 @@
  */
 
 // Headers
+#include <cstdint>
 #include <string>
+#include <string_view>
 #include "window_name.h"
 #include "bitmap.h"
 #include "font.h"
 #include <lcf/data.h>
+#include <lcf/encoder.h>
 #include "game_system.h"
+#include "player.h"
+#include "utils.h"
+
+namespace {
+	constexpr int kMaxNameWidth = 12 * 6;
+
+	bool CanEncodeForGame(std::string_view text) {
+		if (text.empty() || Player::encoding.empty()) {
+			return true;
+		}
+
+		lcf::Encoder to_game(Player::encoding);
+		if (!to_game.IsOk()) {
+			return true;
+		}
+		std::string encoded(text);
+		to_game.Decode(encoded);
+
+		lcf::Encoder to_utf8(Player::encoding);
+		if (!to_utf8.IsOk()) {
+			return true;
+		}
+		to_utf8.Encode(encoded);
+		return encoded == text;
+	}
+} // namespace
 
 Window_Name::Window_Name(int ix, int iy, int iwidth, int iheight) :
 	Window_Base(ix, iy, iwidth, iheight) {
@@ -36,15 +65,20 @@ Window_Name::Window_Name(int ix, int iy, int iwidth, int iheight) :
 void Window_Name::Refresh() {
 	contents->Clear();
 	contents->TextDraw(2, 2, Font::ColorDefault, name);
+	if (!composition.empty()) {
+		const int name_width = Text::GetSize(*Font::Default(), name).width;
+		contents->TextDraw(2 + name_width, 2, Font::ColorDisabled, composition);
+	}
 }
 
 void Window_Name::Set(std::string text) {
 	name = std::move(text);
+	composition.clear();
 	Refresh();
 }
 
 bool Window_Name::TrySet(std::string text) {
-	if (Text::GetSize(*Font::Default(), text).width > (12 * 6)) {
+	if (Text::GetSize(*Font::Default(), text).width > kMaxNameWidth) {
 		Main_Data::game_system->SePlay(Main_Data::game_system->GetSystemSE(Main_Data::game_system->SFX_Buzzer));
 		return false;
 	}
@@ -55,7 +89,7 @@ bool Window_Name::TrySet(std::string text) {
 bool Window_Name::Append(std::string_view text) {
 	// Avoid string copies by reusing the buffer in name
 	name.append(text.begin(), text.end());
-	if (Text::GetSize(*Font::Default(), name).width <= (12 * 6)) {
+	if (Text::GetSize(*Font::Default(), name).width <= kMaxNameWidth) {
 		Refresh();
 		return true;
 	} else {
@@ -65,9 +99,64 @@ bool Window_Name::Append(std::string_view text) {
 	}
 }
 
+bool Window_Name::AppendCommitted(std::string_view text, bool& truncated) {
+	truncated = false;
+	if (text.empty()) {
+		return true;
+	}
+
+	bool changed = false;
+	const char* it = text.data();
+	const char* const end = text.data() + text.size();
+	while (it < end) {
+		const auto result = Utils::UTF8Next(it, end);
+		if (!result.next || result.next <= it) {
+			break;
+		}
+		const char* const glyph_begin = it;
+		it = result.next;
+		const uint32_t cp = result.ch;
+		if (cp < 0x20 || cp == 0x7f || (cp >= 0xd800 && cp <= 0xdfff)) {
+			continue;
+		}
+
+		std::string glyph(glyph_begin, static_cast<size_t>(it - glyph_begin));
+		if (!CanEncodeForGame(glyph)) {
+			truncated = true;
+			continue;
+		}
+
+		const size_t old_size = name.size();
+		name += glyph;
+		if (Text::GetSize(*Font::Default(), name).width > kMaxNameWidth) {
+			name.resize(old_size);
+			truncated = true;
+			break;
+		}
+		changed = true;
+	}
+
+	if (changed) {
+		Refresh();
+	}
+	if (truncated) {
+		Main_Data::game_system->SePlay(Main_Data::game_system->GetSystemSE(Main_Data::game_system->SFX_Buzzer));
+	}
+	return !truncated;
+}
+
+void Window_Name::SetComposition(std::string text) {
+	if (composition == text) {
+		return;
+	}
+	composition = std::move(text);
+	Refresh();
+}
+
 void Window_Name::Update() {
-	Rect const name_size = Text::GetSize(*Font::Default(), name);
-	SetCursorRect(Rect(name_size.width + 2, 0, 16, 16));
+	const int name_width = Text::GetSize(*Font::Default(), name).width;
+	const int composition_width = Text::GetSize(*Font::Default(), composition).width;
+	SetCursorRect(Rect(name_width + composition_width + 2, 0, 16, 16));
 }
 
 void Window_Name::Erase() {
