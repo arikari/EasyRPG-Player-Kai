@@ -471,7 +471,11 @@ void Scene_Name::HandleImeTextInput() {
 	TextInputEvent event;
 	while (DisplayUi->PollTextInput(event)) {
 		if (event.type == TextInputEvent::Type::Editing) {
+			const bool had_composition = !name_window->GetComposition().empty();
 			name_window->SetComposition(std::move(event.text));
+			if (had_composition && name_window->GetComposition().empty()) {
+				wait_for_key_release = true;
+			}
 			UpdateImeCandidateRect();
 		} else if (event.type == TextInputEvent::Type::Commit) {
 			name_window->SetComposition({});
