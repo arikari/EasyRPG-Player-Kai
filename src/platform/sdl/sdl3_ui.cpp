@@ -182,6 +182,11 @@ Sdl3Ui::Sdl3Ui(long width, long height, const Game_Config& cfg) : BaseUi(cfg)
 	SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT, "#canvas");
 #endif
 
+	// SDL3 only emits SDL_EVENT_TEXT_EDITING / SDL_EVENT_TEXT_INPUT for the
+	// Windows IME when the application declares that it renders composition.
+	// The native candidate list remains visible (ime_internal_candidates is off).
+	SDL_SetHint(SDL_HINT_IME_IMPLEMENTED_UI, "composition");
+
 	if (!SDL_Init(SDL_INIT_VIDEO)) {
 		Output::Error("Couldn't initialize SDL.\n{}\n", SDL_GetError());
 	}
@@ -985,7 +990,7 @@ void Sdl3Ui::ProcessEvent(SDL_Event &evnt) {
 			return;
 
 		case SDL_EVENT_TEXT_EDITING:
-			if (text_input_active && sdl_window && evnt.edit.windowID == SDL_GetWindowID(sdl_window)) {
+			if (text_input_active && (!sdl_window || evnt.edit.windowID == 0 || evnt.edit.windowID == SDL_GetWindowID(sdl_window))) {
 				PushTextInputEvent({
 					TextInputEvent::Type::Editing,
 					evnt.edit.text ? evnt.edit.text : "",
@@ -994,7 +999,7 @@ void Sdl3Ui::ProcessEvent(SDL_Event &evnt) {
 			return;
 
 		case SDL_EVENT_TEXT_INPUT:
-			if (text_input_active && sdl_window && evnt.text.windowID == SDL_GetWindowID(sdl_window)) {
+			if (text_input_active && (!sdl_window || evnt.text.windowID == 0 || evnt.text.windowID == SDL_GetWindowID(sdl_window))) {
 				PushTextInputEvent({
 					TextInputEvent::Type::Commit,
 					evnt.text.text ? evnt.text.text : "",

@@ -961,13 +961,13 @@ void Sdl2Ui::ProcessEvent(SDL_Event &evnt) {
 			return;
 
 		case SDL_TEXTEDITING:
-			if (text_input_active && (!sdl_window || evnt.edit.windowID == SDL_GetWindowID(sdl_window))) {
+			if (text_input_active && (!sdl_window || evnt.edit.windowID == 0 || evnt.edit.windowID == SDL_GetWindowID(sdl_window))) {
 				PushTextInputEvent({TextInputEvent::Type::Editing, evnt.edit.text});
 			}
 			return;
 
 		case SDL_TEXTINPUT:
-			if (text_input_active && (!sdl_window || evnt.text.windowID == SDL_GetWindowID(sdl_window))) {
+			if (text_input_active && (!sdl_window || evnt.text.windowID == 0 || evnt.text.windowID == SDL_GetWindowID(sdl_window))) {
 				PushTextInputEvent({TextInputEvent::Type::Commit, evnt.text.text});
 			}
 			return;
