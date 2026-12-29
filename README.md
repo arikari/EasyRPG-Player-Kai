@@ -154,11 +154,16 @@ Windows 使用 DirectShow 播放视频，Android 通过内置 FFmpeg 解码桥�
 
 相对上游 `SomiaWhiteRing/EasyRPG-Player-Kai` 的修改如下。
 
-### 快进媒体加速与高倍率静音改造
+### 快进倍率与媒体加速改造
 
-新增三个默认关闭的独立开关：`ExtraFastForwardBgm`、
-`ExtraFastForwardSe`、`ExtraFastForwardMovie`，分别控制 BGM、SE 与视频
-（含影片声音）的快进加速。
+`Fast Forward A/B` 的倍率支持 `0.1` 到 `100.0` 的一位小数，小于 `1.0` 时按
+减速使用。桌面端在 `Input → Fast Forward A/B: Speed` 中使用四位数字输入框，
+末位作为小数点后一位；Android 端在输入设置中使用 `0.1` 到 `100.0` 的小数
+输入框，并兼容旧版整数倍率配置。
+
+`F1 → 追加功能 → 附加快进功能` 中提供三个默认关闭的独立开关：
+`ExtraFastForwardBgm`、`ExtraFastForwardSe`、`ExtraFastForwardMovie`，
+分别控制 BGM、SE 与视频（含影片声音）的快进加速。
 媒体有效倍率结合快进倍率与 Maniac 目标 FPS 计算，低于 1 倍时钳制为 1 倍。
 倍率不超过 10.0 倍时按实际倍率可听播放；严格大于 10.0 倍时静音。
 BGM 静默期间跳过重采样与混音输出，只推进解码位置并维持循环、Ticks 与淡入淡出
@@ -182,7 +187,41 @@ BGM 静默期间跳过重采样与混音输出，只推进解码位置并维持�
 
 ### 移除内置推荐 SoundFont
 
-移除 `ExtraRecommendedSoundFont` 开关、`recommended.sf2` 及对应预加载、打包和解包逻辑，避免再分发授权不明确的第三方音色库。
+移除 `ExtraRecommendedSoundFont` 开关、`recommended.sf2` 及对应预加载、
+打包和解包逻辑，避免再分发授权不明确的第三方音色库。
+
+### Player 界面主题与背景图案
+
+Player 自身界面支持从配置目录的 `System` 子目录（Windows 通常为
+`EasyRPG\Player\System`，与 `Font`、`SoundFont` 同级）读取自定义 System 图像，
+并可在 `F1 → 追加功能 → 主题` 中选择；选择结果写入
+`[Player] ExtraSystemTheme`。主题仅作用于 EasyRPG Player 自身界面
+（如 Game Browser、设置、语言菜单等），不覆盖游戏内 System 与 System2；
+进入游戏后仍由游戏当前 System 控制。图像缺失、无法读取或尺寸不合法时回退到
+内置 System；Android 不提供主题入口。
+
+背景图案支持平铺、拉伸和无图案三种模式，默认拉伸，通过
+`[Player] ExtraSystemThemePattern`（`tile` / `stretch` / `none`）持久化。
+窗口在绘制前同步主题与图案设置，未调用 Update 的帮助栏、关于页等界面也会
+立即响应切换。
+
+### 界面多语言化
+
+新增独立的 Player 界面语言体系，与游戏内容翻译（`--language` / 游戏
+`Languages`）解耦：
+
+- 配置项 `[Player] UiLanguage` 默认 `auto`，按系统 Locale 选择内置语言包；
+- 系统语言无法识别、语言包缺失或译文键缺失时回退 `en`；
+- 首批内置 `en`、`zh-Hans`（简体中文）语言包，源文件位于
+  `resources/i18n/ui/`；
+- 语言包覆盖设置、游戏浏览器、标题与菜单、输入映射、名称/拼音输入、存档、
+  导入进度、战斗选项、Actor 信息及 Debug 菜单、变量列表、字符串查看器、
+  解释器与图片详情等 Player 界面；
+- Windows 等桌面平台可在 `Engine → UI Language` 中选择
+  “跟随系统 / English / 简体中文”；
+- Android 原生界面继续使用系统 `values-*` 资源，C++ Player 界面同样跟随
+  系统 Locale；
+- 界面语言切换不需要重启，也不会重载游戏数据库、事件文本或存档。
 
 ## 版本与自动发布
 
