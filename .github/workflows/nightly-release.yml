@@ -256,7 +256,6 @@ jobs:
         run: |
           python builds/ci/release.py publish \
             --branch "$TRACKED_BRANCH" --project 'EasyRPG Player Kai' \
-            --nightly-only \
             --assets "$RUNNER_TEMP/release-assets/$WINDOWS_ASSET_NAME" \
               "$RUNNER_TEMP/release-assets/$WINDOWS_SDL3_ASSET_NAME" \
               "$RUNNER_TEMP/release-assets/$WEB_ASSET_NAME" \
