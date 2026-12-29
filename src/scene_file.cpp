@@ -27,6 +27,7 @@
 #include <lcf/lsd/reader.h>
 #include "player.h"
 #include "scene_file.h"
+#include "ui_localization.h"
 #include "bitmap.h"
 #include <lcf/reader_util.h>
 #include "output.h"
@@ -134,12 +135,13 @@ void Scene_File::Start() {
 
 	std::vector<std::string> commands;
 #ifdef __EMSCRIPTEN__
-	commands.emplace_back("Download Savegame");
-	commands.emplace_back("Upload Savegame");
+	commands.emplace_back(ToString(UiTr::Get("Download Savegame")));
+	commands.emplace_back(ToString(UiTr::Get("Upload Savegame")));
 #endif
 	extra_commands_window = std::make_unique<Window_Command>(commands);
 	extra_commands_window->SetZ(Priority_Window + 100);
 	extra_commands_window->SetVisible(false);
+	last_ui_language_revision = UiTr::GetRevision();
 }
 
 void Scene_File::RefreshWindows() {
@@ -160,6 +162,19 @@ void Scene_File::Refresh() {
 }
 
 void Scene_File::vUpdate() {
+	if (last_ui_language_revision != UiTr::GetRevision()) {
+		last_ui_language_revision = UiTr::GetRevision();
+		for (auto& window: file_windows) {
+			window->Refresh();
+		}
+#ifdef __EMSCRIPTEN__
+		if (extra_commands_window) {
+			extra_commands_window->SetItemText(0, UiTr::Get("Download Savegame"));
+			extra_commands_window->SetItemText(1, UiTr::Get("Upload Savegame"));
+		}
+#endif
+	}
+
 	UpdateArrows();
 
 	if (IsWindowMoving()) {

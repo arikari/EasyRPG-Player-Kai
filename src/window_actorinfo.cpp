@@ -19,6 +19,7 @@
 #include <iomanip>
 #include <sstream>
 #include "window_actorinfo.h"
+#include "ui_localization.h"
 #include "game_actors.h"
 #include "game_party.h"
 #include "bitmap.h"
@@ -43,7 +44,7 @@ void Window_ActorInfo::Refresh() {
 void Window_ActorInfo::DrawInfo() {
 	if (Feature::HasRow()) {
 		// Draw Row formation.
-		std::string battle_row = actor.GetBattleRow() == Game_Actor::RowType::RowType_back ? lcf::rpg::Terms::TermOrDefault(lcf::Data::terms.easyrpg_status_scene_back, "Back") : lcf::rpg::Terms::TermOrDefault(lcf::Data::terms.easyrpg_status_scene_front, "Front");
+		std::string battle_row = actor.GetBattleRow() == Game_Actor::RowType::RowType_back ? lcf::rpg::Terms::TermOrDefault(lcf::Data::terms.easyrpg_status_scene_back, UiTr::Get("Back")) : lcf::rpg::Terms::TermOrDefault(lcf::Data::terms.easyrpg_status_scene_front, UiTr::Get("Front"));
 		contents->TextDraw(contents->GetWidth(), 2, Font::ColorDefault, battle_row, Text::AlignRight);
 	}
 
@@ -51,19 +52,19 @@ void Window_ActorInfo::DrawInfo() {
 	DrawActorFace(actor, 0, 0);
 
 	// Draw Name
-	contents->TextDraw(0, 50, 1, lcf::rpg::Terms::TermOrDefault(lcf::Data::terms.easyrpg_status_scene_name, "Name"));
+	contents->TextDraw(0, 50, 1, lcf::rpg::Terms::TermOrDefault(lcf::Data::terms.easyrpg_status_scene_name, UiTr::Get("Name")));
 	DrawActorName(actor, 36, 66);
 
 	// Draw Profession
-	contents->TextDraw(0, 82, 1, lcf::rpg::Terms::TermOrDefault(lcf::Data::terms.easyrpg_status_scene_class, "Class"));
+	contents->TextDraw(0, 82, 1, lcf::rpg::Terms::TermOrDefault(lcf::Data::terms.easyrpg_status_scene_class, UiTr::Get("Class")));
 	DrawActorClass(actor, 36, 98);
 
 	// Draw Rank
-	contents->TextDraw(0, 114, 1, lcf::rpg::Terms::TermOrDefault(lcf::Data::terms.easyrpg_status_scene_title, "Title"));
+	contents->TextDraw(0, 114, 1, lcf::rpg::Terms::TermOrDefault(lcf::Data::terms.easyrpg_status_scene_title, UiTr::Get("Title")));
 	DrawActorTitle(actor, 36, 130);
 
 	// Draw Status
-	contents->TextDraw(0, 146, 1, lcf::rpg::Terms::TermOrDefault(lcf::Data::terms.easyrpg_status_scene_condition, "State"));
+	contents->TextDraw(0, 146, 1, lcf::rpg::Terms::TermOrDefault(lcf::Data::terms.easyrpg_status_scene_condition, UiTr::Get("State")));
 	DrawActorState(actor, 36, 162);
 
 	//Draw Level

@@ -18,6 +18,7 @@
 #ifndef EP_WINDOW_KEYBOARD_H
 #define EP_WINDOW_KEYBOARD_H
 
+#include <cstdint>
 #include "window_base.h"
 
 struct Keyboard_Layout;
@@ -61,6 +62,7 @@ public:
 	void Refresh();
 	void SetMode(Mode nmode, Mode nnext_mode);
 	std::string const& GetKey(int row, int col) const;
+	std::string GetDisplayKey(int row, int col) const;
 	std::string const& GetSelected() const;
 
 	static const char* const DONE;
@@ -96,6 +98,7 @@ protected:
 	Mode next_mode;
 	int row;
 	int col;
+	uint64_t last_ui_language_revision = 0;
 
 	bool play_cursor;
 };

@@ -25,6 +25,7 @@
 #include "bitmap.h"
 #include "font.h"
 #include "player.h"
+#include "ui_localization.h"
 
 Window_SaveFile::Window_SaveFile(int ix, int iy, int iwidth, int iheight) :
 	Window_Base(ix, iy, iwidth, iheight) {
@@ -117,7 +118,7 @@ void Window_SaveFile::Refresh() {
 	contents->TextDraw(4 + Text::GetSize(*Font::Default(), GetSaveFileName()).width + Text::GetSize(*Font::Default(), " ").width / 2, 2, fc, out.str());
 
 	if (corrupted) {
-		contents->TextDraw(4, 16 + 2, Font::ColorKnockout, "Savegame corrupted");
+		contents->TextDraw(4, 16 + 2, Font::ColorKnockout, ToString(UiTr::Get("Savegame corrupted")));
 		return;
 	}
 

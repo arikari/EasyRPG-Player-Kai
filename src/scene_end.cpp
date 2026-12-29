@@ -26,6 +26,7 @@
 #include "scene_menu.h"
 #include "scene_title.h"
 #include "util_macro.h"
+#include "ui_localization.h"
 #include "bitmap.h"
 #include <player.h>
 
@@ -70,12 +71,12 @@ void Scene_End::CreateCommandWindow() {
 
 	std::string term_yes = ToString(lcf::Data::terms.yes);
 	if (term_yes.empty()) {
-		term_yes = "Yes";
+		term_yes = ToString(UiTr::Get("Yes"));
 	}
 
 	std::string term_no = ToString(lcf::Data::terms.no);
 	if (term_no.empty()) {
-		term_no = "No";
+		term_no = ToString(UiTr::Get("No"));
 	}
 
 	options.push_back(term_yes);
@@ -90,7 +91,7 @@ void Scene_End::CreateCommandWindow() {
 void Scene_End::CreateHelpWindow() {
 	std::string term_exit_message = ToString(lcf::Data::terms.exit_game_message);
 	if (term_exit_message.empty()) {
-		term_exit_message = "Do you really want to quit?";
+		term_exit_message = ToString(UiTr::Get("Do you really want to quit?"));
 	}
 
 	int text_size = Text::GetSize(*Font::Default(), term_exit_message).width;

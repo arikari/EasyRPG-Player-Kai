@@ -27,6 +27,7 @@
 #include "pinyin_input.h"
 #include "player.h"
 #include "output.h"
+#include "ui_localization.h"
 #include "bitmap.h"
 #include "font.h"
 #ifdef __ANDROID__
@@ -48,7 +49,6 @@ namespace {
 	constexpr int kKeyboardHintWidth = 224;
 	constexpr int kKeyboardHintHeight = 48;
 	constexpr int kWindowChoiceVisibleItems = 9;
-	const char kManualInputLabel[] = "\xE4\xB8\xBB\xE5\x8A\xA8\xE8\xBE\x93\xE5\x85\xA5";
 
 	char GetTriggeredRawNumber() {
 		for (int number = 0; number <= 9; ++number) {
@@ -72,7 +72,17 @@ Scene_Name::~Scene_Name() {
 }
 
 void Scene_Name::Continue(SceneType) {
-	RefreshPinyinWindow();
+	if (choice_window) {
+		const int index = choice_window->GetIndex();
+		CreateChoiceWindow();
+		choice_window->SetIndex(index);
+		choice_window->SetActive(true);
+	} else {
+		RefreshPinyinWindow();
+		if (kbd_window) {
+			kbd_window->Refresh();
+		}
+	}
 }
 
 void Scene_Name::Suspend(SceneType) {
@@ -198,7 +208,7 @@ std::vector<std::string> Scene_Name::GetChoiceLabels() const {
 		labels.push_back(candidate.label);
 	}
 
-	labels.emplace_back(kManualInputLabel);
+	labels.emplace_back(ToString(UiTr::Get("Manual input")));
 	return labels;
 }
 
@@ -255,8 +265,10 @@ void Scene_Name::RefreshKeyboardHint() {
 	keyboard_hint_window->SetY(kbd_window->GetY() + 8);
 	auto contents = keyboard_hint_window->GetContents();
 	contents->Clear();
-	const std::string lines[] = {system_input ? "系统输入模式" : "键盘输入模式",
-		system_input ? "关闭输入器退出" : "Esc 退出  +/- 翻页"};
+	const std::string lines[] = {
+		ToString(UiTr::Get(system_input ? "System input mode" : "Keyboard input mode")),
+		ToString(UiTr::Get(system_input ? "Close the input method to exit" : "Esc to exit  +/- to turn pages"))
+	};
 	int y = 0;
 	for (const auto& line: lines) {
 		const int x = std::max(0, (contents->GetWidth() - Text::GetSize(*Font::Default(), line).width) / 2);

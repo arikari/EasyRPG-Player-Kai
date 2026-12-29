@@ -37,6 +37,7 @@
 #include "battle_animation.h"
 #include <lcf/reader_util.h>
 #include "scene_battle.h"
+#include "ui_localization.h"
 #include "scene_map.h"
 #include "scene_battle_rpg2k.h"
 #include "scene_battle_rpg2k3.h"
@@ -227,10 +228,10 @@ void Scene_Battle::CreateOptions() {
 			commands.push_back(ToString(lcf::Data::terms.battle_escape));
 			break;
 		case Win:
-			commands.push_back("Win");
+			commands.push_back(ToString(UiTr::Get("Win")));
 			break;
 		case Lose:
-			commands.push_back("Lose");
+			commands.push_back(ToString(UiTr::Get("Lose")));
 			break;
 		}
 	}

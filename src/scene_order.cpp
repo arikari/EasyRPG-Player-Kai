@@ -20,6 +20,7 @@
 #include <string>
 #include <vector>
 #include "scene_order.h"
+#include "ui_localization.h"
 #include "game_actor.h"
 #include "game_party.h"
 #include "game_player.h"
@@ -110,8 +111,8 @@ void Scene_Order::CreateCommandWindow() {
 		options_right.push_back("");
 	}
 
-	options_confirm.push_back(lcf::rpg::Terms::TermOrDefault(lcf::Data::terms.easyrpg_order_scene_confirm, "Confirm"));
-	options_confirm.push_back(lcf::rpg::Terms::TermOrDefault(lcf::Data::terms.easyrpg_order_scene_redo, "Redo"));
+	options_confirm.push_back(lcf::rpg::Terms::TermOrDefault(lcf::Data::terms.easyrpg_order_scene_confirm, UiTr::Get("Confirm")));
+	options_confirm.push_back(lcf::rpg::Terms::TermOrDefault(lcf::Data::terms.easyrpg_order_scene_redo, UiTr::Get("Redo")));
 
 	window_left.reset(new Window_Command(options_left, 88, 4));
 	window_left->SetX(Player::menu_offset_x + 68);

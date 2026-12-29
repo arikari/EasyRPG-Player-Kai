@@ -19,6 +19,7 @@
 #define EP_SCENE_FILE_H
 
 // Headers
+#include <cstdint>
 #include <vector>
 #include "filefinder.h"
 #include <lcf/rpg/save.h>
@@ -77,6 +78,7 @@ protected:
 
 	double latest_time = 0;
 	int latest_slot = 0;
+	uint64_t last_ui_language_revision = 0;
 
 	int arrow_frame = 0;
 

@@ -23,6 +23,7 @@
 #include "bitmap.h"
 #include "font.h"
 #include "utils.h"
+#include "ui_localization.h"
 
 namespace {
 	constexpr int kCandidateGap = 8;
@@ -179,13 +180,13 @@ void Window_Pinyin::Refresh() {
 	const int page_width = Text::GetSize(*Font::Default(), page).width;
 	int query_right = contents->GetWidth() - page_width - kCandidateGap;
 	if (commit_error) {
-		const std::string error = "名字空间不足";
+		const std::string error = ToString(UiTr::Get("Not enough space for the name"));
 		const int error_width = Text::GetSize(*Font::Default(), error).width;
 		query_right -= error_width;
 		contents->TextDraw(query_right, 0, Font::ColorCritical, error);
 		query_right -= kCandidateGap;
 	}
-	const std::string label = "拼音:";
+	const std::string label = ToString(UiTr::Get("Pinyin:"));
 	const int label_width = Text::GetSize(*Font::Default(), label).width;
 	contents->TextDraw(0, 0, Font::ColorDefault, label);
 	contents->TextDraw(label_width, 0, Font::ColorDefault,
@@ -207,6 +208,6 @@ void Window_Pinyin::Refresh() {
 		x += item_width + kCandidateGap;
 	}
 	if (!query.empty() && candidates.empty()) {
-		contents->TextDraw(0, 16, Font::ColorDisabled, "无候选，请修改拼音");
+		contents->TextDraw(0, 16, Font::ColorDisabled, ToString(UiTr::Get("No candidates; please modify the Pinyin")));
 	}
 }
