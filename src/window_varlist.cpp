@@ -32,6 +32,7 @@
 #include "game_party.h"
 #include "game_map.h"
 #include "game_system.h"
+#include "ui_localization.h"
 #include <fmt/format.h>
 
 constexpr int LINE_COUNT = 10;
@@ -88,7 +89,7 @@ void Window_VarList::DrawItemValue(int index){
 			{
 				auto value = Main_Data::game_switches->Get(first_var + index);
 				auto font = (!value) ? Font::ColorCritical : Font::ColorDefault;
-				contents->TextDraw(GetWidth() - 16, y, font, value ? "[ON]" : "[OFF]", Text::AlignRight);
+				contents->TextDraw(GetWidth() - 16, y, font, value ? UiTr::Get("common", "[ON]") : UiTr::Get("common", "[OFF]"), Text::AlignRight);
 			}
 			break;
 		case eVariable:
@@ -131,7 +132,7 @@ void Window_VarList::DrawItemValue(int index){
 			} else {
 				const int space_reserved = (GetDigitCount() + 2);
 				int x = space_reserved * 6;
-				contents->TextDraw(x, y, Font::ColorDisabled, "undefined");
+				contents->TextDraw(x, y, Font::ColorDisabled, UiTr::Get("debug_varlist", "undefined"));
 			}
 			break;
 		}
@@ -185,7 +186,7 @@ void Window_VarList::UpdateList(int first_value){
 				break;
 			case eHeal:
 				if (first_value + i == 1) {
-					ss << "Party";
+					ss << ToString(UiTr::Get("debug_varlist", "Party"));
 				} else {
 					auto* actor = Main_Data::game_party->GetActors()[first_value + i-2];
 					ss << actor->GetName() << " " << actor->GetHp() << " / " << actor->GetMaxHp();
@@ -207,7 +208,7 @@ void Window_VarList::UpdateList(int first_value){
 				if (show_detail) {
 					std::string strvar_name = ToString(Main_Data::game_strings->GetName(first_value + i));
 					if (strvar_name.empty()) {
-						strvar_name = "---";
+						strvar_name = ToString(UiTr::Get("debug_varlist", "---"));
 					}
 					ss << strvar_name;
 				}
@@ -215,7 +216,7 @@ void Window_VarList::UpdateList(int first_value){
 			case ePicture: {
 				auto* pic = Main_Data::game_pictures->GetPicturePtr(first_value + i);
 				if (pic->IsWindowAttached()) {
-					ss << "[String]";
+					ss << ToString(UiTr::Get("debug_varlist", "[String]"));
 				} else {
 					std::string name = ToString(pic->data.name);
 					if (name.length() > 14) {
@@ -353,9 +354,9 @@ void Window_VarList::DrawStringVarItem(int index, int y) {
 
 	if (is_json) {
 		if (show_detail) {
-			contents->TextDraw(GetWidth() - 16, y, Font::ColorHeal, "[JSON]", Text::AlignRight);
+			contents->TextDraw(GetWidth() - 16, y, Font::ColorHeal, UiTr::Get("debug_varlist", "[JSON]"), Text::AlignRight);
 		} else {
-			contents->TextDraw(GetWidth() - 16, y, Font::ColorHeal, "[J]", Text::AlignRight);
+			contents->TextDraw(GetWidth() - 16, y, Font::ColorHeal, UiTr::Get("debug_varlist", "[J]"), Text::AlignRight);
 		}
 	}
 
@@ -365,7 +366,7 @@ void Window_VarList::DrawStringVarItem(int index, int y) {
 		max_len_vals += space_reserved;
 	}
 	if (value.empty()) {
-		contents->TextDraw(x, y, Font::ColorDisabled, "undefined", Text::AlignLeft);
+		contents->TextDraw(x, y, Font::ColorDisabled, UiTr::Get("debug_varlist", "undefined"), Text::AlignLeft);
 	} else {
 		size_t pos = 0;
 		while ((pos = value.find("\n", pos)) != std::string::npos) {

@@ -54,12 +54,25 @@ TEST_CASE("UI catalog lookup and fallback") {
 	CHECK(UiTr::GetLanguage() == "en");
 	CHECK(UiTr::Get("Games") == "Games");
 	CHECK(UiTr::Get("UI Language") == "UI Language");
+	CHECK(UiTr::Get("debug_menu", "Save") == "Save");
+	CHECK(UiTr::Get("debug_picture", "Multiply") == "Multiply");
 
 	REQUIRE(UiTr::SetLanguage("zh-CN"));
 	CHECK(UiTr::GetLanguage() == "zh-Hans");
 	CHECK(UiTr::Get("Games") == "游戏");
 	CHECK(UiTr::Get("UI Language") == "界面语言");
 	CHECK(UiTr::Get("Select the System graphic used by the EasyRPG Player interface") == "选择 EasyRPG Player 界面使用的 System 图像");
+	CHECK(UiTr::Get("debug_menu", "Save") == "保存");
+	CHECK(UiTr::Get("debug_menu", "Map {}: {}") == "地图 {}：{}");
+	CHECK(UiTr::Get("debug_menu", "{}Main") == "{}主解释器");
+	CHECK(UiTr::Get("debug_varlist", "Party") == "全体");
+	CHECK(UiTr::Get("debug_stringview", "Pretty Print:") == "格式化输出：");
+	CHECK(UiTr::Get("debug_interpreter", "[(EV{:04d}) from another map..]") == "[（EV{:04d}）来自其他地图..]");
+	CHECK(UiTr::Get("debug_picture", "Multiply") == "正片叠底");
+	CHECK(UiTr::Get("debug_picture", "Overlay") == "叠加");
+	CHECK(UiTr::Get("input_buttons.name", "Multiply") == "乘号");
+	CHECK(UiTr::Get("video_config", "Overlay") == "叠加显示");
+	CHECK(UiTr::Get("common", "[ON]") == "[开启]");
 	CHECK(UiTr::Get("input_buttons.help", "Run the game at x{} speed") == "以 x{} 倍速度运行游戏");
 	CHECK(UiTr::Get("Key not present in catalog") == "Key not present in catalog");
 	CHECK(UiTr::GetLanguageDisplayName("auto") == "跟随系统");

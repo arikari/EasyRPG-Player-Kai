@@ -22,6 +22,7 @@
 #include "main_data.h"
 #include "game_variables.h"
 #include "output.h"
+#include "ui_localization.h"
 #include <lcf/reader_util.h>
 
 Debug::ParallelInterpreterStates Debug::ParallelInterpreterStates::GetCachedStates() {
@@ -89,7 +90,7 @@ std::string Debug::GetEventName(const lcf::rpg::SaveEventExecFrame& frame) {
 			if (auto* ev = Game_Map::GetEvent(frame.event_id)) {
 				return ToString(ev->GetName());
 			} else if (frame.maniac_event_id > 0) {
-				return fmt::format("[(EV{:04d}) from another map..]", frame.maniac_event_id);
+				return fmt::format(UiTr::Get("debug_interpreter", "[(EV{:04d}) from another map..]"), frame.maniac_event_id);
 			}
 			break;
 		case InterpreterEventType::CommonEvent:

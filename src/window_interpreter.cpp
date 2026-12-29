@@ -28,6 +28,7 @@
 #include "lcf/reader_util.h"
 #include <cache.h>
 #include "feature.h"
+#include "ui_localization.h"
 
 #ifdef ENABLE_DYNAMIC_INTERPRETER_CONFIG
 namespace {
@@ -60,13 +61,46 @@ constexpr std::array <RuntimeFlagInfo, 8> runtime_flags = { {
 } };
 #endif
 
+namespace {
+	std::string GetExecutionTypeLabel(InterpreterExecutionType type) {
+		switch (type) {
+			case InterpreterExecutionType::Action:
+				return std::string(UiTr::Get("debug_interpreter", "Action"));
+			case InterpreterExecutionType::Touch:
+				return std::string(UiTr::Get("debug_interpreter", "Touch"));
+			case InterpreterExecutionType::Collision:
+				return std::string(UiTr::Get("debug_interpreter", "Collision"));
+			case InterpreterExecutionType::AutoStart:
+				return std::string(UiTr::Get("debug_interpreter", "AutoStart"));
+			case InterpreterExecutionType::Parallel:
+				return std::string(UiTr::Get("debug_interpreter", "Parallel"));
+			case InterpreterExecutionType::Call:
+				return std::string(UiTr::Get("debug_interpreter", "Call"));
+			case InterpreterExecutionType::BattleStart:
+				return std::string(UiTr::Get("debug_interpreter", "BattleStart"));
+			case InterpreterExecutionType::BattleParallel:
+				return std::string(UiTr::Get("debug_interpreter", "BattleParallel"));
+			case InterpreterExecutionType::DeathHandler:
+				return std::string(UiTr::Get("debug_interpreter", "DeathHandler"));
+			case InterpreterExecutionType::Eval:
+				return std::string(UiTr::Get("debug_interpreter", "Eval"));
+			case InterpreterExecutionType::DebugCall:
+				return std::string(UiTr::Get("debug_interpreter", "DebugCall"));
+			case InterpreterExecutionType::ManiacHook:
+				return std::string(UiTr::Get("debug_interpreter", "ManiacHook"));
+			default:
+				return std::string(Game_Interpreter_Shared::kExecutionType.tag(static_cast<int>(type)));
+		}
+	}
+}
+
 Window_Interpreter::Window_Interpreter(int ix, int iy, int iwidth, int iheight) :
 	Window_Selectable(ix, iy, iwidth, iheight) {
 	column_max = 1;
 
 	sub_actions = UiSubActionLine(
 		{ UiAction::ShowRuntimeFlags,		UiAction::ShowMovementInfo },
-		{ "[Flags]",						"WAITING for EV movement" },
+		{ std::string(UiTr::Get("debug_interpreter", "[Flags]")), std::string(UiTr::Get("debug_interpreter", "WAITING for EV movement")) },
 		{ Font::SystemColor::ColorHeal,		Font::SystemColor::ColorCritical },
 		{ [&] { return (this->state.easyrpg_runtime_flags.conf_override_active); }, [&] { return this->state.wait_movement; } }
 	);
@@ -201,12 +235,12 @@ void Window_Interpreter::DrawDescriptionLines() {
 
 
 	if (stack_display_items.size() > 0) {
-		auto str_ex_type = std::string(Game_Interpreter_Shared::kExecutionType.tag(static_cast<int>(stack_display_items[0].type_ex)));
+		const std::string str_ex_type = GetExecutionTypeLabel(stack_display_items[0].type_ex);
 		contents->TextDraw(rect.x, rect.y, Font::ColorDefault, "(");
 		contents->TextDraw(rect.x + 6, rect.y, Font::ColorHeal, str_ex_type);
-		contents->TextDraw(rect.x + 6 * (str_ex_type.length() + 1), rect.y, Font::ColorDefault, ")");
+		contents->TextDraw(rect.x + 6 + Text::GetSize(*Font::Default(), str_ex_type).width, rect.y, Font::ColorDefault, ")");
 	}
-	contents->TextDraw(rect.x + rect.width / 2, rect.y, Font::ColorDefault, "Stack Size: ");
+	contents->TextDraw(rect.x + rect.width / 2, rect.y, Font::ColorDefault, UiTr::Get("debug_interpreter", "Stack Size:"));
 	contents->TextDraw(GetWidth() - 16, rect.y, Font::ColorCritical, std::to_string(state.stack.size()), Text::AlignRight);
 }
 
@@ -317,16 +351,16 @@ void Window_Interpreter::UiSubActionLine::Update(Window_Selectable& parent) {
 	}
 	int offset_x = 0;
 	for (i = 0; i < this->index; i++) {
-		offset_x += (this->texts[i].length() + 1) * 6;
+		offset_x += Text::GetSize(*Font::Default(), this->texts[i]).width + 6;
 	}
 	auto cursor_rect = parent.GetCursorRect();
-	parent.SetCursorRect(Rect(cursor_rect.x + offset_x, cursor_rect.y, (this->texts[this->index].length() + 1) * 6 + 2, cursor_rect.height));
+	parent.SetCursorRect(Rect(cursor_rect.x + offset_x, cursor_rect.y, Text::GetSize(*Font::Default(), this->texts[this->index]).width + 6 + 2, cursor_rect.height));
 }
 
 namespace {
 	void TextDrawUnderlined(BitmapRef contents, int x, int y, int color, std::string_view text) {
 		auto sys = Cache::SystemOrBlack();
-		auto rect = Rect(x, y + 12, text.length() * 6, 1);
+		auto rect = Rect(x, y + 12, Text::GetSize(*Font::Default(), text).width, 1);
 		// Draw shadow first
 		contents->FillRect(Rect(rect.x + 1, rect.y + 1, rect.width, rect.height), sys->GetColorAt(18, 34));
 
@@ -345,7 +379,7 @@ void Window_Interpreter::UiSubActionLine::Draw(BitmapRef contents, Rect rect) co
 		if (!visibility_delegates[i]())
 			continue;
 		TextDrawUnderlined(contents, rect.x + offset_x, rect.y, colors[i], texts[i]);
-		offset_x += (texts[i].length() + 1) * 6;
+		offset_x += Text::GetSize(*Font::Default(), texts[i]).width + 6;
 	}
 }
 
@@ -364,8 +398,9 @@ void Window_Interpreter::DrawRuntimeFlagsWindow() const {
 	Rect rect = sub_window_flags->GetItemRect(0);
 
 
-	contents->TextDraw(rect.x, rect.y, Font::ColorHeal, "Interpreter Flags:");
-	contents->TextDraw(rect.x + 19 * 6, rect.y, Font::ColorDefault, display_item.desc);
+	const std::string_view flags_title = UiTr::Get("debug_interpreter", "Interpreter Flags:");
+	contents->TextDraw(rect.x, rect.y, Font::ColorHeal, flags_title);
+	contents->TextDraw(rect.x + Text::GetSize(*Font::Default(), flags_title).width + 6, rect.y, Font::ColorDefault, display_item.desc);
 
 	int i = 0;
 	for (auto info : runtime_flags) {
@@ -382,13 +417,13 @@ void Window_Interpreter::DrawRuntimeFlagsWindow() const {
 		contents->TextDraw(rect.x, rect.y, Font::ColorDefault, fmt::format("{}:", info.name));
 
 		int r = 16;
-		contents->TextDraw(sub_window_flags->GetWidth() - r, rect.y, Font::ColorCritical, is_overridden ? "[ON]" : "[OFF]", Text::AlignRight);
+		contents->TextDraw(sub_window_flags->GetWidth() - r, rect.y, Font::ColorCritical, is_overridden ? UiTr::Get("common", "[ON]") : UiTr::Get("common", "[OFF]"), Text::AlignRight);
 		r += 3 * 8;
 		if (!is_overridden)
 			r += 8;
 		contents->TextDraw(sub_window_flags->GetWidth() - r, rect.y, Font::ColorDefault, "->", Text::AlignRight);
 		r += 16;
-		contents->TextDraw(sub_window_flags->GetWidth() - r, rect.y, Font::ColorDisabled, is_active ? "[ON]" : "[OFF]", Text::AlignRight);
+		contents->TextDraw(sub_window_flags->GetWidth() - r, rect.y, Font::ColorDisabled, is_active ? UiTr::Get("common", "[ON]") : UiTr::Get("common", "[OFF]"), Text::AlignRight);
 
 		++i;
 	}

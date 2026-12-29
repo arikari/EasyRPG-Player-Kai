@@ -47,6 +47,7 @@
 #include <lcf/data.h>
 #include "output.h"
 #include "transition.h"
+#include "ui_localization.h"
 #include "lcf/reader_util.h"
 
 namespace {
@@ -57,6 +58,23 @@ struct IndexSet {
 };
 
 std::array<IndexSet,Scene_Debug::eLastMainMenuOption> prev = {};
+
+std::string LabelWithColonSpace(std::string_view label) {
+	std::string result(label);
+	if (!result.empty() && result.back() == ':') {
+		result.push_back(' ');
+	}
+	return result;
+}
+
+std::string InterpreterWaitingPrefix(bool waiting) {
+	if (!waiting) {
+		return {};
+	}
+	std::string result(UiTr::Get("debug_menu", "(W)"));
+	result.push_back(' ');
+	return result;
+}
 }
 
 constexpr int arrow_animation_frames = 20;
@@ -751,9 +769,9 @@ void Scene_Debug::UpdateRangeListWindow() {
 		auto bitmap = Bitmap::Create(MENU_WIDTH, 32);
 		const auto map_id = Game_Map::GetMapId();
 		bitmap->TextDraw(0, 0, Font::ColorDefault,
-			fmt::format("Map {}: {}", map_id, Game_Map::GetMapName(map_id)));
+			fmt::format(UiTr::Get("debug_menu", "Map {}: {}"), map_id, Game_Map::GetMapName(map_id)));
 		bitmap->TextDraw(0, 16, Font::ColorDefault,
-			fmt::format("x: {} y: {}", Main_Data::game_player->GetX(), Main_Data::game_player->GetY()));
+			fmt::format(UiTr::Get("debug_menu", "x: {} y: {}"), Main_Data::game_player->GetX(), Main_Data::game_player->GetY()));
 		current_map_info->SetBitmap(bitmap);
 	}
 
@@ -820,25 +838,25 @@ void Scene_Debug::UpdateRangeListWindow() {
 	switch (mode) {
 		case eMain:
 			if (range_page == 0) {
-				addItem("Save", !is_battle);
-				addItem("Load");
-				addItem("Switches");
-				addItem("Variables");
+				addItem(UiTr::Get("debug_menu", "Save"), !is_battle);
+				addItem(UiTr::Get("debug_menu", "Load"));
+				addItem(UiTr::Get("debug_menu", "Switches"));
+				addItem(UiTr::Get("debug_menu", "Variables"));
 				addItem(lcf::Data::terms.gold.c_str());
-				addItem("Items");
-				addItem("Battle", !is_battle);
-				addItem("Goto Map", !is_battle);
-				addItem("Full Heal");
-				addItem("Level");
+				addItem(UiTr::Get("debug_menu", "Items"));
+				addItem(UiTr::Get("debug_menu", "Battle"), !is_battle);
+				addItem(UiTr::Get("debug_menu", "Goto Map"), !is_battle);
+				addItem(UiTr::Get("debug_menu", "Full Heal"));
+				addItem(UiTr::Get("debug_menu", "Level"));
 			} else {
-				addItem("Move Speed", !is_battle);
-				addItem("Call ComEvent");
-				addItem("Call MapEvent", Scene::Find(Scene::Map) != nullptr);
-				addItem("Call BtlEvent", is_battle);
-				addItem("Strings", Player::IsPatchManiac());
-				addItem("Pictures");
-				addItem("Interpreter");
-				addItem("Open Menu", !is_battle);
+				addItem(UiTr::Get("debug_menu", "Move Speed"), !is_battle);
+				addItem(UiTr::Get("debug_menu", "Call ComEvent"));
+				addItem(UiTr::Get("debug_menu", "Call MapEvent"), Scene::Find(Scene::Map) != nullptr);
+				addItem(UiTr::Get("debug_menu", "Call BtlEvent"), is_battle);
+				addItem(UiTr::Get("debug_menu", "Strings"), Player::IsPatchManiac());
+				addItem(UiTr::Get("debug_menu", "Pictures"));
+				addItem(UiTr::Get("debug_menu", "Interpreter"));
+				addItem(UiTr::Get("debug_menu", "Open Menu"), !is_battle);
 			}
 			break;
 		case eSwitch:
@@ -852,12 +870,12 @@ void Scene_Debug::UpdateRangeListWindow() {
 		case eMap:
 			if (GetStackSize() > 3) {
 				if (GetStackSize() > 4) {
-					addItem("Map: " + std::to_string(GetFrame(2).value));
-					addItem("X: " + std::to_string(GetFrame(1).value));
-					addItem("Y: ");
+					addItem(LabelWithColonSpace(UiTr::Get("debug_menu", "Map:")) + std::to_string(GetFrame(2).value));
+					addItem(LabelWithColonSpace(UiTr::Get("debug_menu", "X:")) + std::to_string(GetFrame(1).value));
+					addItem(LabelWithColonSpace(UiTr::Get("debug_menu", "Y:")));
 				} else {
-					addItem("Map: " + std::to_string(GetFrame(1).value));
-					addItem("X: ");
+					addItem(LabelWithColonSpace(UiTr::Get("debug_menu", "Map:")) + std::to_string(GetFrame(1).value));
+					addItem(LabelWithColonSpace(UiTr::Get("debug_menu", "X:")));
 				}
 			} else {
 				fillRange(Window_VarList::eMap);
@@ -871,13 +889,13 @@ void Scene_Debug::UpdateRangeListWindow() {
 				auto* event = Game_Map::GetEvent(GetFrame(1).value);
 				if (event) {
 					addItem(fmt::format("{:04d}: {}", event->GetId(), event->GetName()));
-					addItem(fmt::format("NumPages: {}", event->GetNumPages()));
+					addItem(fmt::format(UiTr::Get("debug_menu", "NumPages: {}"), event->GetNumPages()));
 					const auto* page = event->GetActivePage();
 					const auto page_id = page ? page->ID : 0;
-					addItem(fmt::format("ActvPage: {}", page_id));
-					addItem(fmt::format("Enabled: {}", event->IsActive() ? 'Y' : 'N'));
-					addItem(fmt::format("X: {}", event->GetX()));
-					addItem(fmt::format("Y: {}", event->GetY()));
+					addItem(fmt::format(UiTr::Get("debug_menu", "ActvPage: {}"), page_id));
+					addItem(fmt::format(UiTr::Get("debug_menu", "Enabled: {}"), event->IsActive() ? UiTr::Get("Yes") : UiTr::Get("No")));
+					addItem(fmt::format(UiTr::Get("debug_menu", "X: {}"), event->GetX()));
+					addItem(fmt::format(UiTr::Get("debug_menu", "Y: {}"), event->GetY()));
 				}
 			} else {
 				fillRange(GetWindowMode());
@@ -890,23 +908,23 @@ void Scene_Debug::UpdateRangeListWindow() {
 			}
 			break;
 		case eFullHeal:
-			addItem("Full Heal");
+			addItem(UiTr::Get("debug_menu", "Full Heal"));
 			break;
 		case eLevel:
-			addItem("Level");
+			addItem(UiTr::Get("debug_menu", "Level"));
 			break;
 		case eMoveSpeed:
-			addItem("Move Speed");
-			addItem("Range: 1-7");
+			addItem(UiTr::Get("debug_menu", "Move Speed"));
+			addItem(UiTr::Get("debug_menu", "Range: 1-7"));
 			break;
 		case eCallBattleEvent:
 			if (is_battle) {
 				auto* troop = Game_Battle::GetActiveTroop();
 				if (troop) {
 					addItem(troop->name);
-					addItem(fmt::format("TroopId: {}", troop->ID));
-					addItem(fmt::format("NumEnemies: {}", troop->members.size()));
-					addItem(fmt::format("NumPages: {}", troop->pages.size()));
+					addItem(fmt::format(UiTr::Get("debug_menu", "TroopId: {}"), troop->ID));
+					addItem(fmt::format(UiTr::Get("debug_menu", "NumEnemies: {}"), troop->members.size()));
+					addItem(fmt::format(UiTr::Get("debug_menu", "NumPages: {}"), troop->pages.size()));
 				}
 			}
 			break;
@@ -916,7 +934,7 @@ void Scene_Debug::UpdateRangeListWindow() {
 			int skip_items = range_page * 10;
 			int count_items = 0;
 			if (range_page == 0) {
-				addItem(fmt::format("{}Main", Game_Interpreter::GetForegroundInterpreter().GetState().wait_movement ? "(W) " : ""));
+				addItem(fmt::format(UiTr::Get("debug_menu", "{}Main"), InterpreterWaitingPrefix(Game_Interpreter::GetForegroundInterpreter().GetState().wait_movement)));
 				skip_items = 1;
 				count_items = 1;
 			}
@@ -926,7 +944,7 @@ void Scene_Debug::UpdateRangeListWindow() {
 					continue;
 				}
 				const auto& [evt_id, state] = bg_states.GetEventInterpreter(i);
-				addItem(fmt::format("{}EV{:04d}: {}", state.wait_movement ? "(W) " : "", evt_id, Game_Map::GetEvent(evt_id)->GetName()));
+				addItem(fmt::format("{}EV{:04d}: {}", InterpreterWaitingPrefix(state.wait_movement), evt_id, Game_Map::GetEvent(evt_id)->GetName()));
 				count_items++;
 			}
 			for (int i = 0; i < bg_states.CountCommonEventInterpreters() && count_items < 10; i++) {
@@ -936,7 +954,7 @@ void Scene_Debug::UpdateRangeListWindow() {
 				}
 				const auto& [ce_id, state] = bg_states.GetCommonEventInterpreter(i);
 				auto* ce = lcf::ReaderUtil::GetElement(lcf::Data::commonevents, ce_id);
-				addItem(fmt::format("{}CE{:04d}: {}", state.wait_movement ? "(W) " : "", ce_id, ce->name));
+				addItem(fmt::format("{}CE{:04d}: {}", InterpreterWaitingPrefix(state.wait_movement), ce_id, ce->name));
 				count_items++;
 			}
 		}
@@ -1305,7 +1323,7 @@ void Scene_Debug::UpdateInterpreterWindow(int index) {
 
 	if (index == 1) {
 		state_display = Game_Interpreter::GetForegroundInterpreter().GetState();
-		first_line = Game_Battle::IsBattleRunning() ? "Foreground (Battle)" : "Foreground (Map)";
+		first_line = ToString(Game_Battle::IsBattleRunning() ? UiTr::Get("debug_menu", "Foreground (Battle)") : UiTr::Get("debug_menu", "Foreground (Map)"));
 		valid = true;
 	} else if (index <= bg_states.CountEventInterpreters()) {
 		const auto& [evt_id, state] = bg_states.GetEventInterpreter(index - 1);
