@@ -53,6 +53,7 @@ public:
 		RuCyrl,
 		Letter,
 		Symbol,
+		Ime,
 		MODE_END
 	};
 
@@ -69,6 +70,7 @@ public:
 	static const char* const SPACE;
 	static const char* const NEXT_PAGE;
 	static const char* const KEYBOARD_INPUT;
+	static const char* const IME_INPUT;
 	static const char* const ERASE;
 	static const char* const PREVIOUS_CANDIDATES;
 	static const char* const NEXT_CANDIDATES;
