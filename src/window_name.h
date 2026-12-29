@@ -43,6 +43,7 @@ public:
 	bool Append(std::string_view text);
 	bool AppendCommitted(std::string_view text, bool& truncated);
 	void SetComposition(std::string text);
+	void SetInputCursorVisible(bool visible);
 	void Erase();
 	const std::string& Get() const;
 	const std::string& GetComposition() const;
@@ -52,6 +53,7 @@ public:
 protected:
 	std::string name;
 	std::string composition;
+	bool input_cursor_visible = false;
 };
 
 inline const std::string& Window_Name::Get() const {

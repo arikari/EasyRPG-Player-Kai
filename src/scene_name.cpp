@@ -440,6 +440,9 @@ void Scene_Name::StartImeInput() {
 
 	ime_input_active = true;
 	system_input = false;
+	if (name_window) {
+		name_window->SetInputCursorVisible(true);
+	}
 	SetPhysicalKeyboardInput(true);
 	DisplayUi->StartTextInput(GetImeCandidateRect());
 	Input::ResetKeys();
@@ -456,6 +459,7 @@ void Scene_Name::StopImeInput() {
 	}
 	ime_input_active = false;
 	if (name_window) {
+		name_window->SetInputCursorVisible(false);
 		name_window->SetComposition({});
 	}
 	Input::ResetKeys();
@@ -563,6 +567,7 @@ void Scene_Name::RestoreInputMask() {
 		}
 		ime_input_active = false;
 		if (name_window) {
+			name_window->SetInputCursorVisible(false);
 			name_window->SetComposition({});
 		}
 		Input::ResetKeys();

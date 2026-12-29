@@ -65,9 +65,15 @@ Window_Name::Window_Name(int ix, int iy, int iwidth, int iheight) :
 void Window_Name::Refresh() {
 	contents->Clear();
 	contents->TextDraw(2, 2, Font::ColorDefault, name);
+	int text_width = Text::GetSize(*Font::Default(), name).width;
 	if (!composition.empty()) {
-		const int name_width = Text::GetSize(*Font::Default(), name).width;
-		contents->TextDraw(2 + name_width, 2, Font::ColorDisabled, composition);
+		contents->TextDraw(2 + text_width, 2, Font::ColorDisabled, composition);
+		text_width += Text::GetSize(*Font::Default(), composition).width;
+	}
+	if (input_cursor_visible) {
+		const int cursor_x = text_width + 2;
+		contents->FillRect(Rect(cursor_x, 2, 1, 14), Color(0, 0, 0, 255));
+		contents->FillRect(Rect(cursor_x + 1, 2, 1, 14), Color(255, 255, 255, 255));
 	}
 }
 
@@ -153,7 +159,20 @@ void Window_Name::SetComposition(std::string text) {
 	Refresh();
 }
 
+void Window_Name::SetInputCursorVisible(bool visible) {
+	if (input_cursor_visible == visible) {
+		return;
+	}
+	input_cursor_visible = visible;
+	Refresh();
+	Update();
+}
+
 void Window_Name::Update() {
+	if (input_cursor_visible) {
+		SetCursorRect(Rect());
+		return;
+	}
 	const int name_width = Text::GetSize(*Font::Default(), name).width;
 	const int composition_width = Text::GetSize(*Font::Default(), composition).width;
 	SetCursorRect(Rect(name_width + composition_width + 2, 0, 16, 16));

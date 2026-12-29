@@ -1,10 +1,12 @@
 #include <string>
 #include "bitmap.h"
 #include "doctest.h"
+#include "font.h"
 #include "graphics.h"
 #include "mock_game.h"
 #include "pixel_format.h"
 #include "player.h"
+#include "text.h"
 #include "window_name.h"
 
 namespace {
@@ -75,6 +77,48 @@ TEST_CASE("AppendCommitted filters controls and enforces width incrementally") {
 		CHECK_FALSE(window.AppendCommitted("😀", truncated));
 		CHECK(truncated);
 		CHECK(window.Get().empty());
+	}
+	Graphics::Quit();
+}
+
+TEST_CASE("Input cursor marks the insertion point after visible text") {
+	Bitmap::SetFormat(format_R8G8B8A8_a().format());
+	Graphics::Init();
+	{
+		MockGame game(MockMap::eNone);
+		Window_Name window(0, 0, 192, 32);
+		window.Set("Ab");
+		window.SetComposition("ni");
+		window.SetInputCursorVisible(true);
+
+		const int text_width = Text::GetSize(*Font::Default(), window.Get()).width
+			+ Text::GetSize(*Font::Default(), window.GetComposition()).width;
+		const int cursor_x = text_width + 2;
+		const auto contents = window.GetContents();
+		const Color composition_caret_shadow = contents->GetColorAt(cursor_x, 2);
+		const Color composition_caret = contents->GetColorAt(cursor_x + 1, 2);
+		CHECK(composition_caret_shadow == Color(0, 0, 0, 255));
+		CHECK(composition_caret.alpha == 255);
+		CHECK(composition_caret.red >= 250);
+		CHECK(composition_caret.green >= 250);
+		CHECK(composition_caret.blue >= 250);
+		CHECK(window.GetCursorRect().IsEmpty());
+
+		window.SetComposition({});
+		const int name_width = Text::GetSize(*Font::Default(), window.Get()).width;
+		const int name_cursor_x = name_width + 2;
+		const Color name_caret_shadow = contents->GetColorAt(name_cursor_x, 2);
+		const Color name_caret = contents->GetColorAt(name_cursor_x + 1, 2);
+		CHECK(name_caret_shadow == Color(0, 0, 0, 255));
+		CHECK(name_caret.alpha == 255);
+		CHECK(name_caret.red >= 250);
+		CHECK(name_caret.green >= 250);
+		CHECK(name_caret.blue >= 250);
+
+		window.SetInputCursorVisible(false);
+		CHECK_FALSE(window.GetCursorRect().IsEmpty());
+		CHECK(contents->GetColorAt(name_cursor_x, 2).alpha == 0);
+		CHECK(contents->GetColorAt(name_cursor_x + 1, 2).alpha == 0);
 	}
 	Graphics::Quit();
 }
