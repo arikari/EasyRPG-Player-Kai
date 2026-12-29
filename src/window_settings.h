@@ -49,6 +49,7 @@ public:
 		eExtra,
 		eExtraFastForward,
 		eExtraTheme,
+		eUiLanguage,
 		eEngineFont1,
 		eEngineFont2,
 		eSave,
@@ -155,6 +156,7 @@ private:
 	void RefreshExtra();
 	void RefreshExtraFastForward();
 	void RefreshExtraTheme();
+	void RefreshUiLanguage();
 	void RefreshEngineFont(bool mincho);
 	void RefreshLicense();
 

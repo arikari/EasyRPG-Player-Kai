@@ -39,6 +39,7 @@
 #include "window_numberinput.h"
 #include "window_selectable.h"
 #include "window_settings.h"
+#include "ui_localization.h"
 #include <memory>
 
 Scene_Language::Scene_Language() {
@@ -61,9 +62,9 @@ void Scene_Language::CreateTitleGraphic() {
 void Scene_Language::CreateTranslationWindow() {
 	// Build a list of 'Default' and all known languages.
 	std::vector<std::string> lang_names;
-	lang_names.push_back("Default Language");
+	lang_names.push_back(ToString(UiTr::Get("Default Language")));
 	lang_dirs.push_back("");
-	lang_helps.push_back("Play the game in its original language.");
+	lang_helps.push_back(ToString(UiTr::Get("Play the game in its original language.")));
 
 	// Push menu entries with the display name, but also save the directory location and help text.
 	for (const Language& lg : Player::translation.GetLanguages()) {
